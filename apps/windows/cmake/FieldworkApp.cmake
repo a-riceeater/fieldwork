@@ -55,6 +55,19 @@ qt_add_shaders(Fieldwork "fieldwork_shaders"
 
 fw_deploy_swift_runtime(Fieldwork)
 
+# Copy Qt next to the built exe too, so the build directory runs on a double-click. windeployqt
+# copies only files that changed, so incremental builds stay fast.
+option(FW_DEPLOY_QT_ON_BUILD "Copy the Qt runtime next to Fieldwork.exe after each build" ON)
+if(FW_DEPLOY_QT_ON_BUILD)
+    add_custom_command(TARGET Fieldwork POST_BUILD
+        COMMAND "$<TARGET_FILE:Qt6::windeployqt>" --qmldir "${CMAKE_CURRENT_SOURCE_DIR}/qml"
+                --no-translations --no-compiler-runtime --no-system-d3d-compiler --no-opengl-sw
+                --no-system-dxc-compiler --skip-plugin-types qmltooling,generic,networkinformation,tls
+                --verbose 0 "$<TARGET_FILE:Fieldwork>"
+        COMMENT "Copying the Qt runtime next to Fieldwork.exe"
+        VERBATIM)
+endif()
+
 # Fails the configure step if a linked Qt library is outside the allowlist.
 get_target_property(links Fieldwork LINK_LIBRARIES)
 foreach(lib IN LISTS links)
