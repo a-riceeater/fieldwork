@@ -7,6 +7,8 @@ FwPanel {
     required property var bridge
     property int tab: 0
     property string search
+    readonly property var symbolNames: ["circle", "cross", "square", "triangle", "diamond", "slash"]
+    RosterDialogs { id: rosterDialogs; bridge: navigator.bridge }
     Accessible.role: Accessible.Pane
     Accessible.name: "Sets and roster"
 
@@ -193,7 +195,7 @@ FwPanel {
                 const sections = navigator.bridge.sections
                 const performers = navigator.bridge.performers
                 for (let s = 0; s < sections.length; ++s) {
-                    rows.push({ header: true, section: sections[s] })
+                    rows.push({ header: true, section: sections[s], sectionIndex: s })
                     for (const p of performers)
                         if (p.section === s && (query.length === 0 || p.label.toLowerCase().indexOf(query) >= 0))
                             rows.push({ header: false, performer: p, colorIndex: sections[s].colorIndex })
@@ -223,23 +225,63 @@ FwPanel {
                         font.weight: Font.DemiBold
                         color: Theme.textSecondary
                     }
-                    SymbolGlyph {
+                    // The section's symbol: every member uses it unless given their own.
+                    Item {
+                        implicitWidth: 18
+                        implicitHeight: 18
                         visible: rosterRow.modelData.header
-                        symbol: 0
-                        color: rosterRow.modelData.header ? Theme.sectionColor(rosterRow.modelData.section.colorIndex) : "white"
+                        SymbolGlyph {
+                            anchors.centerIn: parent
+                            symbol: rosterRow.modelData.header ? Math.max(0, navigator.symbolNames.indexOf(((navigator.bridge.context.sections || [])[rosterRow.modelData.sectionIndex] || {}).symbol)) : 0
+                            color: rosterRow.modelData.header ? Theme.sectionColor(rosterRow.modelData.section.colorIndex) : "white"
+                        }
+                        FwToolTip { visible: symbolMouse.containsMouse; text: "Change the symbol for " + (rosterRow.modelData.header ? rosterRow.modelData.section.name : "") }
+                        MouseArea {
+                            id: symbolMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            enabled: navigator.bridge.editable
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: rosterDialogs.editSymbol(rosterRow.modelData.sectionIndex)
+                        }
                     }
+                    // The section's label letter: changing it relabels the section (T3 → TS3).
                     Text {
                         text: rosterRow.modelData.header ? rosterRow.modelData.section.prefix : ""
-                        font.family: Theme.family
+                        font.family: "Consolas"
                         font.pixelSize: Theme.caption
-                        font.features: Theme.tabular
                         color: Theme.accent
+                        FwToolTip { visible: letterMouse.containsMouse; text: "Change the label letter for " + (rosterRow.modelData.header ? rosterRow.modelData.section.name : "") }
+                        MouseArea {
+                            id: letterMouse
+                            anchors.fill: parent
+                            anchors.margins: -3
+                            hoverEnabled: true
+                            enabled: navigator.bridge.editable
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: rosterDialogs.editLetter(rosterRow.modelData.sectionIndex)
+                        }
                     }
                     Text {
                         text: "Select"
                         font.family: Theme.family
                         font.pixelSize: Theme.caption
                         color: Theme.accent
+                        FwToolTip { visible: selectMouse.containsMouse; text: "Select this section. Ctrl-click to add it to the selection." }
+                        MouseArea {
+                            id: selectMouse
+                            anchors.fill: parent
+                            anchors.margins: -3
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: mouse => {
+                                const s = rosterRow.modelData.sectionIndex
+                                if (mouse.modifiers & Qt.ControlModifier)
+                                    navigator.bridge.intent({ type: "select", additive: true, performers: navigator.bridge.performers.filter(p => p.section === s && navigator.bridge.selection.indexOf(p.index) < 0).map(p => p.index) })
+                                else
+                                    navigator.bridge.intent({ type: "selectSection", section: s })
+                            }
+                        }
                     }
                 }
                 // Performer
@@ -269,6 +311,16 @@ FwPanel {
                             color: Theme.textPrimary
                         }
                     }
+                    Icon {
+                        anchors.right: parent.right
+                        anchors.rightMargin: 9
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: !rosterRow.modelData.header && (navigator.bridge.context.unplacedPerformers || []).indexOf(rosterRow.modelData.performer.index) >= 0
+                        name: "question"
+                        size: 12
+                        color: Theme.warning
+                        Accessible.name: "No position"
+                    }
                     MouseArea {
                         id: performerArea
                         anchors.fill: parent
@@ -283,7 +335,7 @@ FwPanel {
             visible: navigator.tab === 1
             Layout.fillWidth: true
             Layout.margins: Theme.s
-            FwButton { small: true; text: "Add Section"; iconName: "people" }
+            FwButton { small: true; text: "Add Section"; iconName: "people"; enabled: navigator.bridge.editable; onClicked: rosterDialogs.addSection() }
             Item { Layout.fillWidth: true }
             Text {
                 text: navigator.bridge.performerCount + " performers"
