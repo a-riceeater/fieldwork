@@ -174,7 +174,7 @@ int main(int argc, char *argv[]) {
             QImage image = window->grabWindow();
             if (cropRect.isValid()) image = image.copy(cropRect);
             image.save(file);
-            QCoreApplication::quit();
+            QCoreApplication::exit(0); // not quit(): that asks each window, and an edited show would prompt
         });
     }
     if (parser.isSet(benchmark) && bridge) {
@@ -208,7 +208,7 @@ int main(int argc, char *argv[]) {
             report(line);
         });
         ticker->start(1000);
-        QTimer::singleShot(seconds * 1000 + 200, window, [] { QCoreApplication::quit(); });
+        QTimer::singleShot(seconds * 1000 + 200, window, [] { QCoreApplication::exit(0); });
     }
     return app.exec();
 }
