@@ -575,6 +575,15 @@ Canvas (all three field styles), interaction, navigator, inspectors (set, note, 
 performer, group, form, path), toolbar, status bar, banners, arrange bar, Draw Next Set bar,
 curve controls, tool cluster, focus mode. Gate: every editing row in PARITY.md passes on Windows.
 
+#### W4 status (2026-12-03)
+
+Built on the shared `CanvasInteraction` (input, transform and overlay display list) with the
+canvas, inspector contexts, roster editors, arrange and Draw Next Set bars, curve controls,
+banners, prompts, coach marks and focus mode in QML. Unit-, contract- and screenshot-checked;
+the gate's hands-on pass over the editing rows is still to do, so those rows are 🟡 in PARITY.md.
+Open: the Mac `FieldCanvasView` still uses its own input code and should move onto
+`CanvasInteraction`; canvas performers as accessible children.
+
 ### W5 — Media, timeline, import and export
 
 Timeline, waveform, transport and rates, anchors and alignment, tempo conflicts, project

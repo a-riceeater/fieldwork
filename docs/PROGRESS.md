@@ -1,5 +1,57 @@
 # Progress log
 
+## 2026-12-03: Windows main editor (W4, first pass)
+
+The Windows editor now edits a show the way the Mac app does: the canvas takes clicks, drags,
+keys and the wheel, and the inspector, roster, bars and prompts drive the shared editor
+([WINDOWS_PLAN.md](WINDOWS_PLAN.md) §W4). Still on the `w1-shared-editor` branch.
+
+### Completed behavior
+
+- `FieldworkEditor`: `CanvasInteraction` is the Mac `FieldCanvasView` input state machine moved
+  into the shared package: transform (fit, follow the layout until the user zooms, zoom about
+  the pointer), click, Shift-click, box select, drags with axis lock, snap and Alt bypass, form
+  grips, path waypoints and curved legs, notes, the curve tool, nudges, Space-pan and Space-tap
+  play, Escape order and cursors. `overlay()` returns the previews, grips, paths, notes and
+  ghosts as a display list with role colors, so both frontends draw the same marks. New: single
+  keys V, L, A, T and C choose tools while the canvas has focus (Ctrl+Alt chords collide with
+  AltGr). The Mac canvas still uses its own copy of this logic; switching it is open.
+- Bridge: `fw_canvas_input/resize/command/view/overlay` replace `fw_canvas_pointer`; the
+  `context` state part describes the note, performer, group, forms, path, timing, warnings and
+  roster facts; intents for notes, circles, arcs, forms, tempo ranges, warnings, the draft's
+  sections and previous-set overlay; focus mode and tour fallback hints in the state.
+- Windows canvas: Qt input (with middle-drag pan and touchpad versus wheel) goes to the shared
+  interaction; the overlay is drawn in the scene graph under and over the dots, with text through
+  `QSGTextNode`.
+- QML: inspector contexts (note, set, timing in all three modes, performer, group, form, path,
+  warnings remembered per user); arrange bar with Spell and spacing; unplaced banner; curve
+  controls; Draw Next Set bar; arranging banner with Cancel; roster section symbol and letter
+  editors, Select with Ctrl to extend, unplaced marks and Add Section; timing conflict, draft exit
+  and alert prompts; coach marks anchored to their targets with the fallback card; Hide Panels as
+  the editor's focus state with the fading playback bar; the editor's message in the status bar.
+- `--intent JSON` and `--canvas-command NAME` script screenshot runs; scripted runs exit without
+  the save prompt.
+
+### Commands actually run
+
+- `swift test` in `packages/FieldworkEditor` (18 tests, 10 of them canvas interaction) and
+  `packages/DrillBridge` (18 tests), 0 failures.
+- `scripts/build-windows.ps1`: build and `ctest` pass; the contract test drives selection, a
+  drag and zoom through canvas events and reads the overlay.
+- Offscreen screenshots: a performer with its path, a circle form with grips and the group
+  inspector, Draw Next Set with previous-set ghosts, the roster with section symbols, a custom
+  symbol and unplaced marks, focus mode with the playback bar, and coach marks both anchored and
+  as the fallback card.
+
+### Not done
+
+- The gate: no hands-on pass over the editing rows in PARITY.md. At the user's request the app was
+  not driven on the desktop, so PARITY.md marks the W4 rows 🟡 until someone clicks through them.
+- Canvas performers as accessible children (with the accessibility work in W5); hiding the
+  cursor while the focus playback bar is hidden.
+- The Mac canvas on `CanvasInteraction` (it keeps its own logic, so the single-key tools are
+  Windows-only for now).
+
 ## 2026-12-02: Windows application shell (W3, first pass)
 
 The Windows app now starts at a Welcome window and manages documents the way the Mac app does:

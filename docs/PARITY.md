@@ -9,6 +9,9 @@ core packages), **Editor** (`FieldworkEditor`, shared by both frontends), **UI**
 presents it). A row with Core or Editor behavior is implemented once; the Windows work is only
 presentation.
 
+A 🟡 in the Windows column of a W4 row means built and checked by tests and offscreen screenshots,
+waiting for the hands-on pass in the running app.
+
 The Mac column describes the current Mac app. Windows rows move to ✅ only when the acceptance
 criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 
@@ -34,7 +37,7 @@ criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 | Welcome window | UI | Create Show, Open Show, Try the Sample Show; reopens from Window › Welcome | ✅ | ⬜ |
 | New Show flow | Editor + UI | Four steps (field, ensemble, music optional, first sets); Back, Skip for Now and Create; skipping still yields a valid editable show | ✅ | ⬜ |
 | Sample show | Core + UI | Opens as its own untitled document; tutorial edits never touch other documents | ✅ | ⬜ |
-| Coach marks | Editor + UI | One anchored bubble at a time; advances only on the observed action; Back, Skip, Close and Escape; falls back to a card when the target is hidden; Help › Getting Started restarts | ✅ | ⬜ |
+| Coach marks | Editor + UI | One anchored bubble at a time; advances only on the observed action; Back, Skip, Close and Escape; falls back to a card when the target is hidden; Help › Getting Started restarts | ✅ | 🟡 |
 | Tour progress per user | UI | Stored in settings per tour version, never in shows | ✅ | ⬜ |
 
 ## Workspace and view
@@ -43,106 +46,106 @@ criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 |---|---|---|---|---|
 | Panel layout | UI | Navigator, canvas, inspector, timeline and status bar at the starting sizes (220, flexible, 260, 180, 22); minimum window 1024 × 720 keeps the field usable | ✅ | ⬜ |
 | Resizable panes | UI | Dividers drag and remember sizes per user; keyboard-accessible | ✅ | ⬜ |
-| Hide Panels (focus mode) | UI | Hides panels, toolbar and status bar; floating playback bar with scrubbable progress fades while the pointer rests during playback | ✅ | ⬜ |
+| Hide Panels (focus mode) | UI | Hides panels, toolbar and status bar; floating playback bar with scrubbable progress fades while the pointer rests during playback | ✅ | 🟡 |
 | Full screen | UI | Mac: Enter Full Screen; Windows: F11 | ✅ | ⬜ |
-| Fit Field, Fit Selection, Zoom In/Out | Editor | Same resulting viewport for the same window size and selection | ✅ | ⬜ |
-| Field follows layout until the user zooms | Editor | Resizing panes refits the field until the user pans or zooms; Fit Field restores following | ✅ | ⬜ |
-| Field styles | Editor + UI | Default (light and dark variants), Grass, Paper; identical geometry and colors on both platforms | ✅ | ⬜ |
+| Fit Field, Fit Selection, Zoom In/Out | Editor | Same resulting viewport for the same window size and selection | ✅ | 🟡 |
+| Field follows layout until the user zooms | Editor | Resizing panes refits the field until the user pans or zooms; Fit Field restores following | ✅ | 🟡 |
+| Field styles | Editor + UI | Default (light and dark variants), Grass, Paper; identical geometry and colors on both platforms | ✅ | 🟡 |
 | Appearance | UI | System, Light, Dark; applies to every window and persists | ✅ | ⬜ |
-| Draw Everyone as Circles | Editor | Every performer drawn as a circle in the section color | ✅ | ⬜ |
-| Always Show Performer Labels | Editor | Labels at every zoom, shrinking with dots when zoomed out | ✅ | ⬜ |
-| Label position | Editor | Front (centered toward the audience) or Offset (original) | ✅ | ⬜ |
-| Show All Paths | Editor | Paths for everyone into the current set, not only the selection | ✅ | ⬜ |
-| Canvas tool cluster | UI | Fit, fit selection, zoom out, zoom in over the canvas | ✅ | ⬜ |
-| Status bar | Editor + UI | Set, count within the move, time, selection count, audio file, warning count, save state | ✅ | ⬜ |
-| Status and error messages | Editor + UI | Command errors appear in the status area and are announced to screen readers | ✅ | ⬜ |
+| Draw Everyone as Circles | Editor | Every performer drawn as a circle in the section color | ✅ | 🟡 |
+| Always Show Performer Labels | Editor | Labels at every zoom, shrinking with dots when zoomed out | ✅ | 🟡 |
+| Label position | Editor | Front (centered toward the audience) or Offset (original) | ✅ | 🟡 |
+| Show All Paths | Editor | Paths for everyone into the current set, not only the selection | ✅ | 🟡 |
+| Canvas tool cluster | UI | Fit, fit selection, zoom out, zoom in over the canvas | ✅ | 🟡 |
+| Status bar | Editor + UI | Set, count within the move, time, selection count, audio file, warning count, save state | ✅ | 🟡 |
+| Status and error messages | Editor + UI | Command errors appear in the status area and are announced to screen readers | ✅ | 🟡 |
 
 ## Canvas editing
 
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
-| Click and extend selection | Editor | Click selects; Shift-click adds or removes; empty-space drag box-selects | ✅ | ⬜ |
-| Select All, Deselect All | Editor | Menu and shortcut | ✅ | ⬜ |
-| Drag performers | Editor | Preview while dragging; one undoable command on release; Escape cancels the drag first | ✅ | ⬜ |
-| Snap and bypass | Editor | Snap to grid toggle; holding the bypass modifier (Option / Alt) disables snap for that drag | ✅ | ⬜ |
-| Axis lock | Editor | None, horizontal or vertical for drags | ✅ | ⬜ |
-| Nudge | Editor | Arrow keys move by one step; fine (Option / Alt) ¼ step; coarse (Shift) 4 steps | ✅ | ⬜ |
-| Pan and zoom | Editor + UI | Space-drag pans; Mac Control-drag, Windows middle-drag pans; wheel/pinch zooms toward the pointer | ✅ | ⬜ |
-| Exact coordinates | Editor | Inspector entry moves the performer exactly; field-relative description updates | ✅ | ⬜ |
-| Clear position, place at center | Editor | Performer becomes unresolved, or moves to (0, 0) explicitly | ✅ | ⬜ |
-| Field notes | Editor | Add Note on the current set, drag on the field, edit in the inspector, delete; hidden while playing or between sets | ✅ | ⬜ |
-| Cursor feedback | Editor + UI | Same cursor intent (arrow, open/closed hand, crosshair, move) for the same hover target | ✅ | ⬜ |
-| Clipping | UI | Zoomed dots, labels and previews never draw outside the canvas | ✅ | ⬜ |
+| Click and extend selection | Editor | Click selects; Shift-click adds or removes; empty-space drag box-selects | ✅ | 🟡 |
+| Select All, Deselect All | Editor | Menu and shortcut | ✅ | 🟡 |
+| Drag performers | Editor | Preview while dragging; one undoable command on release; Escape cancels the drag first | ✅ | 🟡 |
+| Snap and bypass | Editor | Snap to grid toggle; holding the bypass modifier (Option / Alt) disables snap for that drag | ✅ | 🟡 |
+| Axis lock | Editor | None, horizontal or vertical for drags | ✅ | 🟡 |
+| Nudge | Editor | Arrow keys move by one step; fine (Option / Alt) ¼ step; coarse (Shift) 4 steps | ✅ | 🟡 |
+| Pan and zoom | Editor + UI | Space-drag pans; Mac Control-drag, Windows middle-drag pans; wheel/pinch zooms toward the pointer | ✅ | 🟡 |
+| Exact coordinates | Editor | Inspector entry moves the performer exactly; field-relative description updates | ✅ | 🟡 |
+| Clear position, place at center | Editor | Performer becomes unresolved, or moves to (0, 0) explicitly | ✅ | 🟡 |
+| Field notes | Editor | Add Note on the current set, drag on the field, edit in the inspector, delete; hidden while playing or between sets | ✅ | 🟡 |
+| Cursor feedback | Editor + UI | Same cursor intent (arrow, open/closed hand, crosshair, move) for the same hover target | ✅ | 🟡 |
+| Clipping | UI | Zoomed dots, labels and previews never draw outside the canvas | ✅ | 🟡 |
 
 ## Forms and shapes
 
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
-| Line, Arc, Curve, Text tools | Editor | Select performers, drag (curve: click points, Return finishes, Escape cancels, Delete removes the last point); tool returns to Select after commit | ✅ | ⬜ |
-| Quick shapes | Core + Editor | Arrange Selection › Line, Arc, Block, Circle at the chosen spacing | ✅ | ⬜ |
-| Spell text | Core + Editor | Spell button and Text tool place the selection on single-stroke letters, one dot per performer | ✅ | ⬜ |
-| Shape spacing | Editor | Spacing menu for quick shapes and Place All | ✅ | ⬜ |
+| Line, Arc, Curve, Text tools | Editor | Select performers, drag (curve: click points, Return finishes, Escape cancels, Delete removes the last point); tool returns to Select after commit | ✅ | 🟡 |
+| Quick shapes | Core + Editor | Arrange Selection › Line, Arc, Block, Circle at the chosen spacing | ✅ | 🟡 |
+| Spell text | Core + Editor | Spell button and Text tool place the selection on single-stroke letters, one dot per performer | ✅ | 🟡 |
+| Shape spacing | Editor | Spacing menu for quick shapes and Place All | ✅ | 🟡 |
 | Proximity and collision-aware assignment | Core | Same assignment for the same input on both platforms (golden fixtures) | ✅ | ⬜ |
-| Background arrangement | Editor + UI | “Arranging performers…” with Cancel; stale results discarded when the set, selection or document changes | ✅ | ⬜ |
-| Place All Unplaced | Core + Editor | Banner and menu place unresolved performers in section blocks; undo removes them | ✅ | ⬜ |
-| Form handles | Editor | Drag line/arc/curve handles to reshape; reshape grips separate from performer move targets | ✅ | ⬜ |
-| Editable circles | Editor | Diameter and neighbor spacing linked in the inspector; Edit Circle restores handles | ✅ | ⬜ |
-| Reverse Order, Detach | Core + Editor | Reverse keeps geometry and flips assignment; Detach keeps positions as free dots | ✅ | ⬜ |
+| Background arrangement | Editor + UI | “Arranging performers…” with Cancel; stale results discarded when the set, selection or document changes | ✅ | 🟡 |
+| Place All Unplaced | Core + Editor | Banner and menu place unresolved performers in section blocks; undo removes them | ✅ | 🟡 |
+| Form handles | Editor | Drag line/arc/curve handles to reshape; reshape grips separate from performer move targets | ✅ | 🟡 |
+| Editable circles | Editor | Diameter and neighbor spacing linked in the inspector; Edit Circle restores handles | ✅ | 🟡 |
+| Reverse Order, Detach | Core + Editor | Reverse keeps geometry and flips assignment; Detach keeps positions as free dots | ✅ | 🟡 |
 
 ## Draw Next Set
 
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
-| Start drawing | Editor | Drill › Draw Next Set or the Sets panel adds a set (16 or 8 counts) and enters drawing | ✅ | ⬜ |
-| Draw bar | Editor + UI | Shape picker (line, arc, block, circle, text, curve), text field, previous-set ghost toggle, remove last, clear, section chooser, Auto Route / Route Again, Done | ✅ | ⬜ |
-| Draft undo | Editor | Undo and redo apply to drawn shapes while drafting | ✅ | ⬜ |
-| Auto Route | Core + Editor | Chosen sections fill the shapes at one common spacing; others hold; one undoable change | ✅ | ⬜ |
-| Exit confirmation | Editor + UI | Leaving with unrouted shapes asks Discard or Keep Drawing | ✅ | ⬜ |
+| Start drawing | Editor | Drill › Draw Next Set or the Sets panel adds a set (16 or 8 counts) and enters drawing | ✅ | 🟡 |
+| Draw bar | Editor + UI | Shape picker (line, arc, block, circle, text, curve), text field, previous-set ghost toggle, remove last, clear, section chooser, Auto Route / Route Again, Done | ✅ | 🟡 |
+| Draft undo | Editor | Undo and redo apply to drawn shapes while drafting | ✅ | 🟡 |
+| Auto Route | Core + Editor | Chosen sections fill the shapes at one common spacing; others hold; one undoable change | ✅ | 🟡 |
+| Exit confirmation | Editor + UI | Leaving with unrouted shapes asks Discard or Keep Drawing | ✅ | 🟡 |
 
 ## Paths
 
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
-| Path drawing | Editor | Selection's paths (or all) with count ticks, hold markers and dashed warning segments | ✅ | ⬜ |
-| Waypoints | Editor | Drag a path to add a waypoint; drag or double-click a waypoint ring to move or delete it | ✅ | ⬜ |
-| Curved legs | Editor | Drag a leg's diamond to curve it; snaps straight within a quarter step | ✅ | ⬜ |
-| Path inspector | Editor + UI | Start late / arrive early holds, Even Out Pace, Straighten, per-segment counts, length and step size | ✅ | ⬜ |
+| Path drawing | Editor | Selection's paths (or all) with count ticks, hold markers and dashed warning segments | ✅ | 🟡 |
+| Waypoints | Editor | Drag a path to add a waypoint; drag or double-click a waypoint ring to move or delete it | ✅ | 🟡 |
+| Curved legs | Editor | Drag a leg's diamond to curve it; snaps straight within a quarter step | ✅ | 🟡 |
+| Path inspector | Editor + UI | Start late / arrive early holds, Even Out Pace, Straighten, per-segment counts, length and step size | ✅ | 🟡 |
 
 ## Sets and navigator
 
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
-| Sets list | Editor + UI | Rows show label, rehearsal mark, arrival time, count, move counts and measures; current set highlighted; readable on the highlight | ✅ | ⬜ |
-| Add set | Core + Editor | 16 or 8 counts after the current set, copying its formation; later sets shift | ✅ | ⬜ |
-| Delete set | Core + Editor | Deleting keeps routes valid (positions become waypoints); the preset cannot be deleted | ✅ | ⬜ |
-| Previous / next set | Editor | Menu and buttons; during playback steps from the set at the playhead | ✅ | ⬜ |
-| Split move | Core + Editor | Split at a count from the inspector, or at the playhead between sets | ✅ | ⬜ |
-| Rename, rehearsal mark, measure marker | Core + Editor | Inspector fields commit on Return | ✅ | ⬜ |
-| Move counts | Core + Editor | Changing counts scales paths exactly and shifts later sets | ✅ | ⬜ |
-| Sets/Roster switcher and search | UI | Capsule switcher; search filters the roster | ✅ | ⬜ |
+| Sets list | Editor + UI | Rows show label, rehearsal mark, arrival time, count, move counts and measures; current set highlighted; readable on the highlight | ✅ | 🟡 |
+| Add set | Core + Editor | 16 or 8 counts after the current set, copying its formation; later sets shift | ✅ | 🟡 |
+| Delete set | Core + Editor | Deleting keeps routes valid (positions become waypoints); the preset cannot be deleted | ✅ | 🟡 |
+| Previous / next set | Editor | Menu and buttons; during playback steps from the set at the playhead | ✅ | 🟡 |
+| Split move | Core + Editor | Split at a count from the inspector, or at the playhead between sets | ✅ | 🟡 |
+| Rename, rehearsal mark, measure marker | Core + Editor | Inspector fields commit on Return | ✅ | 🟡 |
+| Move counts | Core + Editor | Changing counts scales paths exactly and shifts later sets | ✅ | 🟡 |
+| Sets/Roster switcher and search | UI | Capsule switcher; search filters the roster | ✅ | 🟡 |
 
 ## Roster
 
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
-| Add Section | Core + Editor + UI | Instrument picker, label letter, count, symbol; new performers are unresolved | ✅ | ⬜ |
-| Section symbol and letter | Core + Editor | Change from the roster; “Use the Section Symbol for All” resets overrides | ✅ | ⬜ |
-| Performer symbol override | Core + Editor | Per-performer symbol or follow the section | ✅ | ⬜ |
-| Select section | Editor | Select button selects the section; extending with Command / Ctrl adds it | ✅ | ⬜ |
-| Unplaced indicator | Editor | Performers with no position at the current set are marked | ✅ | ⬜ |
+| Add Section | Core + Editor + UI | Instrument picker, label letter, count, symbol; new performers are unresolved | ✅ | 🟡 |
+| Section symbol and letter | Core + Editor | Change from the roster; “Use the Section Symbol for All” resets overrides | ✅ | 🟡 |
+| Performer symbol override | Core + Editor | Per-performer symbol or follow the section | ✅ | 🟡 |
+| Select section | Editor | Select button selects the section; extending with Command / Ctrl adds it | ✅ | 🟡 |
+| Unplaced indicator | Editor | Performers with no position at the current set are marked | ✅ | 🟡 |
 
 ## Inspector
 
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
-| Context switching | Editor | Shows set, note, performer, group, form or path inspectors for the same selection on both platforms | ✅ | ⬜ |
-| Set | Editor + UI | Label, rehearsal mark, measures, arrival count, move counts, split, add note, place all | ✅ | ⬜ |
-| Timing | Editor + UI | Counts and pins summary, this move's tempo, Set Tempo for This Move, meter and march-count settings, preserve Audio Pins / Notated Tempo | ✅ | ⬜ |
-| Performer | Editor + UI | Label, section, exact x/y, field-relative description, symbol, clear position | ✅ | ⬜ |
-| Group | Editor + UI | Count, bounds in steps, symbol, arrange buttons, Edit Circle | ✅ | ⬜ |
-| Form | Editor + UI | Kind, members, spacing, Reverse Order, Detach, circle diameter/spacing | ✅ | ⬜ |
-| Path | Editor + UI | See Paths | ✅ | ⬜ |
-| Warnings | Editor + UI | Collapsible list (collapsed by default, remembered per user); each issue jumps to its set and selects its performers | ✅ | ⬜ |
+| Context switching | Editor | Shows set, note, performer, group, form or path inspectors for the same selection on both platforms | ✅ | 🟡 |
+| Set | Editor + UI | Label, rehearsal mark, measures, arrival count, move counts, split, add note, place all | ✅ | 🟡 |
+| Timing | Editor + UI | Counts and pins summary, this move's tempo, Set Tempo for This Move, meter and march-count settings, preserve Audio Pins / Notated Tempo | ✅ | 🟡 |
+| Performer | Editor + UI | Label, section, exact x/y, field-relative description, symbol, clear position | ✅ | 🟡 |
+| Group | Editor + UI | Count, bounds in steps, symbol, arrange buttons, Edit Circle | ✅ | 🟡 |
+| Form | Editor + UI | Kind, members, spacing, Reverse Order, Detach, circle diameter/spacing | ✅ | 🟡 |
+| Path | Editor + UI | See Paths | ✅ | 🟡 |
+| Warnings | Editor + UI | Collapsible list (collapsed by default, remembered per user); each issue jumps to its set and selects its performers | ✅ | 🟡 |
 
 ## Timing, audio and playback
 
@@ -157,7 +160,7 @@ criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 | Align Here | Core + Editor | Measure and beat fields; pins that position to the playhead's exact sample | ✅ | ⬜ |
 | Align Set Here | Core + Editor | Pins the last chosen set's arrival to the playhead | ✅ | ⬜ |
 | Anchor editing | Core + Editor | Drag an anchor; context menu removes it; time field accepts typed times like 0:12.400 | ✅ | ⬜ |
-| Tempo conflicts | Core + Editor + UI | Contradictions offer replace, release, fit or cancel; nothing changes until chosen | ✅ | ⬜ |
+| Tempo conflicts | Core + Editor + UI | Contradictions offer replace, release, fit or cancel; nothing changes until chosen | ✅ | 🟡 |
 | Fit report | Editor | Status shows scale and mean tempo after fitting | ✅ | ⬜ |
 | Play, pause, go to start | Editor + platform audio | Audio is the clock; Space toggles in the timeline; display timers never advance time | ✅ | ⬜ |
 | Playback rate | Platform audio | 0.5×, 0.75× and 1× without pitch change; pins and timing unchanged | ✅ | ⬜ |
@@ -243,4 +246,4 @@ Each is built once in the shared layers; both frontends then add only presentati
 | Printing | M3 | Core + UI | ⬜ | ⬜ |
 | Rewrite and cast changes, traditional transitions, production sheet, annotations | M4 | Core + Editor + UI | ⬜ | ⬜ |
 | 3D viewer and video export | M5 | Shared renderer (decided by prototype) | ⬜ | ⬜ |
-| Single-key tool shortcuts on the canvas | W4 | Editor | ⬜ | ⬜ |
+| Single-key tool shortcuts on the canvas | W4 | Editor | ⬜ | 🟡 |
