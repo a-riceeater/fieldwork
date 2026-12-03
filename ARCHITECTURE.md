@@ -7,18 +7,19 @@ This is a proposed architecture, not an implemented or benchmarked system. Sourc
 | Component | Implementation | Boundary |
 |---|---|---|
 | Mac application | SwiftUI scene, commands, split views and inspectors; AppKit `NSDocument` integration | Owns platform UI, file coordination, menus and window state |
-| Mac field canvas | `NSView` drawing with Core Graphics, hosted through `NSViewRepresentable`; Metal backend only when profiling justifies it | Takes immutable scene snapshots; returns semantic editing intents |
+| Mac field canvas | `NSView` drawing the shared `CanvasScene` display list with Core Graphics, hosted through `NSViewRepresentable`; Metal backend only when profiling justifies it | Translates `NSEvent`s into shared `CanvasInteraction` events; draws what the scene says |
 | Mac music | AVFoundation (`AVAudioEngine`/player node and decoded PCM) | Native audio clock, seeking, rate and output handling |
-| Portable domain | Swift Package Manager packages using cross-platform Swift/Foundation | No SwiftUI, AppKit, CoreGraphics, AVFoundation or RealityKit imports |
+| Portable domain | Swift Package Manager packages using cross-platform Swift/Foundation | No SwiftUI, AppKit, CoreGraphics, AVFoundation, RealityKit or Qt imports |
+| Shared editor | `FieldworkEditor` Swift package: `EditorController`, `CanvasInteraction`, `CanvasScene`, `TimelineLayout` and platform protocols | Owns editor behavior, input semantics and field/timeline geometry for both frontends; no UI framework imports |
 | Persistence | SQLite through a system-library/module wrapper with platform-specific SQLite linking; original SQL repositories | No Apple-only persistence framework |
-| Windows application | C# WinUI 3/Windows App SDK, native drawing/composition, native media adapter | Matches design tokens and commands, not Apple APIs |
-| Shared Windows core | Swift DLL with a versioned C ABI and opaque handles | No direct Swift object/collection/string ABI exposed to C# |
-| Future Mac 3D | RealityKit adapter | Renders the shared evaluated scene; never owns drill state |
+| Windows application | Qt 6 Qt Quick/QML with a custom Fieldwork controls style; thin C++20 adapter (QObject models, RAII handles); Qt scene-graph field and timeline renderers on RHI/Direct3D 11; Media Foundation + WASAPI audio adapter; CMake | Presents `FieldworkEditor` state and hosts Windows integration; owns no editor behavior |
+| Shared Windows core | `FieldworkCore` Swift DLL with a versioned C ABI, opaque handles, JSON for infrequent data and reusable binary frame buffers | No Swift object/collection/string ABI exposed to C++; C++ exceptions and Swift errors never cross it |
+| Future 3D | Chosen by an M5 prototype: a shared Rust/wgpu renderer, RealityKit on Mac with a separate Windows renderer, or Qt Quick 3D (GPLv3 for open-source users) | Renders the shared evaluated scene; never owns drill state |
 | Website | Plain HTML/CSS/JS and local SVG images | Standalone marketing/concept pages only |
 
-Choose a released Xcode/Swift pair that supports the APIs and a matching supported Windows Swift compiler; record the exact pair in the repository. Initial deployment target: macOS 14+ with `#available(macOS 26, *)` for Liquid Glass. Baseline Windows GUI target: Windows 11; no requirement to imitate unsupported material effects on older systems. Feature detection is required even within supported versions.
+Choose a released Xcode/Swift pair that supports the APIs and a matching supported Windows Swift compiler; record the exact pair in the repository. Initial deployment target: macOS 14+ with `#available(macOS 26, *)` for Liquid Glass. Baseline Windows GUI target: Windows 11 x64 (ARM64 after its dependencies are validated); Windows does not imitate Liquid Glass or Fluent materials. Feature detection is required even within supported versions.
 
-Native Swift is the Mac implementation requirement. The Windows UI is deliberately C#, with Swift domain logic. If every Windows source file must also be Swift, that is a different constraint: run a limited Swift/WinRT or Swift-native GUI spike before committing, rather than pretending Apple's SwiftUI runs on Windows.
+Native Swift is the Mac implementation requirement. The Windows UI is Qt Quick/QML with C++ (decided December 2, 2026, replacing the earlier WinUI 3/C# plan); Swift keeps all shared logic, including editor behavior, through `FieldworkEditor`. Only LGPLv3 Qt modules ship, dynamically linked, alongside the Apache-2.0 app. The complete Windows architecture, licensing review and phases are in `docs/WINDOWS_PLAN.md`; feature status is in `docs/PARITY.md`.
 
 ## 2. Repository and Xcode handling
 
@@ -27,11 +28,12 @@ Keep one repository with these roots:
 | Path | Purpose |
 |---|---|
 | `apps/macos/` | App entry, platform adapters, assets, entitlements, `project.yml`, xcconfig files |
-| `apps/windows/` | WinUI solution, view models, drawing/audio adapters, C# interop |
+| `apps/windows/` | Qt Quick frontend: CMake project, C++ adapter (`src/`), QML (`qml/`), shaders, tests and packaging |
 | `packages/DrillCore/` | IDs, field, roster, sets, paths, forms, commands and validation |
 | `packages/DrillTiming/` | Musical events, tempo compiler, anchors and invertible time map |
 | `packages/DrillDocument/` | Native container, SQL storage, migration and recovery |
-| `packages/DrillInterop/` | OpenMarch and exchange adapters |
+| `packages/FieldworkEditor/` | Shared editor behavior, canvas interaction, canvas scene and timeline layout (planned, W1) |
+| `packages/DrillInterop/` | OpenMarch and exchange adapters (planned) |
 | `packages/DrillBridge/` | DLL product and C ABI exports |
 | `spec/` | Native format, exchange schemas, compatibility profiles and golden fixtures |
 | `design/` | Shared tokens, interaction notes, reference images |
@@ -83,11 +85,11 @@ Give every active performer a defined position at every arrival, or an explicit 
 
 ## 4. Commands, editing and state
 
-The document session is the sole mutable model owner. On Mac, an actor serializes document commands and persistence; the main actor owns view state only. On Windows, the bridge delegates to the same core command processor through a serialized session boundary.
+The document session is the sole mutable model owner. On Mac, an actor serializes document commands and persistence; the main actor owns view state only. On Windows, the Qt frontend drives the same `FieldworkEditor` and command processor through the C ABI; calls on one editor are serialized and long work runs as jobs on immutable snapshots.
 
 Gesture preview → semantic command → validation → atomic transaction → revision number + inverse command/change set → immutable scene snapshot. Persist only on commit, not every pointer move. One drag equals one undo unit; multiple inspector fields may form a named transaction. Escape drops preview. Undo must restore geometry, assignments, timing and dependent objects together.
 
-Selection, hover, panel widths, visible range and tour progress are local view state. Do not serialize them as required drill semantics. A scene snapshot contains typed geometry, style keys and draw ordering; hit testing returns performer/form/path IDs. Both canvases share world transforms and evaluator tests, but platform drawing is separate.
+Selection, hover, panel widths, visible range and tour progress are local view state. Do not serialize them as required drill semantics. A scene snapshot contains typed geometry, style keys and draw ordering; hit testing returns performer/form/path IDs. Both canvases draw the same `CanvasScene` display list from `FieldworkEditor` and feed native input into the same `CanvasInteraction` state machine; only primitive drawing and input translation are platform code. Editor behavior is never implemented twice.
 
 Edits that affect references (delete beat/set, rewrite roster, replace field, shorten movement) produce an impact plan. The UI shows reattachment, deletion and unresolved outcomes; user applies one transaction or cancels. Never cascade-delete drill because a tempo group was removed.
 
@@ -119,7 +121,7 @@ Preserve Audio Pins mode refits elastic durations. Preserve Notated Tempo mode r
 
 Audio sample/host time is the master clock. After scheduling playback/seek, query the native engine's presented/scheduled audio position and map through `F⁻¹`. A display timer only asks what to draw; it never increments the authoritative count. Account for output latency in the transport adapter, with an optional user calibration offset stored separately from authored sync.
 
-On Mac use a native AVFoundation PCM pipeline, source seeking, rate control and scheduled metronome. On Windows use a native audio adapter (Media Foundation decoding plus an audio render clock; validate the final API/library in the Windows spike). Never use UI timers as media clocks. Define pause, seek, loop boundaries, device changes, underruns, end-of-file and no-audio playback explicitly. No-audio mode uses a monotonic host clock through the same timing map.
+On Mac use a native AVFoundation PCM pipeline, source seeking, rate control and scheduled metronome. On Windows use a native C++ audio adapter: Media Foundation decoding and WASAPI shared-mode output whose device position, less stream latency, is the master clock. Qt Multimedia is adopted only if measurements show it exposes an equally accurate presented position. Pitch-preserving rate uses a shared WSOLA stretcher in `DrillMedia` if it proves acceptable. Never use UI timers as media clocks. Define pause, seek, loop boundaries, device changes, underruns, end-of-file and no-audio playback explicitly. No-audio mode uses a monotonic host clock through the same timing map.
 
 Initial guaranteed import targets: WAV and MP3 on each supported platform. Add AIFF/M4A where tested. OGG needs an explicitly selected, license-audited decoder on both platforms; do not promise it just because OpenMarch supports it. Decode waveform peaks in the background, cache multi-resolution min/max pairs and render only visible samples. Rate changes do not rewrite the map or source anchors.
 
@@ -167,19 +169,19 @@ Store transition evaluators for linear travel, waypoint path travel, group trans
 
 Stride analysis uses traveled path distance per count and each performer's pulse/hold policy, not just endpoint straight-line distance. Straight-line pair collision distance can be minimized analytically over a common interval; curved paths use broad-phase spatial bins/swept bounds plus adaptive refinement and an explicit error bound. Mark sampled/approximate results as such. Check field bounds and missing positions. Warn rather than automatically warp formations.
 
-Targets for profiling, not existing benchmark claims: 350 performers × 150 arrivals, smooth interactive pan/drag at 60 Hz on a reference Apple-silicon machine; useful fallback at 30 Hz for heavier scenes; bounded memory during long playback. Record actual device, display scale and scene complexity. Cache field layers, spatial indices and path lengths; render dense dots in one drawing surface instead of hundreds of SwiftUI layout nodes.
+Targets for profiling, not existing benchmark claims: 350 performers × 150 arrivals, smooth interactive pan/drag at 60 Hz on a reference Apple-silicon machine; useful fallback at 30 Hz for heavier scenes; bounded memory during long playback. Record actual device, display scale and scene complexity. Cache field layers, spatial indices and path lengths; render dense dots in one drawing surface instead of hundreds of SwiftUI layout nodes or QML items. The Windows target is the same workload at 60 Hz on ordinary hardware (see `docs/WINDOWS_PLAN.md`).
 
 ## 9. Native Windows bridge
 
-Prove this at M0 with create show → move performer → encode/decode → evaluate positions → return errors on a clean Windows machine. Export a narrow C-callable surface with a documented ABI version. Confirm stable export mechanisms for the pinned Swift compiler; isolate any underscored compiler attributes if necessary.
+Prove this at M0 with create show → move performer → encode/decode → evaluate positions → return errors on a clean Windows machine. Export a narrow C-callable surface with a documented ABI version. Confirm stable export mechanisms for the pinned Swift compiler; use the official `@c` attribute (Swift 6.3+) rather than `@_cdecl`.
 
-Suggested API families: `fw_abi_version`, `fw_session_create/destroy`, `fw_dispatch_command`, `fw_get_snapshot`, `fw_evaluate_scene`, `fw_buffer_free`. Opaque handles and fixed-width primitives only. Exchange structured commands/snapshots as UTF-8 JSON initially; use contiguous typed scene buffers for per-frame evaluation after profiling. Every returned buffer carries length and has exactly one core-owned deallocator. C# copies/pins buffers for defined call lifetimes and never frees Swift memory itself.
+ABI v1 (implemented): `fw_abi_version`, `fw_session_create/open/destroy`, `fw_dispatch_command`, `fw_get_snapshot`, `fw_evaluate_scene`, `fw_encode_document`, `fw_buffer_free`. ABI v2 (planned) adds the editor level: `fw_editor_*` intents and state, `fw_canvas_pointer/key/frame`, `fw_timeline_frame` and `fw_job_*`. Opaque handles and fixed-width primitives only. Infrequent data is UTF-8 JSON requested by part when its revision changes; per-frame scene and timeline data are tightly packed C structs written into reusable caller-owned buffers, and every call returns a change mask. Every core-allocated buffer carries its length and has exactly one core-owned deallocator. C++ RAII wrappers own handles and never free Swift memory themselves.
 
-All functions return explicit status/errors; Swift exceptions do not cross FFI. Document thread confinement, cancellation and callback ownership. Avoid cross-runtime callbacks in the initial bridge. Package the Swift runtime and dependent DLLs as required by the chosen toolchain, validate architecture matching and run an installed clean-machine test. Keep UI accessibility and window behavior native to WinUI. A bridge failure must not corrupt the document.
+All functions return explicit status/errors; Swift exceptions do not cross FFI. Document thread confinement, cancellation and callback ownership. Avoid cross-runtime callbacks in the initial bridge. Package the Swift runtime and dependent DLLs as required by the chosen toolchain, validate architecture matching and run an installed clean-machine test. Keep accessibility (UI Automation through Qt Quick) and window behavior (native decorations, Snap Layouts) native to Windows. A bridge failure must not corrupt the document.
 
 ## 10. 3D without rebuilding the app
 
-The scene evaluator produces performer transforms, facing, appearance keys, props and field dimensions for any cursor. The 2D renderer uses x/y; the later 3D renderer uses x/y/z with an explicit adapter coordinate transform. RealityKit on Mac and an independently selected native renderer on Windows consume the same snapshot contract.
+The scene evaluator produces performer transforms, facing, appearance keys, props and field dimensions for any cursor. The 2D renderer uses x/y; the later 3D renderer uses x/y/z with an explicit adapter coordinate transform. Every 3D renderer consumes the same snapshot contract. The renderer is chosen by an M5 prototype; a single shared renderer (for example Rust/wgpu hosted by both frontends) is preferred because it gives identical visuals and deterministic video export on both platforms. Qt does not become the 3D engine merely because it hosts the Windows UI.
 
 Begin with instanced/simple bodies and simple dimensioned props, not a complex uniform catalogue. Camera tracks are separate from drill movement and reference the common timeline. PDF and video export use deterministic evaluation, not recorded UI frame timing. Test identical world positions at set boundaries and intermediate counts. Evaluate licensing and asset ownership before distributing model libraries.
 
@@ -193,10 +195,10 @@ Tour progress is per-user local settings. Sample show has its own untitled sessi
 
 Essential tests: format round trips and failed-save recovery; migrations with original retained; inverse timing map; 6/8 pulse distinctions; pickups/holds; anchor conflicts and locale-independent numbers; set boundary evaluation; undo/redo for compound commands; `.dots` real fixtures and target app verification. UI smoke: create roster → draw line → create/move set → import audio → anchor → play → save/reopen → export preview. Include a 350-performer fixture and a large-show performance harness.
 
-Run portable Swift tests on Mac and Windows on every change. Mac CI generates project and performs unsigned build/UI smoke. Windows CI compiles the core DLL and interop smoke early, then the GUI/installer when present. Use pinned toolchains and dependency lockfiles. Capture failures without personal show/music data in telemetry; crash reports should be opt-in or locally exportable.
+Run portable Swift tests on Mac and Windows on every change. Mac CI generates project and performs unsigned build/UI smoke. Windows CI compiles the core DLL and interop smoke early, then the Qt frontend, its C++ contract and renderer tests, and the installer. Use pinned toolchains and dependency lockfiles. Capture failures without personal show/music data in telemetry; crash reports should be opt-in or locally exportable.
 
-Open-source distribution: publish repository license, contribution guide, issue templates, security contact, build instructions, file-format specification and a truthful feature matrix. Recommend GPL-3.0-or-later for original app code, but audit reused components and compatible obligations before merging them. Ship exact corresponding source/build scripts alongside releases. Start with GitHub release artifacts; no account or server is required for editing.
+Open-source distribution: publish repository license, contribution guide, issue templates, security contact, build instructions, file-format specification and a truthful feature matrix. Fieldwork's original code is Apache-2.0 (`LICENSE`); audit reused components and compatible obligations before merging them. The Windows app ships only LGPLv3 Qt modules, dynamically linked and replaceable. Ship exact corresponding source/build scripts alongside releases. Start with GitHub release artifacts; no account or server is required for editing.
 
-Mac release: build chosen architectures, sign with Developer ID, enable required hardened-runtime settings, notarize and staple, then create a DMG/ZIP. Signing credentials stay in protected release CI. A contributor can build locally without distributor credentials. Do not claim Intel support unless the chosen toolchain/API/deployment matrix is tested. Windows: signed installer/MSIX or appropriate package, runtime dependencies and clean-machine smoke. Later updater uses signed metadata/artifacts and rollback; do not build an unsigned arbitrary-code updater. App Store distribution is a separate decision, not a reason to block direct open-source releases.
+Mac release: build chosen architectures, sign with Developer ID, enable required hardened-runtime settings, notarize and staple, then create a DMG/ZIP. Signing credentials stay in protected release CI. A contributor can build locally without distributor credentials. Do not claim Intel support unless the chosen toolchain/API/deployment matrix is tested. Windows: portable ZIP and installer built with Qt's CMake deployment tooling and CPack, bundling Qt, the Swift and MSVC runtimes and the converter with their notices; signed through a free open-source signing program where possible; clean-machine smoke test; MSIX only if it later proves beneficial. Later updater uses signed metadata/artifacts and rollback; do not build an unsigned arbitrary-code updater. App Store distribution is a separate decision, not a reason to block direct open-source releases.
 
 Release gates are reproducible document/audio/export behavior, not a checklist of UI buttons. This planning package contains no native executable, real codec integration, compatibility converter or signing configuration yet.
