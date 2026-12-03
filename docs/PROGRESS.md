@@ -1,5 +1,61 @@
 # Progress log
 
+## 2026-12-02: Windows application shell (W3, first pass)
+
+The Windows app now starts at a Welcome window and manages documents the way the Mac app does:
+create, open, save, Save As, revert, close with a prompt, and recover after a crash
+([WINDOWS_PLAN.md](WINDOWS_PLAN.md) §10–§11). Still on the `w1-shared-editor` branch.
+
+### Completed behavior
+
+- Core (ABI v2 additions): `fw_open_create/run/progress/finish/destroy` open a show on a worker
+  with the Mac's five steps; `fw_recovery_inspect/restore` read and restore crash journals that
+  every editor with a `recoveryDirectory` writes; `fw_catalog` lists fields, instruments and the
+  default ensemble; `ShowTemplate` in `FieldworkEditor` builds a new show from the New Show
+  choices. `fw_editor_encode` verifies its bytes and refuses read-only shows; the `markSaved`
+  intent marks the show clean only after the frontend has written the file, then restarts the
+  journal from those bytes. A clean close deletes the journal.
+- C++: `fw::OpenJob`, `fw::inspectRecovery`, `fw::restoreRecovery`, `fw::catalog`.
+  `FileAccess` holds an open show's file so other apps can read but not write or delete it, and
+  saves through a flushed temporary and `ReplaceFileW`. `DocumentController` opens with progress,
+  saves, saves as, reverts, titles the window (`*` when edited) and gives the Mac's save state
+  text; each editor's journal directory is locked with a `QLockFile`, so the launch scan only
+  offers journals of sessions that are gone. `AppController` runs the Welcome window and one
+  window per show in one process, recent shows, the app-wide appearance, the recovery prompt and
+  quitting with a prompt per unsaved show.
+- Settings are an INI file under `%APPDATA%\Fieldwork` (`recentFiles`, `FieldworkAppearance`,
+  `editor/preferences`, `workspace/*`). `FIELDWORK_PROFILE=DIR` moves settings and recovery for
+  test runs.
+- QML: Welcome window (hero, Create Show, Open Show…, Try the Sample, Recent Shows); the four-step
+  New Show flow (Field with preset drawings, Ensemble with instrument menus, letters and counts,
+  Music with counting mode, meter, tempo, measures and optional WAV, First Sets with a summary;
+  Skip for Now at each step); open progress window; Recover / Discard / Decide Later prompt; the
+  menu bar (File Edit Drill View Playback Window Help) in the toolbar row with Alt+letter and
+  arrow keys, and the Mac's shortcuts; Save / Don't Save / Cancel on close; Revert confirmation;
+  recovered and read-only banners; Settings dialog; System / Light / Dark for every window; pane
+  and window sizes kept per user. A file argument opens that show (for the file association).
+
+### Commands actually run
+
+- `swift test` in `packages/DrillBridge` (16 tests, 0 failures) and `packages/FieldworkEditor`
+  (8 tests, 0 failures).
+- `scripts/build-windows.ps1`: build and `ctest` pass; the contract test now opens a new show
+  through `fw::OpenJob` on a thread and recovers a journal through the C++ wrappers. One run
+  during a concurrent build failed only its frame-time p99 check and passed when run alone.
+- Offscreen screenshots: `--welcome`, `--new-show 0..3`, the editor at 1024 and 1440 px wide,
+  and the recovery prompt in dark and light, found from a journal left by a killed process.
+- A UI Automation run created a show through the flow and added a set (title `*Untitled Show`);
+  it was stopped before saving. Interactive checks are left to the user.
+
+### Not done
+
+- Click-through checks of Save As, the close prompt, reopening from Recent Shows, Recover and
+  Revert in the running app.
+- MP3 in the New Show flow (WAV only until the Windows decoder lands); Window menu list of open
+  shows; Help beyond Getting Started; project settings (W5); Export (W5).
+- The design tokens are still hand-written in `Theme.qml`, not generated from
+  `design/tokens.json`.
+
 ## 2026-12-02: Shared editor controller and ABI v2 (W1 and W2, first pass)
 
 Editing behavior moved out of the Mac app into the portable `FieldworkEditor` package, and the

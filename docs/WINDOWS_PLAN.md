@@ -559,6 +559,16 @@ Style and components, Welcome, New Show (four steps), document controller, menus
 settings, appearance (System/Light/Dark), workspace layout, open progress, recovery prompt.
 Gate: a polished shell that creates, opens, saves, reverts and recovers documents.
 
+#### W3 status (2026-12-02)
+
+Shell in place: Welcome, the four-step New Show flow, open progress, `DocumentController`
+(exclusive file handle, atomic `ReplaceFileW` saves, Save As, Revert, close prompts, title and
+save state), crash journals with lock files and the launch recovery prompt, menus in the toolbar
+row with shortcuts and access keys, Settings, System/Light/Dark and per-user pane sizes. Built,
+contract-tested and checked in offscreen screenshots; the click-through gate (create, open, save,
+revert, recover in the running app) still needs a manual pass. Open: generated design tokens,
+MP3 in New Show, the Window menu's document list.
+
 ### W4 — Main editor
 
 Canvas (all three field styles), interaction, navigator, inspectors (set, note, timing, issues,
