@@ -1,45 +1,63 @@
 import QtQuick
 import QtQuick.Layouts
 
-Rectangle {
+// One line under the panels (the Mac's StatusBar): set, position, selection, audio, warnings.
+Item {
     id: status
     required property var bridge
     property string diagnostics
-    implicitHeight: 22
-    color: Theme.base
+    implicitHeight: Theme.statusHeight + 2
     Accessible.role: Accessible.StatusBar
-    Accessible.name: "Set " + (bridge.sets[bridge.currentSet] || { label: "" }).label + ", " + bridge.selectionCount + " selected"
+    Accessible.name: setText.text + ", " + bridge.selectionCount + " selected"
 
-    Rectangle { width: parent.width; height: 1; color: Theme.divider }
+    component StatusText: Text {
+        font.family: Theme.family
+        font.pixelSize: Theme.label
+        font.features: Theme.tabular
+        color: Theme.textPrimary
+    }
+
     RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: Theme.space4
-        anchors.rightMargin: Theme.space4
-        spacing: Theme.space5
-        Text {
+        x: Theme.m + Theme.panelInset
+        width: parent.width - 2 * x
+        height: Theme.statusHeight
+        spacing: Theme.l
+        StatusText {
+            id: setText
             text: "Set " + (status.bridge.sets[status.bridge.currentSet] || { label: "" }).label
-            font.family: Theme.family; font.pixelSize: Theme.label; font.features: Theme.tabular
-            color: Theme.textPrimary
+            font.weight: Font.DemiBold
         }
-        Text {
-            text: status.bridge.selectionCount + " selected"
-            font.family: Theme.family; font.pixelSize: Theme.label; font.features: Theme.tabular
-            color: Theme.textSecondary
+        StatusText { text: status.bridge.moveCountLabel(status.bridge.pulse, 2) }
+        StatusText { text: status.bridge.clockLabel(status.bridge.seconds) }
+        StatusText { text: status.bridge.selectionCount + " selected" }
+        Item { Layout.fillWidth: true }
+        StatusText {
+            visible: status.diagnostics.length > 0
+            text: status.diagnostics
+            font.pixelSize: Theme.caption
+            color: Theme.textTertiary
         }
         Row {
-            spacing: Theme.space2
+            visible: status.bridge.hasAudio
+            spacing: 5
+            Layout.maximumWidth: 420
             Icon { name: "waveform"; size: 12; color: Theme.textSecondary; anchors.verticalCenter: parent.verticalCenter }
-            Text {
-                text: "No audio · counts at 120 BPM"
-                font.family: Theme.family; font.pixelSize: Theme.label
+            StatusText {
+                width: Math.min(implicitWidth, 400)
+                text: status.bridge.audioStatus
+                elide: Text.ElideMiddle
                 color: Theme.textSecondary
             }
         }
-        Item { Layout.fillWidth: true }
-        Text {
-            text: status.diagnostics
-            font.family: Theme.family; font.pixelSize: Theme.caption; font.features: Theme.tabular
-            color: Theme.textDisabled
+        Row {
+            visible: status.bridge.warningCount > 0
+            spacing: 5
+            Icon { name: "warning"; size: 12; color: Theme.warning; anchors.verticalCenter: parent.verticalCenter }
+            StatusText {
+                text: status.bridge.warningCount.toLocaleString(Qt.locale("en_US"), "f", 0) + " warning" + (status.bridge.warningCount === 1 ? "" : "s")
+                color: Theme.warning
+            }
         }
+        StatusText { text: status.bridge.revision > 0 ? "Edited" : "Saved"; color: Theme.textSecondary }
     }
 }

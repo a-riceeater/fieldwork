@@ -1,72 +1,200 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Inspector for the current set, its move, the selection and tempo. W0 shows layout and controls;
-// edits are wired through ABI v2 in W4.
-Rectangle {
+// Context inspector on a floating panel (the Mac's InspectorView): the set, tempo and warnings
+// with nothing selected; the selection otherwise. Sections collapse from their titles.
+// Edits are wired through ABI v2 in W4; the prototype shows the layout and current values.
+FwPanel {
     id: inspector
     required property var bridge
-    readonly property var set: bridge.sets[bridge.currentSet] || ({ label: "", pulse: 0, seconds: 0 })
-    readonly property var nextSet: bridge.sets[bridge.currentSet + 1]
-    color: Theme.panel
+    readonly property var set: bridge.sets[bridge.currentSet] || ({ label: "", pulse: 0, seconds: 0, preset: true, moveCounts: 0, arrivalCount: 0, rehearsalMark: "", measureMarker: "" })
+    readonly property bool preset: set.preset === true
     Accessible.role: Accessible.Pane
     Accessible.name: "Inspector"
 
+    function number(v) { return Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : v.toFixed(2) }
+    function bpm(v) { return Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : v.toFixed(1) }
+    function tempoFact() {
+        if (inspector.set.tempoLow === undefined) return ""
+        const low = bpm(inspector.set.tempoLow), high = bpm(inspector.set.tempoHigh)
+        if (inspector.preset) return "Tempo at this set: " + low + " BPM"
+        return low === high ? "This move: " + low + " BPM" : "This move changes tempo: " + low + "–" + high + " BPM"
+    }
+
     Flickable {
         anchors.fill: parent
-        contentHeight: column.height
+        contentHeight: column.implicitHeight + 2 * Theme.m
         clip: true
         boundsBehavior: Flickable.StopAtBounds
 
-        Column {
+        ColumnLayout {
             id: column
-            width: parent.width
+            x: Theme.m
+            y: Theme.m
+            width: parent.width - 2 * Theme.m
+            spacing: Theme.l
+
+            // Selection
+            FwSection {
+                visible: inspector.bridge.selectionCount > 0
+                title: inspector.bridge.selectionCount === 1 ? "1 performer" : inspector.bridge.selectionCount + " performers"
+                iconName: inspector.bridge.selectionCount === 1 ? "person" : "people"
+                FwFact { iconName: "person"; text: "Drag on the field to move them; hold Alt to bypass the grid." }
+            }
 
             FwSection {
+                visible: inspector.bridge.selectionCount === 0
                 title: "Set"
                 iconName: "flag"
                 FwRow { label: "Label"; FwTextField { width: 96; text: inspector.set.label; Accessible.name: "Set label" } }
-                FwRow { label: "Rehearsal mark"; FwTextField { width: 96; placeholderText: "None"; Accessible.name: "Rehearsal mark" } }
-                FwRow { label: "Measures"; FwTextField { width: 96; placeholderText: "m. " + (Math.floor(inspector.set.pulse / 4) + 1); Accessible.name: "Measures" } }
-                FwFact { iconName: "flag"; text: "Arrives on count " + Math.round(inspector.set.pulse) + " at " + inspector.bridge.secondsLabel(inspector.set.seconds) }
-            }
-
-            FwSection {
-                title: inspector.nextSet ? "Move into Set " + inspector.nextSet.label : "Move"
-                iconName: "path"
-                FwFact {
-                    iconName: "metronome"
-                    text: inspector.nextSet ? Math.round(inspector.nextSet.pulse - inspector.set.pulse) + " counts · straight" : "Last set"
+                FwRow {
+                    label: "Rehearsal mark"
+                    FwTextField { width: 96; text: inspector.set.rehearsalMark; placeholderText: "None"; Accessible.name: "Rehearsal mark" }
                 }
-                FwNumericField { Layout.fillWidth: true; label: "Start late"; unit: "counts"; decimals: 0; minimum: 0; maximum: 8 }
-                FwNumericField { Layout.fillWidth: true; label: "Arrive early"; unit: "counts"; decimals: 0; minimum: 0; maximum: 8 }
-            }
-
-            FwSection {
-                title: inspector.bridge.selectionCount === 0 ? "Selection" : inspector.bridge.selectionCount + " selected"
-                iconName: "people"
-                FwFact { iconName: "person"; text: inspector.bridge.selectionCount === 0 ? "Click a performer or drag to select." : "Drag on the field to move; Alt bypasses snapping." }
+                FwRow {
+                    label: "Measures"
+                    FwTextField {
+                        width: 96
+                        text: inspector.set.measureMarker
+                        placeholderText: inspector.bridge.countsMode ? "e.g. 222-223" : inspector.bridge.musicLabel(inspector.set.seconds)
+                        Accessible.name: "Measures"
+                    }
+                }
+                FwFact { iconName: "flagCheckered"; text: "Arrives on count " + inspector.number(inspector.set.arrivalCount) }
+                FwFact { visible: inspector.preset; iconName: "figure"; text: "Preset · count 0" }
+                FwNumberField {
+                    visible: !inspector.preset
+                    label: "Move counts"
+                    places: 0
+                    minimum: 1
+                    value: inspector.set.moveCounts
+                }
+                FwCaption { visible: !inspector.preset; text: "Later sets shift so their moves keep their lengths." }
                 RowLayout {
+                    id: split
+                    visible: !inspector.preset && inspector.set.moveCounts > 1 && Math.abs(inspector.set.moveCounts - Math.round(inspector.set.moveCounts)) < 1e-9
+                    property int count: Math.max(1, Math.floor(inspector.set.moveCounts / 2))
                     Layout.fillWidth: true
-                    spacing: Theme.space3
-                    FwNumericField { Layout.fillWidth: true; label: "X"; unit: "steps"; step: 0.5; value: 0 }
-                    FwNumericField { Layout.fillWidth: true; label: "Y"; unit: "steps"; step: 0.5; value: 0 }
+                    spacing: Theme.s
+                    Text {
+                        text: "Split at count " + split.count
+                        font.family: Theme.family
+                        font.pixelSize: Theme.controlText
+                        font.features: Theme.tabular
+                        color: Theme.textPrimary
+                    }
+                    FwStepper {
+                        title: "Split at count"
+                        value: split.count
+                        minimum: 1
+                        maximum: Math.max(1, Math.round(inspector.set.moveCounts) - 1)
+                        onStepped: v => split.count = v
+                    }
+                    Item { Layout.fillWidth: true }
+                    FwMenuButton {
+                        text: "Split"
+                        tip: "Add a subset partway through this move. Its positions come from the move itself."
+                        entries: {
+                            const total = Math.round(inspector.set.moveCounts)
+                            const at = c => Math.min(Math.max(c, 1), total - 1)
+                            return [{ text: "At Count " + split.count, value: split.count }, { separator: true },
+                                    { text: "Quarter · Count " + at(Math.floor(total / 4)), value: at(Math.floor(total / 4)) },
+                                    { text: "Halfway · Count " + at(Math.floor(total / 2)), value: at(Math.floor(total / 2)) },
+                                    { text: "Three Quarters · Count " + at(Math.floor(total * 3 / 4)), value: at(Math.floor(total * 3 / 4)) }]
+                        }
+                    }
+                }
+                FwButton { Layout.fillWidth: true; text: "Add Note"; iconName: "noteAdd"; tip: "Add a text box on the field at this set" }
+            }
+
+            FwSection {
+                visible: inspector.bridge.selectionCount === 0
+                title: inspector.bridge.countsMode ? "Tempo" : "Music and counts"
+                iconName: "metronome"
+                FwCaption { text: inspector.number(inspector.bridge.totalPulses) + " counts · " + inspector.bridge.audioPins + " audio pin" + (inspector.bridge.audioPins === 1 ? "" : "s") }
+                FwFact { visible: text.length > 0; iconName: "metronome"; text: inspector.tempoFact() }
+                FwNumberField {
+                    label: "Tempo (BPM)"
+                    places: 1
+                    minimum: 20
+                    maximum: 400
+                    value: inspector.set.tempoLow !== undefined ? inspector.set.tempoLow : 120
+                }
+                FwButton {
+                    Layout.fillWidth: true
+                    text: inspector.bridge.countsMode ? "Set Tempo for This Move" : "Change Tempo"
+                    iconName: "metronome"
+                    enabled: !inspector.preset || !inspector.bridge.countsMode
+                }
+                FwCaption {
+                    visible: inspector.bridge.countsMode
+                    text: "Counts only: sets are pages of counts and meters are ignored. With music, pin each page with Align Set Here instead of changing tempo."
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    FwCaption { text: "When tempo changes, preserve" }
+                    FwCapsuleTabs {
+                        Layout.fillWidth: true
+                        title: "When tempo changes, preserve"
+                        tabs: ["Audio pins", "Notated tempo"]
+                    }
                 }
             }
 
-            FwSection {
-                title: "Tempo"
-                iconName: "metronome"
-                FwFact { iconName: "metronome"; text: Math.round(inspector.bridge.totalPulses) + " counts · 0 audio pins" }
-                FwNumericField { Layout.fillWidth: true; label: "Tempo"; unit: "BPM"; value: 120; decimals: 1; minimum: 20; maximum: 300 }
-                FwButton { Layout.fillWidth: true; text: "Set Tempo"; iconName: "metronome" }
-            }
-
-            FwSection {
-                title: "Warnings"
-                iconName: "warning"
-                expanded: false
-                FwFact { iconName: "warning"; text: "No stride, bounds or missing-position warnings." }
+            // Warnings: one group with its own disclosure, as on the Mac.
+            Rectangle {
+                id: warnings
+                visible: inspector.bridge.selectionCount === 0
+                property bool expanded: false
+                Layout.fillWidth: true
+                implicitHeight: warningsColumn.implicitHeight + 2 * Theme.m
+                radius: Theme.radiusGroup
+                color: Theme.groupFill
+                Accessible.role: Accessible.Grouping
+                Accessible.name: "Warnings (" + inspector.bridge.warningCount + ")"
+                ColumnLayout {
+                    id: warningsColumn
+                    x: Theme.m
+                    y: Theme.m
+                    width: parent.width - 2 * Theme.m
+                    spacing: Theme.s
+                    Item {
+                        Layout.fillWidth: true
+                        implicitHeight: 20
+                        RowLayout {
+                            anchors.fill: parent
+                            spacing: 6
+                            Icon { name: "chevronRight"; size: 12; color: Theme.textSecondary; rotation: warnings.expanded ? 90 : 0; Behavior on rotation { NumberAnimation { duration: Theme.motion } } }
+                            Item {
+                                implicitWidth: 16
+                                implicitHeight: 16
+                                Icon { anchors.centerIn: parent; name: "warning"; size: 13; color: inspector.bridge.warningCount > 0 ? Theme.warning : Theme.textSecondary }
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Warnings"
+                                font.family: Theme.family
+                                font.pixelSize: Theme.body
+                                font.weight: Font.DemiBold
+                                color: Theme.textPrimary
+                            }
+                            FwChip {
+                                text: inspector.bridge.warningCount.toLocaleString(Qt.locale("en_US"), "f", 0)
+                                fontSize: Theme.label
+                                ink: inspector.bridge.warningCount > 0 ? Theme.warning : Theme.textSecondary
+                                fill: inspector.bridge.warningCount > 0 ? Theme.warningSoft : Theme.primary(0.14)
+                            }
+                        }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: warnings.expanded = !warnings.expanded }
+                    }
+                    FwCaption {
+                        visible: warnings.expanded
+                        text: inspector.bridge.warningCount === 0 ? "No stride, bounds or missing-position warnings."
+                            : inspector.bridge.warningCount.toLocaleString(Qt.locale("en_US"), "f", 0) + " stride, bounds or missing-position warnings in this movement."
+                    }
+                    FwCaption { visible: warnings.expanded; text: "Warnings are design aids, not safety guarantees." }
+                }
             }
         }
     }

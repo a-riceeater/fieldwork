@@ -1,5 +1,5 @@
 # The Qt Quick application target (included from CMakeLists.txt so paths are relative to apps/windows).
-find_package(Qt6 ${FW_QT_VERSION} EXACT REQUIRED COMPONENTS Core Gui Qml Quick QuickTemplates2 QuickShapes ShaderTools)
+find_package(Qt6 ${FW_QT_VERSION} EXACT REQUIRED COMPONENTS Core Gui Qml Quick QuickTemplates2 QuickShapes QuickEffects ShaderTools)
 qt_standard_project_setup(REQUIRES ${FW_QT_VERSION})
 
 # Only LGPLv3 Qt modules may be linked (docs/WINDOWS_PLAN.md §3).
@@ -21,11 +21,13 @@ target_link_libraries(Fieldwork PRIVATE fw_interop Qt6::Core Qt6::Gui Qt6::Qml Q
 set(FW_QML_FILES
     qml/Main.qml
     qml/style/Theme.qml
-    qml/components/CanvasToolCluster.qml qml/components/FwButton.qml qml/components/FwFact.qml
-    qml/components/FwIconButton.qml qml/components/FwNumericField.qml qml/components/FwRow.qml
-    qml/components/FwSection.qml qml/components/FwSegment.qml qml/components/FwSegmented.qml
-    qml/components/FwSplitter.qml qml/components/FwTextField.qml qml/components/FwToolTip.qml
-    qml/components/Icon.qml
+    qml/components/CanvasToolCluster.qml qml/components/FwButton.qml qml/components/FwCapsuleTabs.qml
+    qml/components/FwCaption.qml qml/components/FwChip.qml qml/components/FwFact.qml qml/components/FwGlass.qml
+    qml/components/FwIconButton.qml qml/components/FwMenu.qml qml/components/FwMenuButton.qml
+    qml/components/FwMenuButtonSmall.qml qml/components/FwNumberField.qml qml/components/FwPanel.qml
+    qml/components/FwRow.qml qml/components/FwSection.qml qml/components/FwSplitter.qml qml/components/FwStepper.qml
+    qml/components/FwTextField.qml qml/components/FwToolPicker.qml qml/components/FwToolTip.qml
+    qml/components/Icon.qml qml/components/SymbolGlyph.qml
     qml/views/InspectorView.qml qml/views/NavigatorView.qml qml/views/StatusBarView.qml
     qml/views/TimelinePanel.qml qml/views/ToolbarView.qml)
 foreach(file IN LISTS FW_QML_FILES)

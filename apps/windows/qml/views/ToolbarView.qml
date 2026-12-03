@@ -1,8 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Editor toolbar: history on the left, drawing tools in the center, view toggles and export on the
-// right, mirroring the Mac toolbar groups (docs/PARITY.md, Workspace).
+// The editor toolbar laid out like the Mac's: history and the document name on the left, the
+// tool picker centered, view toggles, field style, appearance, axis lock and export on the right.
 Rectangle {
     id: toolbar
     required property var bridge
@@ -10,74 +10,114 @@ Rectangle {
     property int tool: 0
     property bool snap: true
     property bool circles: false
+    property int appearance: 2
+    property int axisLock: 0
+    signal appearancePicked(int value)
 
-    implicitHeight: 40
-    color: Theme.panel
+    implicitHeight: Theme.toolbarHeight
+    color: Theme.window
     Accessible.role: Accessible.ToolBar
     Accessible.name: "Editor toolbar"
 
-    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.divider }
+    readonly property var styleNames: ["Default", "Grass", "Paper", "Textured Grass"]
+    readonly property var axisNames: ["Free", "Side-to-side", "Front-to-back"]
 
-    RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: Theme.space4
-        anchors.rightMargin: Theme.space4
-        spacing: Theme.space2
-
-        FwIconButton {
-            iconName: "undo"
-            enabled: toolbar.bridge.undoName.length > 0
-            tip: enabled ? "Undo " + toolbar.bridge.undoName + " (Ctrl+Z)" : "Nothing to undo"
-            onClicked: toolbar.bridge.undo()
+    Row {
+        anchors.left: parent.left
+        anchors.leftMargin: Theme.m
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Theme.m
+        FwGlass {
+            padding: 4
+            FwIconButton {
+                round: true
+                size: 28
+                iconName: "undo"
+                enabled: toolbar.bridge.undoName.length > 0
+                tip: enabled ? "Undo " + toolbar.bridge.undoName + " (Ctrl+Z)" : "Nothing to undo"
+                onClicked: toolbar.bridge.undo()
+            }
+            FwIconButton {
+                round: true
+                size: 28
+                iconName: "redo"
+                enabled: toolbar.bridge.redoName.length > 0
+                tip: enabled ? "Redo " + toolbar.bridge.redoName + " (Ctrl+Y)" : "Nothing to redo"
+                onClicked: toolbar.bridge.redo()
+            }
         }
-        FwIconButton {
-            iconName: "redo"
-            enabled: toolbar.bridge.redoName.length > 0
-            tip: enabled ? "Redo " + toolbar.bridge.redoName + " (Ctrl+Y)" : "Nothing to redo"
-            onClicked: toolbar.bridge.redo()
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: toolbar.bridge.title
+            font.family: Theme.family
+            font.pixelSize: Theme.title
+            font.weight: Font.DemiBold
+            color: Theme.textPrimary
+            elide: Text.ElideRight
+            width: Math.min(implicitWidth, toolPicker.x - x - 40)
         }
+    }
 
-        Item { Layout.fillWidth: true }
+    FwToolPicker {
+        id: toolPicker
+        anchors.centerIn: parent
+        currentIndex: toolbar.tool
+        onActivated: index => toolbar.tool = index
+        tools: [
+            { icon: "select", tip: "Select (Ctrl+Alt+1)" },
+            { icon: "line", tip: "Line (Ctrl+Alt+2): select performers, then drag on the field" },
+            { icon: "arc", tip: "Arc (Ctrl+Alt+3)" },
+            { text: "Aa", tip: "Text (Ctrl+Alt+4): select performers, type the text, then drag on the field" },
+            { icon: "curve", tip: "Curve (Ctrl+Alt+5): click start and end, click between to shape, Enter to finish" }
+        ]
+    }
 
-        FwSegmented {
-            title: "Drawing tool"
-            currentIndex: toolbar.tool
-            onActivated: index => toolbar.tool = index
-            segments: [
-                { icon: "select", tip: "Select (Ctrl+Alt+1)" },
-                { icon: "line", tip: "Line (Ctrl+Alt+2): select performers, then drag on the field" },
-                { icon: "arc", tip: "Arc (Ctrl+Alt+3)" },
-                { icon: "text", tip: "Text (Ctrl+Alt+4)" },
-                { icon: "curve", tip: "Curve (Ctrl+Alt+5): click start and end, click between to shape" }
-            ]
+    Row {
+        anchors.right: parent.right
+        anchors.rightMargin: Theme.m
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: 10
+        FwGlass {
+            padding: 4
+            spacing: 4
+            FwIconButton { size: 28; iconName: "snap"; checkable: true; checked: toolbar.snap; onToggled: toolbar.snap = checked; tip: "Snap to the step grid. Hold Alt while dragging to bypass." }
+            FwIconButton { size: 28; iconName: "dotsGrid"; checkable: true; checked: toolbar.circles; onToggled: toolbar.circles = checked; tip: "Draw everyone as a circle in their section color" }
+            FwIconButton {
+                size: 28
+                iconName: "tag"
+                checkable: true
+                checked: toolbar.canvas.showLabels
+                onToggled: toolbar.canvas.showLabels = checked
+                tip: "Always show small performer labels, even when zoomed out"
+            }
         }
-
-        Item { Layout.fillWidth: true }
-
-        FwIconButton { iconName: "snap"; checkable: true; checked: toolbar.snap; onToggled: toolbar.snap = checked; tip: "Snap to the step grid. Hold Alt while dragging to bypass." }
-        FwIconButton { iconName: "circles"; checkable: true; checked: toolbar.circles; onToggled: toolbar.circles = checked; tip: "Draw everyone as a circle in their section color" }
-        FwIconButton {
-            iconName: "tag"
-            checkable: true
-            checked: toolbar.canvas.showLabels
-            onToggled: toolbar.canvas.showLabels = checked
-            tip: "Always show performer labels"
+        FwMenuButton {
+            glass: true
+            minimumWidth: 116
+            text: toolbar.styleNames[toolbar.canvas.fieldStyle]
+            tip: "Draw the field plain, as mowed grass or as graph paper"
+            entries: [0, 1, 3, 2].map(v => ({ text: toolbar.styleNames[v], value: v, checked: toolbar.canvas.fieldStyle === v }))
+            onPicked: value => toolbar.canvas.fieldStyle = value
         }
-        FwSegmented {
-            title: "Field style"
-            size: Theme.controlStandard
-            currentIndex: toolbar.canvas.fieldStyle
-            onActivated: index => toolbar.canvas.fieldStyle = index
-            segments: [{ text: "Default", tip: "Plain field with checkpoint lines" }, { text: "Grass", tip: "Mowed grass" }, { text: "Paper", tip: "Graph paper" }]
-        }
-        FwIconButton {
+        FwMenuButton {
+            glass: true
+            upDown: false
             iconName: "moon"
-            checkable: true
-            checked: Theme.dark
-            onToggled: Theme.dark = checked
-            tip: "Dark appearance"
+            tip: "Appearance"
+            entries: ["System", "Light", "Dark"].map((t, i) => ({ text: t, value: i, checked: toolbar.appearance === i }))
+            onPicked: value => toolbar.appearancePicked(value)
         }
-        Rectangle { width: 1; height: 20; color: Theme.divider; Layout.leftMargin: Theme.space2; Layout.rightMargin: Theme.space2 }
-        FwButton { text: "Export"; iconName: "export"; prominent: true; tip: "Preview and export a coordinate PDF" }
+        FwMenuButton {
+            glass: true
+            minimumWidth: 116
+            text: toolbar.axisNames[toolbar.axisLock]
+            tip: "Axis lock for drags"
+            entries: toolbar.axisNames.map((t, i) => ({ text: t, value: i, checked: toolbar.axisLock === i }))
+            onPicked: value => toolbar.axisLock = value
+        }
+        FwGlass {
+            padding: 4
+            FwIconButton { size: 28; round: true; iconName: "share"; tip: "Preview and export a coordinate PDF" }
+        }
     }
 }

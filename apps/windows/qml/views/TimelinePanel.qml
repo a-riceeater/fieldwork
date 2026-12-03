@@ -2,72 +2,172 @@ import QtQuick
 import QtQuick.Layouts
 import Fieldwork
 
-// Transport row over the timeline. Readouts are tabular and update with the playhead.
-Rectangle {
+// Transport, alignment controls and the timeline lanes on an opaque floating panel (the Mac's
+// TimelinePanel).
+FwPanel {
     id: panel
     required property var bridge
-    property alias timeline: timeline
-    property int rateIndex: 2
-    readonly property int setIndex: {
-        const sets = bridge.sets
-        let k = 0
-        while (k + 1 < sets.length && sets[k + 1].pulse <= bridge.pulse + 1e-9) ++k
-        return k
-    }
-    color: Theme.panel
+    property alias timeline: lanes
+    property bool wholeCounts: false
+    opaque: true
     Accessible.role: Accessible.Pane
     Accessible.name: "Timeline"
+
+    readonly property var rates: [{ value: 0.5, title: "0.5×" }, { value: 0.75, title: "0.75×" }, { value: 1, title: "1×" }]
+    readonly property var alignSet: bridge.sets[bridge.currentSet] || ({ label: "" })
 
     ColumnLayout {
         anchors.fill: parent
         spacing: 0
         RowLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 34
-            Layout.leftMargin: Theme.space4
-            Layout.rightMargin: Theme.space4
-            spacing: Theme.space4
+            Layout.leftMargin: Theme.s
+            Layout.rightMargin: Theme.s
+            Layout.topMargin: 6
+            Layout.bottomMargin: 6
+            spacing: Theme.m
 
-            FwIconButton {
-                iconName: panel.bridge.playing ? "pause" : "play"
-                tip: panel.bridge.playing ? "Pause (Space)" : "Play (Space)"
-                onClicked: panel.bridge.playing = !panel.bridge.playing
+            FwGlass {
+                padding: 4
+                spacing: 2
+                FwIconButton { size: 24; round: true; iconName: "backwardEnd"; iconSize: 13; tip: "Previous set"; onClicked: panel.bridge.stepSet(-1) }
+                Item {
+                    width: 24
+                    height: 24
+                    Accessible.role: Accessible.Button
+                    Accessible.name: panel.bridge.playing ? "Pause" : "Play"
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 12
+                        color: playArea.pressed ? Qt.darker(Theme.accent, 1.15) : Theme.accent
+                    }
+                    Icon { anchors.centerIn: parent; name: panel.bridge.playing ? "pause" : "play"; size: 11; color: "#FFFFFF" }
+                    MouseArea { id: playArea; anchors.fill: parent; hoverEnabled: true; onClicked: panel.bridge.playing = !panel.bridge.playing }
+                    FwToolTip { text: panel.bridge.playing ? "Pause (Space)" : "Play (Space)"; visible: playArea.containsMouse }
+                }
+                FwIconButton { size: 24; round: true; iconName: "forwardEnd"; iconSize: 13; tip: "Next set"; onClicked: panel.bridge.stepSet(1) }
+                FwIconButton { size: 24; round: true; iconName: "scissors"; iconSize: 14; enabled: false; tip: "Pause between two sets to split the move there" }
+                FwMenuButton {
+                    text: (panel.rates.find(r => Math.abs(r.value - panel.bridge.rate) < 1e-6) || panel.rates[2]).title
+                    bold: true
+                    tip: "Playback rate and settings (rate does not change pins or timing)"
+                    implicitHeight: 24
+                    entries: panel.rates.map(r => ({ text: r.title, value: r.value, checked: Math.abs(r.value - panel.bridge.rate) < 1e-6 }))
+                             .concat([{ separator: true }, { text: "Whole Counts Only", value: "whole", checked: panel.wholeCounts },
+                                      { caption: true, text: "Hide fractional counts and snap to the nearest count when pausing." }])
+                    onPicked: value => {
+                        if (value === "whole") panel.wholeCounts = !panel.wholeCounts
+                        else panel.bridge.rate = value
+                    }
+                }
+            }
+
+            // Readout: the playhead time, its place in the music and in the move.
+            FwTextField {
+                id: timeField
+                implicitWidth: 96
+                implicitHeight: 24
+                horizontalAlignment: TextInput.AlignHCenter
+                font.pixelSize: Theme.body
+                font.weight: Font.Medium
+                text: panel.bridge.clockLabel(panel.bridge.seconds)
+                Accessible.name: "Playhead time"
+                onEditingFinished: {
+                    const m = text.trim().match(/^(-)?(?:(\d+):)?(\d+(?:\.\d+)?)$/)
+                    if (m) panel.bridge.seekSeconds((m[1] ? -1 : 1) * ((m[2] ? Number(m[2]) * 60 : 0) + Number(m[3])))
+                    text = Qt.binding(() => panel.bridge.clockLabel(panel.bridge.seconds))
+                }
+                FwToolTip { text: "Type a time such as 0:12.400 and press Enter"; visible: timeField.hovered && !timeField.activeFocus }
             }
             Text {
-                text: panel.bridge.secondsLabel(panel.bridge.seconds) + " / " + panel.bridge.secondsLabel(panel.bridge.durationSeconds)
-                font.family: Theme.family; font.pixelSize: Theme.body; font.features: Theme.tabular
+                Layout.minimumWidth: 80
+                text: panel.bridge.musicLabel(panel.bridge.seconds)
+                font.family: Theme.family
+                font.pixelSize: Theme.controlText
+                font.features: Theme.tabular
                 color: Theme.textPrimary
-                Accessible.role: Accessible.StaticText
-                Accessible.name: "Playback position " + text
             }
             Text {
-                readonly property var sets: panel.bridge.sets
-                readonly property var from: sets[panel.setIndex] || ({ pulse: 0, label: "" })
-                readonly property var to: sets[panel.setIndex + 1]
-                text: to ? "Set " + from.label + " → " + to.label + " · count " + Math.floor(panel.bridge.pulse - from.pulse + 1) + " of " + Math.round(to.pulse - from.pulse)
-                         : "Set " + from.label
-                font.family: Theme.family; font.pixelSize: Theme.body; font.features: Theme.tabular
+                text: panel.bridge.moveCountLabel(panel.bridge.pulse, 2)
+                font.family: Theme.family
+                font.pixelSize: Theme.controlText
+                font.features: Theme.tabular
                 color: Theme.textSecondary
             }
             Item { Layout.fillWidth: true }
-            Text { text: "Rate"; font.family: Theme.family; font.pixelSize: Theme.label; color: Theme.textSecondary }
-            FwSegmented {
-                title: "Playback rate"
-                size: Theme.controlDense
-                currentIndex: panel.rateIndex
-                onActivated: index => panel.rateIndex = index
-                segments: [{ text: "0.5×" }, { text: "0.75×" }, { text: "1×" }]
+
+            RowLayout {
+                spacing: Theme.xs
+                Repeater {
+                    model: ["Measure", "Beat"]
+                    delegate: Rectangle {
+                        required property string modelData
+                        implicitWidth: posRow.implicitWidth + 16
+                        implicitHeight: 24
+                        radius: Theme.radiusField
+                        color: Theme.fieldFill
+                        Accessible.role: Accessible.EditableText
+                        Accessible.name: modelData
+                        Row {
+                            id: posRow
+                            anchors.centerIn: parent
+                            spacing: 4
+                            Text { text: parent.parent.modelData; font.family: Theme.family; font.pixelSize: Theme.controlText; color: Theme.textSecondary }
+                            TextInput {
+                                width: 30
+                                text: "1"
+                                font.family: Theme.family
+                                font.pixelSize: Theme.controlText
+                                font.features: Theme.tabular
+                                color: Theme.textPrimary
+                                selectByMouse: true
+                                validator: IntValidator { bottom: 0; top: 999 }
+                            }
+                        }
+                    }
+                }
+            }
+            FwButton {
+                text: "Align Here"
+                iconName: "pin"
+                prominent: true
+                enabled: panel.bridge.hasAudio
+                tip: "Pin the measure and beat to the playhead's exact sample"
+            }
+            FwButton {
+                text: "Align Set " + panel.alignSet.label + " Here"
+                iconName: "flagFill"
+                enabled: panel.bridge.hasAudio
+                tip: "Pin the arrival of the set you last chose to the playhead, wherever it is in the music"
             }
         }
-        Rectangle { Layout.fillWidth: true; height: 1; color: Theme.divider }
         Timeline {
-            id: timeline
+            id: lanes
             Layout.fillWidth: true
             Layout.fillHeight: true
+            Layout.bottomMargin: 4
             bridge: panel.bridge
             dark: Theme.dark
             Accessible.role: Accessible.Slider
             Accessible.name: "Timeline, " + panel.bridge.sets.length + " sets. Click to move the playhead."
+
+            // Without audio, the waveform lane says what's missing and the two ways forward.
+            RowLayout {
+                visible: !panel.bridge.hasAudio
+                x: Theme.m
+                y: 36
+                height: Math.max(0, lanes.height - 36 - 44)
+                spacing: Theme.s
+                Icon { name: "waveform"; size: 14; color: Theme.textSecondary }
+                Text {
+                    text: "No music yet. Counts follow the tempo."
+                    font.family: Theme.family
+                    font.pixelSize: Theme.controlText
+                    color: Theme.textSecondary
+                }
+                FwButton { small: true; prominent: true; text: "Import Audio…"; iconName: "waveform" }
+                FwButton { small: true; text: "Continue Without Music"; tip: "Continue without music; playback follows the tempo map" }
+            }
         }
     }
 }
