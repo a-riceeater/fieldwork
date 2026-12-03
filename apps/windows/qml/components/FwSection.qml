@@ -1,56 +1,78 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Collapsible inspector section: a 26 px header (chevron, accent icon, semibold title) over
-// rows on the panel surface, separated from the next section by a one-pixel divider.
-Column {
+// A titled group of inspector rows (the Mac's InspectorSection): an accent symbol and a
+// semibold title over rows on a soft, borderless 14 px surface. Unlike the Mac, the title
+// collapses the group; a chevron at its trailing edge shows the state.
+ColumnLayout {
     id: section
     property string title
     property string iconName
     property bool expanded: true
     default property alias content: body.data
 
-    width: parent ? parent.width : 0
-    spacing: 0
+    Layout.fillWidth: true
+    spacing: Theme.s
     Accessible.role: Accessible.Grouping
     Accessible.name: title
 
-    Rectangle {
-        width: parent.width
-        height: Theme.controlStandard
-        color: header.containsMouse ? Theme.controlHover : "transparent"
+    Item {
+        Layout.fillWidth: true
+        implicitHeight: 18
         Accessible.role: Accessible.Button
         Accessible.name: (section.expanded ? "Collapse " : "Expand ") + section.title
         Row {
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.space2
+            x: Theme.xs
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.space2
-            Icon { name: section.expanded ? "chevronDown" : "chevronRight"; color: Theme.textSecondary; size: 14; anchors.verticalCenter: parent.verticalCenter }
-            Icon { name: section.iconName; color: Theme.accentInk; size: 14; anchors.verticalCenter: parent.verticalCenter; visible: section.iconName.length > 0 }
+            spacing: 6
+            Item {
+                width: 16
+                height: 16
+                visible: section.iconName.length > 0
+                anchors.verticalCenter: parent.verticalCenter
+                Icon { anchors.centerIn: parent; name: section.iconName; size: 13; color: Theme.accent }
+            }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 text: section.title
                 font.family: Theme.family
                 font.pixelSize: Theme.body
                 font.weight: Font.DemiBold
+                font.features: Theme.tabular
                 color: Theme.textPrimary
             }
+        }
+        Icon {
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.xs
+            anchors.verticalCenter: parent.verticalCenter
+            name: "chevronDown"
+            size: 12
+            rotation: section.expanded ? 0 : -90
+            color: Theme.textSecondary
+            opacity: header.containsMouse ? 1 : 0.6
+            Behavior on rotation { NumberAnimation { duration: Theme.motion } }
         }
         MouseArea {
             id: header
             anchors.fill: parent
             hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             onClicked: section.expanded = !section.expanded
         }
     }
-    ColumnLayout {
-        id: body
+    Rectangle {
+        Layout.fillWidth: true
         visible: section.expanded
-        x: Theme.space4
-        width: parent.width - 2 * Theme.space4
-        spacing: Theme.space3
+        implicitHeight: body.implicitHeight + 2 * Theme.m
+        radius: Theme.radiusGroup
+        color: Theme.groupFill
+        ColumnLayout {
+            id: body
+            x: Theme.m
+            y: Theme.m
+            width: parent.width - 2 * Theme.m
+            spacing: 10
+        }
     }
-    Item { width: 1; height: section.expanded ? Theme.space4 : 0 }
-    Rectangle { width: parent.width; height: 1; color: Theme.divider }
 }

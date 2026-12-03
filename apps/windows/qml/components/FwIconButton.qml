@@ -1,13 +1,16 @@
 import QtQuick
 import QtQuick.Templates as T
 
-// Square icon button. Checkable buttons show their state with the accent; every button has a
-// tooltip and an accessible name.
+// Borderless icon button. A checked toggle fills with the control accent and turns its icon
+// white, like the Mac toolbar's toggles.
 T.AbstractButton {
     id: control
     property string iconName
     property string tip
-    property int size: Theme.controlStandard
+    property int size: 28
+    property int iconSize: 16
+    property color iconColor: Theme.textPrimary
+    property bool round: false
 
     implicitWidth: size
     implicitHeight: size
@@ -20,15 +23,16 @@ T.AbstractButton {
         Icon {
             anchors.centerIn: parent
             name: control.iconName
-            color: !control.enabled ? Theme.textDisabled : control.checked ? Theme.accentInk : Theme.textPrimary
+            size: control.iconSize
+            opacity: control.enabled ? 1 : 0.35
+            color: control.checked ? "#FFFFFF" : control.iconColor
         }
     }
     background: Rectangle {
-        radius: Theme.radiusControl
-        color: control.down ? Theme.controlPressed
-             : control.checked ? Theme.accentFill
-             : control.hovered ? Theme.controlHover : "transparent"
-        border.width: control.visualFocus ? 1 : 0
+        radius: control.round ? height / 2 : Theme.radiusField
+        color: control.checked ? (control.down ? Qt.darker(Theme.control, 1.15) : Theme.control)
+             : control.down ? Theme.pressed : control.hovered && control.enabled ? Theme.hover : "transparent"
+        border.width: control.visualFocus ? 1.5 : 0
         border.color: Theme.focusRing
     }
     FwToolTip {

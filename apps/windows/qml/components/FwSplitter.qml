@@ -1,10 +1,10 @@
 import QtQuick
 
-// A 4 px gap between panels that resizes its neighbor. Shows an accent grip only on hover or
-// drag, like the Mac's pane divider.
+// A draggable, accessible gap between floating panels. It shows a small accent grabber only
+// while the pointer is over it or it is being dragged (the Mac's PaneDivider).
 Item {
     id: splitter
-    property bool vertical: true   // a vertical bar that moves horizontally
+    property bool vertical: true   // a vertical strip that resizes horizontally
     property real value
     property real minimum: 0
     property real maximum: 1e6
@@ -12,23 +12,24 @@ Item {
     property string title
     signal moved(real value)
 
-    implicitWidth: vertical ? 4 : 0
-    implicitHeight: vertical ? 0 : 4
+    implicitWidth: vertical ? Theme.divider : 0
+    implicitHeight: vertical ? 0 : Theme.divider
     Accessible.role: Accessible.Separator
     Accessible.name: title
 
     Rectangle {
         anchors.centerIn: parent
-        width: splitter.vertical ? 2 : 36
-        height: splitter.vertical ? 36 : 2
-        radius: 1
-        color: Theme.accentInk
-        opacity: area.containsMouse || area.pressed ? 0.8 : 0
+        width: splitter.vertical ? 3 : 36
+        height: splitter.vertical ? 36 : 3
+        radius: 1.5
+        color: Theme.accent
+        opacity: area.containsMouse || area.pressed ? 0.7 : 0
+        Behavior on opacity { NumberAnimation { duration: Theme.motion } }
     }
     MouseArea {
         id: area
         anchors.fill: parent
-        anchors.margins: -2
+        anchors.margins: -3
         hoverEnabled: true
         cursorShape: splitter.vertical ? Qt.SizeHorCursor : Qt.SizeVerCursor
         property real start

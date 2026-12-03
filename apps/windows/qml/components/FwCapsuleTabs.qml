@@ -1,0 +1,70 @@
+import QtQuick
+import QtQuick.Effects
+
+// A capsule switcher whose raised thumb slides to the chosen option (the Mac's CapsuleTabs).
+Rectangle {
+    id: control
+    property var tabs: []
+    property int currentIndex: 0
+    property string title
+    signal activated(int index)
+
+    implicitHeight: 29
+    implicitWidth: 200
+    radius: height / 2
+    color: Theme.primary(0.07)
+    Accessible.role: Accessible.PageTabList
+    Accessible.name: title
+
+    readonly property real tabWidth: (width - 4 - 2 * (tabs.length - 1)) / Math.max(1, tabs.length)
+
+    RectangularShadow {
+        anchors.fill: thumb
+        offset.y: 1
+        blur: 4
+        radius: thumb.radius
+        color: Qt.rgba(0, 0, 0, 0.18)
+    }
+    Rectangle {
+        id: thumb
+        x: 2 + control.currentIndex * (control.tabWidth + 2)
+        y: 2
+        width: control.tabWidth
+        height: control.height - 4
+        radius: height / 2
+        color: Theme.thumb
+        Behavior on x { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+    }
+    Row {
+        x: 2
+        y: 2
+        spacing: 2
+        Repeater {
+            model: control.tabs
+            delegate: Item {
+                required property string modelData
+                required property int index
+                width: control.tabWidth
+                height: control.height - 4
+                Accessible.role: Accessible.PageTab
+                Accessible.name: modelData
+                Accessible.selected: index === control.currentIndex
+                Text {
+                    anchors.centerIn: parent
+                    text: parent.modelData
+                    font.family: Theme.family
+                    font.pixelSize: Theme.controlText
+                    font.weight: parent.index === control.currentIndex ? Font.DemiBold : Font.Medium
+                    color: parent.index === control.currentIndex ? Theme.textPrimary : Theme.textSecondary
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: {
+                        control.currentIndex = parent.index
+                        control.activated(parent.index)
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,16 +1,16 @@
 import QtQuick
 import QtQuick.Templates as T
 
-// Compact tooltip on a raised surface; appears after a short delay, never animates.
+// Compact help tag on a raised surface, shown after a short hover like the Mac's .help().
 T.ToolTip {
     id: tip
-    delay: 600
-    timeout: 8000
-    margins: Theme.space2
-    padding: Theme.space3
-    topPadding: Theme.space2
-    bottomPadding: Theme.space2
-    implicitWidth: Math.min(320, contentItem.implicitWidth + leftPadding + rightPadding)
+    delay: 700
+    timeout: 10000
+    margins: Theme.s
+    padding: Theme.s
+    topPadding: 5
+    bottomPadding: 5
+    implicitWidth: Math.min(300, contentItem.implicitWidth + leftPadding + rightPadding)
     implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
     contentItem: Text {
         text: tip.text
@@ -20,8 +20,8 @@ T.ToolTip {
         wrapMode: Text.Wrap
     }
     background: Rectangle {
-        color: Theme.panelRaised
-        border.color: Theme.divider
-        radius: Theme.radiusControl
+        color: Theme.menu
+        border.color: Theme.hairline
+        radius: 6
     }
 }

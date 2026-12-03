@@ -1,24 +1,17 @@
 import QtQuick
 
-// Floating zoom cluster in the canvas corner, on a raised surface with a one-pixel border.
-Rectangle {
+// Floating cluster over the canvas: hide panels, fit, zoom out, zoom in (the Mac's CanvasToolCluster).
+FwGlass {
     id: cluster
     required property var canvas
+    property bool focusMode: false
     signal focusToggled()
-    implicitWidth: row.implicitWidth + 2 * Theme.space1
-    implicitHeight: row.implicitHeight + 2 * Theme.space1
-    radius: Theme.radiusCluster
-    color: Theme.panelRaised
-    border.color: Theme.divider
+    padding: 4
+    spacing: 2
     Accessible.role: Accessible.ToolBar
     Accessible.name: "Canvas view controls"
-    Row {
-        id: row
-        anchors.centerIn: parent
-        spacing: Theme.space1
-        FwIconButton { iconName: "focus"; tip: "Hide Panels (Ctrl+Shift+F)"; onClicked: cluster.focusToggled() }
-        FwIconButton { iconName: "fit"; tip: "Fit Field (Ctrl+0)"; onClicked: cluster.canvas.fit() }
-        FwIconButton { iconName: "zoomOut"; tip: "Zoom Out (Ctrl+-)"; onClicked: cluster.canvas.zoomBy(1 / 1.25) }
-        FwIconButton { iconName: "zoomIn"; tip: "Zoom In (Ctrl+=)"; onClicked: cluster.canvas.zoomBy(1.25) }
-    }
+    FwIconButton { size: 26; round: true; iconName: cluster.focusMode ? "collapse" : "expand"; tip: cluster.focusMode ? "Show Panels (Ctrl+Shift+F)" : "Hide Panels (Ctrl+Shift+F)"; onClicked: cluster.focusToggled() }
+    FwIconButton { size: 26; round: true; iconName: "scope"; tip: "Fit Field (Ctrl+0)"; onClicked: cluster.canvas.fit() }
+    FwIconButton { size: 26; round: true; iconName: "zoomOut"; tip: "Zoom Out (Ctrl+-)"; onClicked: cluster.canvas.zoomBy(1 / 1.25) }
+    FwIconButton { size: 26; round: true; iconName: "zoomIn"; tip: "Zoom In (Ctrl+=)"; onClicked: cluster.canvas.zoomBy(1.25) }
 }
