@@ -27,26 +27,26 @@ T.Popup {
     focus: true
     padding: 22
     width: preferredWidth
+    // Templates popups have no implicit size of their own.
+    implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
     closePolicy: T.Popup.NoAutoClose
     T.Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, Theme.dark ? 0.45 : 0.25) }
 
     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.motion } }
     exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.motion } }
 
-    background: Item {
+    background: Rectangle {
+        implicitWidth: dialog.preferredWidth
+        radius: Theme.radiusFloating
+        color: Theme.menu
+        border.color: Theme.hairline
         RectangularShadow {
-            anchors.fill: bg
+            z: -1
+            anchors.fill: parent
             offset.y: 8
             blur: 32
-            radius: bg.radius
+            radius: parent.radius
             color: Qt.rgba(0, 0, 0, Theme.dark ? 0.5 : 0.22)
-        }
-        Rectangle {
-            id: bg
-            anchors.fill: parent
-            radius: Theme.radiusFloating
-            color: Theme.menu
-            border.color: Theme.hairline
         }
     }
 
