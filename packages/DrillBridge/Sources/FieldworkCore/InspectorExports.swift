@@ -128,6 +128,7 @@ extension BridgeEditor {
              "set": setIndex(issue.setID), "performers": issue.performers.compactMap { order[$0] }]
         }
         out["issueCount"] = e.analysisIssues.count
+        out["stepSize"] = step
         return out
     }
 

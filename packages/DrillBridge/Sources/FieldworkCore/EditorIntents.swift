@@ -132,6 +132,8 @@ extension BridgeEditor {
         case "drawNextSet": e.drawNextSet(counts: (intent["counts"] as? Int) ?? 16)
         case "drawTool": e.draft?.tool = try choice(intent, "tool", DrawTool.self)
         case "toggleDraftSection": e.toggleDraftSection(try sectionID(intent["section"]))
+        case "draftEveryone": e.draft?.sections = Set(e.show.sections.map(\.id))
+        case "draftPreviousSet": e.draft?.showsPreviousSet = intent["on"] as? Bool ?? true
         case "removeLastDraftShape": e.removeLastDraftShape()
         case "clearDraftShapes": e.clearDraftShapes()
         case "autoRouteDraft": e.autoRouteDraft()
@@ -197,7 +199,10 @@ extension BridgeEditor {
                 let sectionIndex = Dictionary(uniqueKeysWithValues: e.show.sections.enumerated().map { ($1.id, $0) })
                 inspector["draft"] = ["set": setIndex(draft.setID), "tool": draft.tool.rawValue, "shapes": draft.shapes.count,
                                       "sections": draft.sections.compactMap { sectionIndex[$0] }.sorted(), "members": e.draftMembers.count,
-                                      "routed": draft.routed] as [String: Any]
+                                      "routed": draft.routed, "showsPreviousSet": draft.showsPreviousSet,
+                                      "problem": { if case .failure(let error) = e.draftPreview { return error.message as Any } else { return NSNull() } }(),
+                                      "canRoute": e.isEditable && !draft.shapes.isEmpty && !e.draftMembers.isEmpty && (try? e.draftPreview.get()) != nil,
+                                      "others": e.show.performers.count - e.draftMembers.count] as [String: Any]
             }
             out["inspector"] = inspector
         }

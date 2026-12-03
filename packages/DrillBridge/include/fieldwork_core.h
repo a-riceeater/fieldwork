@@ -287,7 +287,7 @@ FW_API void fw_job_destroy(uint64_t job);
  * Inspector intents address forms by their index in the context part's "forms" rows:
  *   editNote/noteDraft {"text"}, deleteNote, closeNote, editCircle, resizeCircle/spaceCircle {"form","steps"},
  *   moveCircle {"form","x","y"}, arcBulge {"form","bulge"}, reverseForm/detachForm {"form"},
- *   setTempoRange {"first","last","bpm"}, jumpToIssue {"index"}.
+ *   setTempoRange {"first","last","bpm"}, jumpToIssue {"index"}, draftEveryone, draftPreviousSet {"on"}.
  * fw_editor_encode checks its bytes decode, refuses read-only shows, and with mark_saved restarts
  * the journal from them.
  */
