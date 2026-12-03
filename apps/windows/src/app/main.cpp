@@ -3,6 +3,10 @@
 //   --screenshot FILE         save the window after it settles, then quit
 //   --benchmark SECONDS       play from the start, print canvas timings each second, then quit
 //   --light                   light appearance
+//   --field 0|1|2             standard, grass or paper field (Qt reserves --style)
+//   --labels                  always show performer labels
+//   --report FILE             append startup and benchmark lines to FILE (a GUI-subsystem
+//                             process has no reliable stdout)
 
 #include "fw/core.hpp"
 #include "models/EditorBridge.hpp"
@@ -11,10 +15,27 @@
 #include <QElapsedTimer>
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
+#include <QQuickItem>
 #include <QQuickWindow>
 #include <QTimer>
 
+#include <QFile>
+#include <QTextStream>
+
 #include <cstdio>
+#include <memory>
+
+namespace {
+QString reportPath;
+
+void report(const QString &line) {
+    std::printf("%s\n", qPrintable(line));
+    std::fflush(stdout);
+    if (reportPath.isEmpty()) return;
+    QFile file(reportPath);
+    if (file.open(QIODevice::Append | QIODevice::Text)) QTextStream(&file) << line << '\n';
+}
+} // namespace
 
 int main(int argc, char *argv[]) {
     QElapsedTimer startup;
@@ -32,15 +53,22 @@ int main(int argc, char *argv[]) {
     QCommandLineOption screenshot("screenshot", "Save the window to FILE and quit.", "FILE");
     QCommandLineOption benchmark("benchmark", "Play for SECONDS, print timings and quit.", "SECONDS");
     QCommandLineOption light("light", "Light appearance.");
-    parser.addOptions({performers, sets, screenshot, benchmark, light});
+    QCommandLineOption reportFile("report", "Append measurements to FILE.", "FILE");
+    QCommandLineOption style("field", "Field style: 0 standard, 1 grass, 2 paper.", "N", "0");
+    QCommandLineOption labels("labels", "Always show performer labels.");
+    parser.addOptions({performers, sets, screenshot, benchmark, light, reportFile, style, labels});
     parser.process(app);
+    reportPath = parser.value(reportFile);
 
     fw::requireAbi();
     auto *bridge = new fw::models::EditorBridge(
         fw::Session::fixture(parser.value(performers).toInt(), parser.value(sets).toInt()), &app);
 
     QQmlApplicationEngine engine;
-    engine.setInitialProperties({{"bridge", QVariant::fromValue(bridge)}, {"dark", !parser.isSet(light)}});
+    engine.setInitialProperties({{"bridge", QVariant::fromValue(bridge)},
+                                 {"dark", !parser.isSet(light)},
+                                 {"fieldStyle", parser.value(style).toInt()},
+                                 {"showLabels", parser.isSet(labels)}});
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("Fieldwork", "Main");
     if (engine.rootObjects().isEmpty()) return 1;
@@ -50,11 +78,11 @@ int main(int argc, char *argv[]) {
         static bool first = true;
         if (!first) return;
         first = false;
-        std::printf("first frame after %lld ms (%s, dpr %.2f)\n", startup.elapsed(),
-                    qPrintable(window->rendererInterface()->graphicsApi() == QSGRendererInterface::Direct3D11 ? QStringLiteral("Direct3D 11")
-                                                                                                             : QStringLiteral("other")),
-                    window->effectiveDevicePixelRatio());
-        std::fflush(stdout);
+        const bool d3d11 = window->rendererInterface()->graphicsApi() == QSGRendererInterface::Direct3D11;
+        report(QStringLiteral("first frame after %1 ms (%2, dpr %3)")
+                   .arg(startup.elapsed())
+                   .arg(d3d11 ? QStringLiteral("Direct3D 11") : QStringLiteral("other"))
+                   .arg(window->effectiveDevicePixelRatio(), 0, 'f', 2));
     });
 
     if (parser.isSet(screenshot)) {
@@ -67,13 +95,32 @@ int main(int argc, char *argv[]) {
     if (parser.isSet(benchmark)) {
         const int seconds = parser.value(benchmark).toInt();
         bridge->setPlaying(true);
-        auto *canvas = window->findChild<QObject *>(QStringLiteral("canvas"));
-        auto *report = new QTimer(window);
-        QObject::connect(report, &QTimer::timeout, window, [canvas] {
-            std::printf("%s\n", qPrintable(canvas->property("stats").toString()));
-            std::fflush(stdout);
+        auto *canvas = window->property("canvasItem").value<QObject *>();
+        if (!canvas) return 1;
+        // When the window is not exposed (display asleep, remote session without a desktop), the
+        // render loop stops; frames are then driven synchronously through grabWindow(), which runs
+        // the same polish, sync and render steps plus a readback.
+        auto *driver = new QTimer(window);
+        auto grabs = std::make_shared<std::pair<int, double>>(0, 0.0);
+        QObject::connect(driver, &QTimer::timeout, window, [window, bridge, grabs] {
+            if (window->isExposed()) return;
+            QElapsedTimer timer;
+            timer.start();
+            bridge->tick();
+            window->grabWindow();
+            grabs->first += 1;
+            grabs->second += timer.nsecsElapsed() / 1e6;
         });
-        report->start(1000);
+        driver->start(16);
+        auto *ticker = new QTimer(window);
+        QObject::connect(ticker, &QTimer::timeout, window, [canvas, window, grabs] {
+            QString line = canvas->property("stats").toString();
+            if (!window->isExposed() && grabs->first > 0)
+                line += QStringLiteral(" · offscreen: %1 grabs, %2 ms each").arg(grabs->first).arg(grabs->second / grabs->first, 0, 'f', 2);
+            *grabs = {0, 0.0};
+            report(line);
+        });
+        ticker->start(1000);
         QTimer::singleShot(seconds * 1000 + 200, window, [] { QCoreApplication::quit(); });
     }
     return app.exec();

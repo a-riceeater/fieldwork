@@ -104,6 +104,7 @@ private:
     std::vector<AtlasVertex> labels_;
     GlyphAtlas labelAtlas_, numberAtlas_;
     bool fieldDirty_ = true, dynamicDirty_ = true;
+    bool inPolish_ = false, playing_ = false;
     bool fieldUploaded_ = false, dynamicUploaded_ = false;
     quint64 builtSerial_ = 0;
     QColor ink_ = Qt::white;

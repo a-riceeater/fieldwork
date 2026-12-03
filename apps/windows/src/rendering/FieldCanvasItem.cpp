@@ -104,6 +104,7 @@ void FieldCanvasItem::setBridge(models::EditorBridge *bridge) {
     if (bridge_) {
         connect(bridge_, &models::EditorBridge::frameChanged, this, &FieldCanvasItem::invalidateDynamic);
         connect(bridge_, &models::EditorBridge::documentChanged, this, &FieldCanvasItem::invalidateField);
+        connect(bridge_, &models::EditorBridge::playingChanged, this, &FieldCanvasItem::invalidateDynamic);
     }
     invalidateField();
     emit bridgeChanged();
@@ -144,6 +145,7 @@ void FieldCanvasItem::invalidateField() {
 
 void FieldCanvasItem::invalidateDynamic() {
     dynamicDirty_ = true;
+    if (inPolish_) return; // the frame being prepared picks it up
     polish();
     update();
 }
@@ -187,15 +189,6 @@ void FieldCanvasItem::geometryChange(const QRectF &newGeometry, const QRectF &ol
 void FieldCanvasItem::itemChange(ItemChange change, const ItemChangeData &value) {
     QQuickItem::itemChange(change, value);
     if (change == ItemDevicePixelRatioHasChanged || change == ItemSceneChange) invalidateField();
-    if (change == ItemSceneChange && value.window) {
-        // Playback samples the clock once per frame on the GUI thread, before polish.
-        connect(value.window, &QQuickWindow::afterAnimating, this, [this] {
-            if (bridge_ && bridge_->playing()) {
-                bridge_->tick();
-                window()->update();
-            }
-        });
-    }
 }
 
 void FieldCanvasItem::addLine(std::vector<StrokeVertex> &out, QPointF a, QPointF b, QColor color, float width, float dash) const {
@@ -434,6 +427,11 @@ void FieldCanvasItem::updatePolish() {
     QElapsedTimer timer;
     timer.start();
     if (window()) dpr_ = window()->effectiveDevicePixelRatio();
+    // Playback samples the clock once per frame on the GUI thread; the frame then shows that time.
+    inPolish_ = true;
+    playing_ = bridge_ && bridge_->playing();
+    if (playing_) bridge_->tick();
+    inPolish_ = false;
     if (fieldDirty_) {
         buildField();
         fieldDirty_ = false;
@@ -501,6 +499,8 @@ QSGNode *FieldCanvasItem::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
     paintMax_ = std::max(paintMax_, micros);
     ++frames_;
     QMetaObject::invokeMethod(this, &FieldCanvasItem::recordStats, Qt::QueuedConnection);
+    // While playing, every rendered frame schedules the next one (one per vsync).
+    if (playing_) QMetaObject::invokeMethod(this, [this] { invalidateDynamic(); }, Qt::QueuedConnection);
     return root;
 }
 

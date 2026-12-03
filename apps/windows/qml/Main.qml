@@ -5,6 +5,9 @@ Window {
     id: root
     required property EditorBridge bridge
     property bool dark: true
+    property int fieldStyle: 0
+    property bool showLabels: false
+    readonly property Item canvasItem: canvas
 
     width: 1440
     height: 900
@@ -19,6 +22,8 @@ Window {
         anchors.bottomMargin: 24
         bridge: root.bridge
         dark: root.dark
+        fieldStyle: root.fieldStyle
+        showLabels: root.showLabels
         focus: true
     }
 
@@ -37,10 +42,10 @@ Window {
     Shortcut { sequences: [StandardKey.Redo]; onActivated: root.bridge.redo() }
     Shortcut { sequence: "Right"; onActivated: root.bridge.currentSet = root.bridge.currentSet + 1 }
     Shortcut { sequence: "Left"; onActivated: root.bridge.currentSet = root.bridge.currentSet - 1 }
-    Shortcut { sequence: "1"; onActivated: canvas.fieldStyle = 0 }
-    Shortcut { sequence: "2"; onActivated: canvas.fieldStyle = 1 }
-    Shortcut { sequence: "3"; onActivated: canvas.fieldStyle = 2 }
-    Shortcut { sequence: "L"; onActivated: canvas.showLabels = !canvas.showLabels }
+    Shortcut { sequence: "1"; onActivated: root.fieldStyle = 0 }
+    Shortcut { sequence: "2"; onActivated: root.fieldStyle = 1 }
+    Shortcut { sequence: "3"; onActivated: root.fieldStyle = 2 }
+    Shortcut { sequence: "L"; onActivated: root.showLabels = !root.showLabels }
     Shortcut { sequence: "D"; onActivated: root.dark = !root.dark }
     Shortcut { sequence: "Ctrl+0"; onActivated: canvas.fit() }
 }
