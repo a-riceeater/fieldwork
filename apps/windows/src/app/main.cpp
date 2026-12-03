@@ -19,7 +19,9 @@
 #include <QQuickWindow>
 #include <QTimer>
 
+#include <QDirIterator>
 #include <QFile>
+#include <QFontDatabase>
 #include <QTextStream>
 
 #include <cstdio>
@@ -59,6 +61,13 @@ int main(int argc, char *argv[]) {
     parser.addOptions({performers, sets, screenshot, benchmark, light, reportFile, style, labels});
     parser.process(app);
     reportPath = parser.value(reportFile);
+
+    QDirIterator fonts(QStringLiteral(":/fonts"), {QStringLiteral("*.ttf")});
+    while (fonts.hasNext()) QFontDatabase::addApplicationFont(fonts.next());
+    QFont font(QStringLiteral("Inter"));
+    font.setPixelSize(12);
+    font.setHintingPreference(QFont::PreferNoHinting);
+    QGuiApplication::setFont(font);
 
     fw::requireAbi();
     auto *bridge = new fw::models::EditorBridge(

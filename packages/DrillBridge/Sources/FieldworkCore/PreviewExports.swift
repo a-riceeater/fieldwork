@@ -72,6 +72,7 @@ extension BridgeSession {
         let map = try session.timingMap(for: movementID)
         let evaluator = try self.evaluator()
         let sections = Dictionary(uniqueKeysWithValues: show.sections.map { ($0.id, $0) })
+        let sectionIndex = Dictionary(uniqueKeysWithValues: show.sections.enumerated().map { ($1.id, $0) })
         let symbols = PerformerSymbol.allCases
         return [
             "title": show.title,
@@ -85,7 +86,7 @@ extension BridgeSession {
             ],
             "sections": show.sections.map { ["name": $0.name, "prefix": $0.prefix, "colorIndex": $0.colorIndex] },
             "performers": show.performers.map { p -> [String: Any] in
-                ["label": p.label, "colorIndex": sections[p.sectionID]?.colorIndex ?? 0,
+                ["label": p.label, "section": sectionIndex[p.sectionID] ?? 0, "colorIndex": sections[p.sectionID]?.colorIndex ?? 0,
                  "symbol": symbols.firstIndex(of: show.symbol(for: p)) ?? 0]
             },
             "sets": try zip(evaluator.sets, evaluator.pulses).map { set, pulse -> [String: Any] in

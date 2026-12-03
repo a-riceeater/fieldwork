@@ -47,9 +47,19 @@ void EditorBridge::reloadInfo() {
     }
 
     performers_.clear();
+    std::vector<int> counts(size_t(json.value("sections").toArray().size()), 0);
     for (const auto &value : json.value("performers").toArray()) {
         const auto o = value.toObject();
         performers_.push_back({o.value("label").toString(), o.value("colorIndex").toInt(), o.value("symbol").toInt()});
+        const int section = o.value("section").toInt();
+        if (section >= 0 && size_t(section) < counts.size()) ++counts[size_t(section)];
+    }
+    sections_.clear();
+    int index = 0;
+    for (const auto &value : json.value("sections").toArray()) {
+        const auto o = value.toObject();
+        sections_.append(QVariantMap{{"name", o.value("name").toString()}, {"prefix", o.value("prefix").toString()},
+                                     {"colorIndex", o.value("colorIndex").toInt()}, {"count", counts[size_t(index++)]}});
     }
 
     setPulses_.clear();

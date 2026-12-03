@@ -1,65 +1,137 @@
 import QtQuick
+import QtQuick.Layouts
 import Fieldwork
 
+// W0 visual prototype of the editor window: toolbar, navigator, canvas, inspector, timeline and
+// status bar with the Fieldwork style (docs/WINDOWS_PLAN.md §11, §12). Native decorations.
 Window {
     id: root
     required property EditorBridge bridge
     property bool dark: true
     property int fieldStyle: 0
     property bool showLabels: false
+    property bool focusMode: false
+    property real navigatorWidth: 220
+    property real inspectorWidth: 260
+    property real timelineHeight: 180
     readonly property Item canvasItem: canvas
-    readonly property Item timelineItem: timeline
+    readonly property Item timelineItem: timelinePanel.timeline
 
     width: 1440
     height: 900
+    minimumWidth: 1024
+    minimumHeight: 720
     visible: true
-    color: dark ? "#111318" : "#E8EBF0"
+    color: Theme.base
     title: bridge.title + " — Fieldwork"
+    Component.onCompleted: Theme.dark = root.dark
 
-    FieldCanvas {
-        id: canvas
-        objectName: "canvas"
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.bottom: timeline.top
-        bridge: root.bridge
-        dark: root.dark
-        fieldStyle: root.fieldStyle
-        showLabels: root.showLabels
-        focus: true
-    }
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
 
-    Timeline {
-        id: timeline
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 24
-        height: 120
-        bridge: root.bridge
-        dark: root.dark
-    }
+        ToolbarView {
+            Layout.fillWidth: true
+            visible: !root.focusMode
+            bridge: root.bridge
+            canvas: canvas
+        }
 
-    Text {
-        anchors.left: parent.left
-        anchors.bottom: parent.bottom
-        anchors.margins: 6
-        color: root.dark ? "#9AA3B5" : "#5A6070"
-        font.pixelSize: 11
-        font.features: { "tnum": 1 }
-        text: "Set " + (root.bridge.currentSet + 1) + " · " + root.bridge.secondsLabel(root.bridge.seconds) + " · " + canvas.stats
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
+
+            NavigatorView {
+                visible: !root.focusMode
+                Layout.fillHeight: true
+                Layout.preferredWidth: root.navigatorWidth
+                bridge: root.bridge
+            }
+            FwSplitter {
+                visible: !root.focusMode
+                Layout.fillHeight: true
+                title: "Sets panel width"
+                value: root.navigatorWidth
+                minimum: 160
+                maximum: 320
+                onMoved: v => root.navigatorWidth = v
+            }
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                FieldCanvas {
+                    id: canvas
+                    objectName: "canvas"
+                    anchors.fill: parent
+                    bridge: root.bridge
+                    dark: Theme.dark
+                    fieldStyle: root.fieldStyle
+                    showLabels: root.showLabels
+                    focus: true
+                    Accessible.role: Accessible.Graphic
+                    Accessible.name: "Field"
+                    Accessible.description: root.bridge.performerCount + " performers, " + root.bridge.selectionCount
+                                            + " selected. Set " + (root.bridge.sets[root.bridge.currentSet] || { label: "" }).label + "."
+                }
+                CanvasToolCluster {
+                    anchors.left: parent.left
+                    anchors.bottom: parent.bottom
+                    anchors.margins: Theme.space4
+                    canvas: canvas
+                    onFocusToggled: root.focusMode = !root.focusMode
+                }
+            }
+            FwSplitter {
+                visible: !root.focusMode
+                Layout.fillHeight: true
+                title: "Inspector width"
+                direction: -1
+                value: root.inspectorWidth
+                minimum: 240
+                maximum: 360
+                onMoved: v => root.inspectorWidth = v
+            }
+            InspectorView {
+                visible: !root.focusMode
+                Layout.fillHeight: true
+                Layout.preferredWidth: root.inspectorWidth
+                bridge: root.bridge
+            }
+        }
+
+        FwSplitter {
+            visible: !root.focusMode
+            vertical: false
+            Layout.fillWidth: true
+            title: "Timeline height"
+            direction: -1
+            value: root.timelineHeight
+            minimum: 140
+            maximum: 420
+            onMoved: v => root.timelineHeight = v
+        }
+        TimelinePanel {
+            id: timelinePanel
+            visible: !root.focusMode
+            Layout.fillWidth: true
+            Layout.preferredHeight: root.timelineHeight
+            bridge: root.bridge
+        }
+        StatusBarView {
+            Layout.fillWidth: true
+            bridge: root.bridge
+            diagnostics: canvas.stats
+        }
     }
 
     Shortcut { sequence: "Space"; onActivated: root.bridge.playing = !root.bridge.playing }
     Shortcut { sequences: [StandardKey.Undo]; onActivated: root.bridge.undo() }
-    Shortcut { sequences: [StandardKey.Redo]; onActivated: root.bridge.redo() }
+    Shortcut { sequences: [StandardKey.Redo, "Ctrl+Shift+Z"]; onActivated: root.bridge.redo() }
     Shortcut { sequence: "Right"; onActivated: root.bridge.currentSet = root.bridge.currentSet + 1 }
     Shortcut { sequence: "Left"; onActivated: root.bridge.currentSet = root.bridge.currentSet - 1 }
-    Shortcut { sequence: "1"; onActivated: root.fieldStyle = 0 }
-    Shortcut { sequence: "2"; onActivated: root.fieldStyle = 1 }
-    Shortcut { sequence: "3"; onActivated: root.fieldStyle = 2 }
-    Shortcut { sequence: "L"; onActivated: root.showLabels = !root.showLabels }
-    Shortcut { sequence: "D"; onActivated: root.dark = !root.dark }
+    Shortcut { sequence: "Ctrl+Shift+F"; onActivated: root.focusMode = !root.focusMode }
     Shortcut { sequence: "Ctrl+0"; onActivated: canvas.fit() }
+    Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; onActivated: canvas.zoomBy(1.25) }
+    Shortcut { sequence: "Ctrl+-"; onActivated: canvas.zoomBy(1 / 1.25) }
 }

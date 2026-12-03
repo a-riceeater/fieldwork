@@ -45,6 +45,7 @@ class EditorBridge : public QObject {
     Q_PROPERTY(QString title READ title NOTIFY documentChanged)
     Q_PROPERTY(int performerCount READ performerCount NOTIFY documentChanged)
     Q_PROPERTY(QVariantList sets READ sets NOTIFY documentChanged)
+    Q_PROPERTY(QVariantList sections READ sections NOTIFY documentChanged)
     Q_PROPERTY(QString undoName READ undoName NOTIFY documentChanged)
     Q_PROPERTY(QString redoName READ redoName NOTIFY documentChanged)
     Q_PROPERTY(qulonglong revision READ revision NOTIFY documentChanged)
@@ -62,6 +63,7 @@ public:
     QString title() const { return title_; }
     int performerCount() const { return int(performers_.size()); }
     QVariantList sets() const { return sets_; }
+    QVariantList sections() const { return sections_; }
     QString undoName() const { return undo_; }
     QString redoName() const { return redo_; }
     qulonglong revision() const { return revision_; }
@@ -117,7 +119,7 @@ private:
     FieldInfo field_;
     std::vector<PerformerInfo> performers_;
     std::vector<double> setPulses_, setSeconds_;
-    QVariantList sets_;
+    QVariantList sets_, sections_;
     int currentSet_ = 0;
     double pulse_ = 0, seconds_ = 0;
     int selectionCount_ = 0;

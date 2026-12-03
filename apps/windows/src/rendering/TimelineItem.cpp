@@ -22,8 +22,8 @@ struct Palette {
 
 Palette palette(bool dark) {
     // docs/WINDOWS_PLAN.md §12 starting values.
-    if (dark) return {QColor(0x181B22), QColor(0x1F232C), QColor(0x2A2F3A), QColor(0x9AA3B5), QColor(0x4A5262), QColor(0x6F7A90), QColor(0x5DD2D4)};
-    return {QColor(0xF3F4F7), QColor(0xFFFFFF), QColor(0xD0D5DE), QColor(0x5A6070), QColor(0xB4BAC6), QColor(0x8790A2), QColor(0x2A9FA1)};
+    if (dark) return {QColor(0x181B22), QColor(0x1F232C), QColor(0x2A2F3A), QColor(0x9AA3B5), QColor(0x4A5262), QColor(0x4E586B), QColor(0x5DD2D4)};
+    return {QColor(0xF3F4F7), QColor(0xFFFFFF), QColor(0xD0D5DE), QColor(0x5A6070), QColor(0xB4BAC6), QColor(0xA9B0BE), QColor(0x14898B)};
 }
 
 class TimelineNode final : public QSGNode {
@@ -164,7 +164,7 @@ void TimelineItem::buildContent() {
     ++contentBuilds_;
     if (!bridge_ || width() <= 2 * inset) return;
     const Palette p = palette(dark_);
-    QFont font(QStringLiteral("Segoe UI"));
+    QFont font(QStringLiteral("Inter"));
     font.setPixelSize(11);
     atlas_.ensure(font, 0, dpr_);
 

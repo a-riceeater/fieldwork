@@ -248,7 +248,7 @@ void FieldCanvasItem::buildField() {
     const QRectF fieldRect(tl, br);
     const double s = scale_;
 
-    QFont numberFont(QStringLiteral("Segoe UI"));
+    QFont numberFont(QStringLiteral("Inter"));
     numberFont.setPixelSize(48);
     numberFont.setWeight(QFont::Bold);
     numberAtlas_.ensure(numberFont, 0, dpr_);
@@ -386,7 +386,7 @@ void FieldCanvasItem::buildDynamic() {
 
     const bool labelsVisible = showLabels_ || scale_ >= 10;
     const int fontSize = showLabels_ ? 8 : int(std::lround(std::clamp(scale_ * 0.6, 8.0, 11.0)));
-    QFont labelFont(QStringLiteral("Segoe UI"));
+    QFont labelFont(QStringLiteral("Inter"));
     labelFont.setPixelSize(fontSize);
     labelFont.setWeight(QFont::Medium);
     labelAtlas_.ensure(labelFont, 1.5, dpr_);

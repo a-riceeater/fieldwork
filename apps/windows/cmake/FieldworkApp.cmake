@@ -1,5 +1,5 @@
 # The Qt Quick application target (included from CMakeLists.txt so paths are relative to apps/windows).
-find_package(Qt6 ${FW_QT_VERSION} EXACT REQUIRED COMPONENTS Core Gui Qml Quick ShaderTools)
+find_package(Qt6 ${FW_QT_VERSION} EXACT REQUIRED COMPONENTS Core Gui Qml Quick QuickTemplates2 QuickShapes ShaderTools)
 qt_standard_project_setup(REQUIRES ${FW_QT_VERSION})
 
 # Only LGPLv3 Qt modules may be linked (docs/WINDOWS_PLAN.md §3).
@@ -18,10 +18,31 @@ target_include_directories(Fieldwork PRIVATE src src/models src/rendering)
 target_link_libraries(Fieldwork PRIVATE fw_interop Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
 
 # QML files live in qml/ but load from the module root (loadFromModule("Fieldwork", "Main")).
-set_source_files_properties(qml/Main.qml PROPERTIES QT_RESOURCE_ALIAS Main.qml)
+set(FW_QML_FILES
+    qml/Main.qml
+    qml/style/Theme.qml
+    qml/components/CanvasToolCluster.qml qml/components/FwButton.qml qml/components/FwFact.qml
+    qml/components/FwIconButton.qml qml/components/FwNumericField.qml qml/components/FwRow.qml
+    qml/components/FwSection.qml qml/components/FwSegment.qml qml/components/FwSegmented.qml
+    qml/components/FwSplitter.qml qml/components/FwTextField.qml qml/components/FwToolTip.qml
+    qml/components/Icon.qml
+    qml/views/InspectorView.qml qml/views/NavigatorView.qml qml/views/StatusBarView.qml
+    qml/views/TimelinePanel.qml qml/views/ToolbarView.qml)
+foreach(file IN LISTS FW_QML_FILES)
+    cmake_path(GET file FILENAME name)
+    set_source_files_properties(${file} PROPERTIES QT_RESOURCE_ALIAS ${name})
+endforeach()
+set_source_files_properties(qml/style/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 qt_add_qml_module(Fieldwork
     URI Fieldwork
-    QML_FILES qml/Main.qml)
+    QML_FILES ${FW_QML_FILES})
+
+# Inter (SIL OFL 1.1), the interface font on Windows.
+qt_add_resources(Fieldwork "fonts"
+    PREFIX "/fonts"
+    BASE resources/fonts
+    FILES resources/fonts/Inter-Regular.ttf resources/fonts/Inter-Medium.ttf
+          resources/fonts/Inter-SemiBold.ttf resources/fonts/Inter-Bold.ttf)
 
 qt_add_shaders(Fieldwork "fieldwork_shaders"
     BATCHABLE
