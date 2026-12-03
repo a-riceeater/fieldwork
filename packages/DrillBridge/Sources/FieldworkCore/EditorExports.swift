@@ -44,6 +44,7 @@ final class BridgeEditor: EditorDocumentHost, @unchecked Sendable {
     /// Crash recovery: every commit is appended here until a clean close discards it.
     private(set) var journal: RecoveryJournal?
     private(set) var documentFile = ""
+    private var lastEncoded: (state: UUID, data: Data)?
 
     /// `encoded` is the document's bytes when it was just read, so the journal need not encode it again.
     init(document: ShowDocument, preferences: [String: Any], recovery: String? = nil, file: String = "", encoded: Data? = nil) throws {
@@ -108,12 +109,22 @@ final class BridgeEditor: EditorDocumentHost, @unchecked Sendable {
         let data = try DocumentCodec.encode(document)
         // Never hand the frontend bytes that cannot be read back.
         _ = try DocumentCodec.decode(data)
-        if markSaved {
-            editor.session.markSaved()
-            editor.recoveredBanner = nil
-            if let directory = journal?.directory { startJournal(directory, encoded: data) }
-        }
+        lastEncoded = (editor.session.currentStateID, data)
+        if markSaved { self.markSaved() }
         return data
+    }
+
+    /// After the frontend has safely written the bytes from `encodeForSave`: the editor is clean as of
+    /// that state and the journal restarts from those bytes.
+    func markSaved() {
+        guard let (state, data) = lastEncoded else { return }
+        lastEncoded = nil
+        editor.session.markSaved(state: state)
+        editor.recoveredBanner = nil
+        editor.statusMessage = nil
+        if let directory = journal?.directory {
+            if editor.session.currentStateID == state { startJournal(directory, encoded: data) } else { startJournal(directory, encoded: nil) }
+        }
     }
 
     /// Decodes WAV here; MP3 waits for the Windows Media Foundation adapter.

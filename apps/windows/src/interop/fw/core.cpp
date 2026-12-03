@@ -348,6 +348,12 @@ Editor OpenJob::finish(std::string *resultJson) {
     return Editor(editor);
 }
 
+std::string catalog() {
+    Buffer result;
+    check(fw_catalog(result.data_out(), result.length_out()), &result);
+    return result.str();
+}
+
 std::string inspectRecovery(std::string_view directory) {
     Buffer result;
     check(fw_recovery_inspect(utf8(directory), static_cast<int64_t>(directory.size()), result.data_out(), result.length_out()), &result);

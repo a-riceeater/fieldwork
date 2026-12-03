@@ -225,6 +225,10 @@ FW_API int32_t fw_open_progress(uint64_t open, int32_t *out_stage, double *out_f
 FW_API int32_t fw_open_finish(uint64_t open, uint64_t *out_editor, uint8_t **out_data, int64_t *out_length);
 FW_API void fw_open_destroy(uint64_t open);
 
+/* {"fields":[{"id","name","length","width","checkpoints"}],"families":[{"name","instruments":[{"name","prefix"}]}],
+    "defaultSections":[{"name","prefix","count"}]} for the New Show flow. */
+FW_API int32_t fw_catalog(uint8_t **out_data, int64_t *out_length);
+
 /* Crash recovery. `directory` is a journal left by a session that did not close cleanly.
    inspect: {"empty":true} or {"title","file","changes","partial"}. restore: an unsaved editor with
    the recovered show (options as above, with a new "recoveryDirectory"); delete the old directory

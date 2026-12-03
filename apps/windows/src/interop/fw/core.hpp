@@ -182,6 +182,9 @@ private:
     uint64_t handle_ = 0;
 };
 
+/// Field and instrument presets for the New Show flow (JSON).
+std::string catalog();
+
 /// {"empty":true} or {"title","file","changes","partial"} for a leftover journal directory.
 std::string inspectRecovery(std::string_view directory);
 /// An unsaved editor holding the recovered show.

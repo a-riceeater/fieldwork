@@ -206,3 +206,22 @@ public func fw_recovery_restore(_ directory: UnsafePointer<UInt8>?, _ length: In
         return failure(FWStatus.decodeFailed, "Recovery failed: \(error)", outData, outLength)
     }
 }
+
+// MARK: Catalog
+
+/// What the New Show flow offers: field presets with their size and checkpoints (for previews),
+/// instrument presets by family, and the default ensemble.
+@c(fw_catalog)
+public func fw_catalog(_ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?, _ outLength: UnsafeMutablePointer<Int64>?) -> Int32 {
+    let fields = Field.Preset.allCases.filter { $0 != .custom }.map { preset -> [String: Any] in
+        let field = Field.make(preset)
+        return ["id": preset.rawValue, "name": preset.displayName, "length": field.length, "width": field.width,
+                "checkpoints": field.checkpoints.map { ["axis": $0.axis.rawValue, "position": $0.position, "prominence": $0.prominence.rawValue] }]
+    }
+    let families = InstrumentPreset.Family.allCases.map { family -> [String: Any] in
+        ["name": family.displayName, "instruments": InstrumentPreset.family(family).map { ["name": $0.name, "prefix": $0.prefix] }]
+    }
+    let ensemble = ShowTemplate.defaultSections.map { ["name": $0.name, "prefix": $0.prefix, "count": $0.count] as [String: Any] }
+    emitJSON(["ok": true, "fields": fields, "families": families, "defaultSections": ensemble], outData, outLength)
+    return FWStatus.ok
+}

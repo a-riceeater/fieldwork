@@ -35,6 +35,7 @@ extension BridgeEditor {
         case "renameShow": e.perform(.renameShow(try value(intent, "title", as: String.self)))
         case "documentFile": setDocumentFile(try value(intent, "path", as: String.self))
         case "dismissRecovered": e.recoveredBanner = nil
+        case "markSaved": markSaved()
 
         // Sets
         case "selectSet": e.selectSet(try setID(try value(intent, "index", as: Int.self)))
