@@ -28,7 +28,11 @@ Rectangle {
     readonly property var styleNames: ["Default", "Grass", "Paper", "Textured Grass"]
     readonly property var axisNames: ["Free", "Side-to-side", "Front-to-back"]
 
+    // Below this width the right-hand controls drop their minimum widths and spacing.
+    readonly property bool narrow: width < 1240
+
     Row {
+        id: leftRow
         anchors.left: parent.left
         anchors.leftMargin: Theme.m
         anchors.verticalCenter: parent.verticalCenter
@@ -66,13 +70,18 @@ Rectangle {
             font.weight: Font.DemiBold
             color: Theme.textPrimary
             elide: Text.ElideRight
-            width: Math.min(implicitWidth, toolPicker.x - x - 40)
+            // The name gives way to the menus and tool picker in narrow windows.
+            width: Math.max(0, Math.min(implicitWidth, toolPicker.x - parent.x - x - 24))
+            visible: width > 48
         }
     }
 
     FwToolPicker {
         id: toolPicker
-        anchors.centerIn: parent
+        // Centered, but kept between the left and right groups in narrow windows.
+        anchors.verticalCenter: parent.verticalCenter
+        x: Math.max(leftRow.x + menuBar.width + Theme.m + 76,
+                    Math.min((toolbar.width - width) / 2, rightRow.x - width - Theme.m))
         currentIndex: Math.max(0, toolbar.toolNames.indexOf(toolbar.state.tool || "select"))
         onActivated: index => toolbar.bridge.intent({ type: "tool", tool: toolbar.toolNames[index] })
         tools: [
@@ -85,10 +94,11 @@ Rectangle {
     }
 
     Row {
+        id: rightRow
         anchors.right: parent.right
         anchors.rightMargin: Theme.m
         anchors.verticalCenter: parent.verticalCenter
-        spacing: 10
+        spacing: toolbar.narrow ? 6 : 10
         FwGlass {
             padding: 4
             spacing: 4
@@ -105,7 +115,7 @@ Rectangle {
         }
         FwMenuButton {
             glass: true
-            minimumWidth: 116
+            minimumWidth: toolbar.narrow ? 0 : 116
             text: toolbar.styleNames[toolbar.canvas.fieldStyle]
             tip: "Draw the field plain, as mowed grass or as graph paper"
             entries: [0, 1, 3, 2].map(v => ({ text: toolbar.styleNames[v], value: v, checked: toolbar.canvas.fieldStyle === v }))
@@ -121,7 +131,7 @@ Rectangle {
         }
         FwMenuButton {
             glass: true
-            minimumWidth: 116
+            minimumWidth: toolbar.narrow ? 0 : 116
             text: toolbar.axisNames[toolbar.axisLock]
             tip: "Axis lock for drags"
             entries: toolbar.axisNames.map((t, i) => ({ text: t, value: i, checked: toolbar.axisLock === i }))
