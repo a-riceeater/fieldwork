@@ -2,8 +2,8 @@ import Foundation
 import DrillCore
 import DrillDocument
 
-// C ABI for native frontends. This is the only file that uses the underscored
-// `@_cdecl` attribute; the contract is documented in include/fieldwork_core.h.
+// C ABI for native frontends, exported with the `@c` attribute (SE-0495); the
+// contract is documented in include/fieldwork_core.h.
 // Rules: fixed-width primitives and opaque handles only; every buffer returned
 // to the caller is allocated here and must be released with fw_buffer_free;
 // Swift errors never cross the boundary (they become status codes + JSON).
@@ -55,10 +55,10 @@ private func withSession(_ handle: UInt64, _ outData: UnsafeMutablePointer<Unsaf
     }
 }
 
-@_cdecl("fw_abi_version")
+@c(fw_abi_version)
 public func fw_abi_version() -> UInt32 { fwABIVersion }
 
-@_cdecl("fw_session_create")
+@c(fw_session_create)
 public func fw_session_create(_ title: UnsafePointer<UInt8>?, _ titleLength: Int64, _ outHandle: UnsafeMutablePointer<UInt64>?) -> Int32 {
     guard let outHandle, let data = bytes(title, titleLength), let text = String(data: data, encoding: .utf8) else { return FWStatus.invalidArgument }
     do {
@@ -70,7 +70,7 @@ public func fw_session_create(_ title: UnsafePointer<UInt8>?, _ titleLength: Int
     }
 }
 
-@_cdecl("fw_session_open")
+@c(fw_session_open)
 public func fw_session_open(_ document: UnsafePointer<UInt8>?, _ length: Int64, _ outHandle: UnsafeMutablePointer<UInt64>?,
                             _ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?, _ outLength: UnsafeMutablePointer<Int64>?) -> Int32 {
     guard let outHandle, let data = bytes(document, length) else { return failure(FWStatus.invalidArgument, "Missing document bytes.", outData, outLength) }
@@ -84,12 +84,12 @@ public func fw_session_open(_ document: UnsafePointer<UInt8>?, _ length: Int64, 
     }
 }
 
-@_cdecl("fw_session_destroy")
+@c(fw_session_destroy)
 public func fw_session_destroy(_ handle: UInt64) {
     BridgeRegistry.shared.remove(handle)
 }
 
-@_cdecl("fw_dispatch_command")
+@c(fw_dispatch_command)
 public func fw_dispatch_command(_ handle: UInt64, _ json: UnsafePointer<UInt8>?, _ length: Int64,
                                 _ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?, _ outLength: UnsafeMutablePointer<Int64>?) -> Int32 {
     guard let data = bytes(json, length) else { return failure(FWStatus.invalidArgument, "Missing command.", outData, outLength) }
@@ -98,24 +98,24 @@ public func fw_dispatch_command(_ handle: UInt64, _ json: UnsafePointer<UInt8>?,
     }
 }
 
-@_cdecl("fw_get_snapshot")
+@c(fw_get_snapshot)
 public func fw_get_snapshot(_ handle: UInt64, _ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?, _ outLength: UnsafeMutablePointer<Int64>?) -> Int32 {
     withSession(handle, outData, outLength) { try JSONSerialization.data(withJSONObject: try $0.snapshot(), options: [.sortedKeys]) }
 }
 
-@_cdecl("fw_evaluate_scene")
+@c(fw_evaluate_scene)
 public func fw_evaluate_scene(_ handle: UInt64, _ pulse: Double, _ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
                               _ outLength: UnsafeMutablePointer<Int64>?) -> Int32 {
     guard pulse.isFinite else { return failure(FWStatus.invalidArgument, "Count position must be finite.", outData, outLength) }
     return withSession(handle, outData, outLength) { try JSONSerialization.data(withJSONObject: try $0.evaluate(pulse: pulse), options: [.sortedKeys]) }
 }
 
-@_cdecl("fw_encode_document")
+@c(fw_encode_document)
 public func fw_encode_document(_ handle: UInt64, _ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?, _ outLength: UnsafeMutablePointer<Int64>?) -> Int32 {
     withSession(handle, outData, outLength) { try $0.encode() }
 }
 
-@_cdecl("fw_buffer_free")
+@c(fw_buffer_free)
 public func fw_buffer_free(_ data: UnsafeMutablePointer<UInt8>?, _ length: Int64) {
     data?.deallocate()
 }
