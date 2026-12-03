@@ -1,6 +1,7 @@
 // W0 prototype entry point. Command line:
 //   --performers N --sets M   profiling fixture size (default 350 × 150)
 //   --screenshot FILE         save the window after it settles, then quit
+//   --crop X,Y,W,H            crop the screenshot (device pixels), to inspect high-DPI output 1:1
 //   --benchmark SECONDS       play from the start, print canvas timings each second, then quit
 //   --light                   light appearance
 //   --field 0|1|2             standard, grass or paper field (Qt reserves --style)
@@ -58,7 +59,8 @@ int main(int argc, char *argv[]) {
     QCommandLineOption reportFile("report", "Append measurements to FILE.", "FILE");
     QCommandLineOption style("field", "Field style: 0 standard, 1 grass, 2 paper.", "N", "0");
     QCommandLineOption labels("labels", "Always show performer labels.");
-    parser.addOptions({performers, sets, screenshot, benchmark, light, reportFile, style, labels});
+    QCommandLineOption crop("crop", "Crop the screenshot to X,Y,W,H device pixels.", "RECT");
+    parser.addOptions({performers, sets, screenshot, benchmark, light, reportFile, style, labels, crop});
     parser.process(app);
     reportPath = parser.value(reportFile);
 
@@ -96,8 +98,12 @@ int main(int argc, char *argv[]) {
 
     if (parser.isSet(screenshot)) {
         const QString file = parser.value(screenshot);
-        QTimer::singleShot(1500, window, [window, file] {
-            window->grabWindow().save(file);
+        const QStringList r = parser.value(crop).split(QLatin1Char(','));
+        const QRect cropRect = r.size() == 4 ? QRect(r[0].toInt(), r[1].toInt(), r[2].toInt(), r[3].toInt()) : QRect();
+        QTimer::singleShot(1500, window, [window, file, cropRect] {
+            QImage image = window->grabWindow();
+            if (cropRect.isValid()) image = image.copy(cropRect);
+            image.save(file);
             QCoreApplication::quit();
         });
     }
