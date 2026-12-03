@@ -13,9 +13,11 @@ There is no other third-party source code in the repository. The converter's sou
 
 - No OpenMarch (AGPL-3.0 / GPL-3.0) or Pyware code has been copied, translated or adapted. Future `.dots` interoperability will be written independently from documented behavior and real fixtures.
 - The ZIP, SHA-256, CRC-32, WAV and PDF implementations are original code.
-- Fonts: the Mac app uses the system font through the platform API. No Apple fonts, SF Symbols or other font files are redistributed. Windows will use Segoe UI Variable, or Inter shipped with its SIL OFL notice.
+- Fonts: the Mac app uses the system font through the platform API. No Apple fonts, SF Symbols or other font files are redistributed. The Windows app will bundle Inter with its SIL OFL notice.
 
 ## Platform runtimes (not redistributed in this repository)
 
 - Swift runtime and Foundation on Windows: they come with the Swift toolchain (Apache License 2.0 with Runtime Library Exception). A packaged Windows app must ship them from the toolchain's `Redistributables` folder together with their notices.
-- .NET (MIT) for the C# interop smoke test.
+- .NET (MIT) for the C# interop smoke test (a development tool, not shipped).
+- Qt 6 (planned Windows app): only LGPLv3 modules, dynamically linked and shipped unmodified with the LGPLv3 text, Qt's third-party attributions and the location of the corresponding Qt source. See `docs/WINDOWS_PLAN.md`.
+- Microsoft Visual C++ runtime: shipped app-local or through Microsoft's redistributable under its license terms.

@@ -15,20 +15,21 @@ An open-source, native marching drill editor. You define performers and fields, 
 | `packages/DrillDocument` | `.fieldwork` container (ZIP + manifest + SQLite), atomic file save, recovery journal (`DrillDocument`); WAV decoding and waveform peaks (`DrillMedia`); coordinate PDF (`DrillExport`); running the bundled `.3du` converter (`DrillConvert`); vendored SQLite |
 | `packages/DrillBridge` | `FieldworkCore` DLL with a versioned C ABI (`include/fieldwork_core.h`) and the `fwtool` CLI |
 | `apps/macos` | SwiftUI/AppKit/AVFoundation Mac app (XcodeGen spec, sources, tests). **Unsigned Debug build verified.** |
-| `apps/windows/BridgeSmoke` | C# console app that drives the core through the C ABI |
+| `apps/windows/` | Qt Quick/QML Windows frontend with a C++ adapter, planned in [docs/WINDOWS_PLAN.md](docs/WINDOWS_PLAN.md) (not started) |
+| `apps/windows/BridgeSmoke` | C# console test that drives the core through ABI v1; replaced by C++ contract tests in W2 |
 | `vendor/3du-converter` | Git submodule: the Rust `.3du` converter, pinned to one commit and bundled in the app ([docs/converter.md](docs/converter.md)) |
 | `spec/` | Format specification and golden fixtures |
 | `examples/` | Original demo show (`first-light.fieldwork`, with a generated click track) |
 | `design/tokens.json` | Shared design tokens for the Mac and Windows frontends |
 | `fieldwork-home.html`, `fieldwork-workflow.html` | Static concept pages, unchanged |
 
-Planning documents: [DESIGN.md](DESIGN.md), [ARCHITECTURE.md](ARCHITECTURE.md), [RESEARCH.md](RESEARCH.md), [AGENT_PROMPT.md](AGENT_PROMPT.md).
+Planning documents: [DESIGN.md](DESIGN.md), [ARCHITECTURE.md](ARCHITECTURE.md), [RESEARCH.md](RESEARCH.md), [AGENT_PROMPT.md](AGENT_PROMPT.md), [docs/WINDOWS_PLAN.md](docs/WINDOWS_PLAN.md) (Windows frontend) and [docs/PARITY.md](docs/PARITY.md) (Mac/Windows feature parity).
 
 ## Toolchains
 
 | Platform | Toolchain | Verified |
 |---|---|---|
-| Windows 11 x64 | Swift 6.4 (`swift-6.4-RELEASE`, x86_64-unknown-windows-msvc), .NET SDK 10.0.401 | Yes: portable tests, DLL, C# smoke test, `fwtool` |
+| Windows 11 x64 | Swift 6.4 (`swift-6.4-RELEASE`, x86_64-unknown-windows-msvc), .NET SDK 10.0.401 for the ABI v1 smoke test; the Qt frontend will add Qt 6.12, MSVC and CMake | Yes: portable tests, DLL, C# smoke test, `fwtool`. Qt frontend: not yet |
 | macOS 14+ | Xcode 26.6 (17F113), Apple Swift 6.3.3, XcodeGen 2.42.0 | Unsigned Debug build and 3 app tests on macOS 26.6.1 arm64; macOS 14 runtime not yet tested. |
 
 ## Build and test
@@ -141,7 +142,7 @@ generated project. The generated project remains ignored by git.
 - Media and output:
   - WAV decoding (PCM integer and float, extensible format) and multi-resolution waveform peaks.
   - Coordinate PDF with per-performer sheets and set charts; rendered and checked visually.
-- Windows interop: C ABI DLL driven from C# (create → edit → encode → reopen → evaluate → errors).
+- Windows interop: C ABI DLL driven from a C# smoke test (create → edit → encode → reopen → evaluate → errors).
 - Onboarding: the tour state machine advances only on observed actions; Back, Skip, Close and restart work.
 
 **Compiled (macOS app; interactive behavior still unverified):**
@@ -178,7 +179,7 @@ generated project. The generated project remains ignored by git.
 - Exports: printable dot books and charts beyond the coordinate PDF; roster and coordinate CSV.
 - `.dots` import and export.
 - MP3 decoding outside macOS.
-- The WinUI 3 app.
+- The Windows app: a Qt Quick frontend over a shared `FieldworkEditor` package ([plan](docs/WINDOWS_PLAN.md), [parity](docs/PARITY.md)).
 - 3D (deliberately later).
 
 ## License
