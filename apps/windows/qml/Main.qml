@@ -3,41 +3,200 @@ import QtQuick.Layouts
 import QtQuick.Dialogs
 import Fieldwork
 
-// The editor window laid out like the Mac's: toolbar; navigator | field | inspector over the
-// timeline, with panels floating 6 px from the window edge and each other; status bar.
+// The editor window laid out like the Mac's: menus and toolbar in one row; navigator | field |
+// inspector over the timeline, with panels floating 6 px from the window edge and each other;
+// status bar. One window per open show; closing asks about unsaved changes.
 Window {
     id: root
+    required property DocumentController document
     required property EditorBridge bridge
-    property bool dark: true
     // View preferences live in the shared editor (persisted per user); the canvas follows them.
     readonly property var fieldStyles: ["dark", "grass", "paper", "texturedGrass"]
     readonly property int fieldStyle: Math.max(0, fieldStyles.indexOf(bridge.toolbar.fieldStyle || "dark"))
     readonly property bool showLabels: !!bridge.toolbar.alwaysShowLabels
     property bool focusMode: false
-    // 0 follows Windows, 1 light, 2 dark.
-    property int appearance: dark ? 2 : 1
-    property real navigatorWidth: Theme.navigatorWidth
-    property real inspectorWidth: Theme.inspectorWidth
-    property real timelineHeight: Theme.timelineHeight
+    // Pane sizes are per user (docs/WINDOWS_PLAN.md §11).
+    property real navigatorWidth: App.setting("workspace/navigatorWidth", Theme.navigatorWidth)
+    property real inspectorWidth: App.setting("workspace/inspectorWidth", Theme.inspectorWidth)
+    property real timelineHeight: App.setting("workspace/timelineHeight", Theme.timelineHeight)
+    onNavigatorWidthChanged: App.setSetting("workspace/navigatorWidth", navigatorWidth)
+    onInspectorWidthChanged: App.setSetting("workspace/inspectorWidth", inspectorWidth)
+    onTimelineHeightChanged: App.setSetting("workspace/timelineHeight", timelineHeight)
     readonly property Item canvasItem: canvas
     readonly property Item timelineItem: timelinePanel.timeline
 
-    width: 1440
-    height: 960
+    width: App.setting("workspace/windowWidth", 1440)
+    height: App.setting("workspace/windowHeight", 960)
     minimumWidth: 1024
     minimumHeight: 720
-    visible: true
     color: Theme.window
-    title: bridge.title + " — Fieldwork"
+    title: document.windowTitle
 
-    function applyAppearance() {
-        Theme.dark = appearance === 0 ? Application.styleHints.colorScheme === Qt.ColorScheme.Dark : appearance === 2
+    // Closing: unsaved changes are saved, discarded or the close is cancelled.
+    property bool closeConfirmed: false
+    property bool closeAfterSave: false
+    onClosing: close => {
+        if (!closeConfirmed && document.dirty) {
+            close.accepted = false
+            raise()
+            requestActivate()
+            closeDialog.open()
+            return
+        }
+        if (visibility !== Window.FullScreen && visibility !== Window.Maximized) {
+            App.setSetting("workspace/windowWidth", width)
+            App.setSetting("workspace/windowHeight", height)
+        }
+        App.windowClosed(root)
     }
-    onAppearanceChanged: applyAppearance()
-    Component.onCompleted: applyAppearance()
     Connections {
-        target: Application.styleHints
-        function onColorSchemeChanged() { root.applyAppearance() }
+        target: root.document
+        function onSaveAsRequested() { saveDialog.open() }
+        function onSaved() {
+            if (root.closeAfterSave) {
+                root.closeConfirmed = true
+                root.close()
+            }
+        }
+    }
+    function showProblem(heading, message) {
+        closeAfterSave = false
+        App.cancelQuit()
+        problemDialog.heading = heading
+        problemDialog.message = message
+        problemDialog.open()
+    }
+    function toggleFullScreen() {
+        visibility = visibility === Window.FullScreen ? Window.AutomaticVisibility : Window.FullScreen
+    }
+
+    // Menus (the Mac's MainMenu). Values are actions for run().
+    readonly property var toolState: bridge.toolbar
+    readonly property var menus: [
+        { title: "File", entries: [
+            { text: "New Show…", value: "newShow", shortcut: "Ctrl+N" },
+            { text: "Try the Sample Show", value: "sample" },
+            { text: "Open…", value: "open", shortcut: "Ctrl+O" },
+            { separator: true },
+            { caption: true, text: App.recentFiles.length > 0 ? "Open Recent" : "No Recent Shows" }
+        ].concat(App.recentFiles.slice(0, 6).map(f => ({ text: App.baseNameOf(f), value: "recent:" + f }))).concat([
+            { separator: true },
+            { text: "Close", value: "close", shortcut: "Ctrl+W" },
+            { text: "Save", value: "save", shortcut: "Ctrl+S", enabled: !bridge.readOnlyReason },
+            { text: "Save As…", value: "saveAs", shortcut: "Ctrl+Shift+S" },
+            { text: "Revert to Saved", value: "revert", enabled: document.canRevert },
+            { separator: true },
+            { text: "Import Audio…", value: "importAudio", shortcut: "Ctrl+Shift+I" },
+            { text: "Settings…", value: "settings", shortcut: "Ctrl+," },
+            { separator: true },
+            { text: "Exit", value: "quit", shortcut: "Ctrl+Q" }
+        ]) },
+        { title: "Edit", entries: [
+            { text: bridge.undoName ? "Undo " + bridge.undoName : "Undo", value: "undo", shortcut: "Ctrl+Z", enabled: !!toolState.canUndo },
+            { text: bridge.redoName ? "Redo " + bridge.redoName : "Redo", value: "redo", shortcut: "Ctrl+Y", enabled: !!toolState.canRedo },
+            { separator: true },
+            { text: "Select All", value: "selectAll", shortcut: "Ctrl+A" },
+            { text: "Deselect All", value: "clearSelection", shortcut: "Ctrl+Shift+A" }
+        ] },
+        { title: "Drill", entries: [
+            { text: "Select", value: "tool:select", shortcut: "Ctrl+Alt+1", checked: toolState.tool === "select" },
+            { text: "Line", value: "tool:line", shortcut: "Ctrl+Alt+2", checked: toolState.tool === "line" },
+            { text: "Arc", value: "tool:arc", shortcut: "Ctrl+Alt+3", checked: toolState.tool === "arc" },
+            { text: "Text", value: "tool:text", shortcut: "Ctrl+Alt+4", checked: toolState.tool === "text" },
+            { text: "Curve", value: "tool:curve", shortcut: "Ctrl+Alt+5", checked: toolState.tool === "curve" },
+            { separator: true },
+            { text: "Place All Unplaced", value: "placeUnplaced" },
+            { text: "Arrange Selection in a Line", value: "shape:line", enabled: bridge.selectionCount > 1 },
+            { text: "Arrange Selection in an Arc", value: "shape:arc", enabled: bridge.selectionCount > 1 },
+            { text: "Arrange Selection in a Block", value: "shape:block", enabled: bridge.selectionCount > 1 },
+            { text: "Arrange Selection in a Circle", value: "shape:circle", enabled: bridge.selectionCount > 1 },
+            { separator: true },
+            { text: "Add 16-Count Set", value: "addSet16", shortcut: "Ctrl+Enter" },
+            { text: "Add 8-Count Set", value: "addSet8", shortcut: "Ctrl+Alt+Enter" },
+            { text: "Draw Next Set", value: "drawNextSet", shortcut: "Ctrl+Shift+D" },
+            { text: "Delete Set", value: "deleteSet", shortcut: "Ctrl+Shift+Backspace", enabled: bridge.sets.length > 1 },
+            { text: "Split Move at Playhead", value: "splitMoveAtPlayhead" },
+            { text: "Add Note", value: "addNote", shortcut: "Ctrl+Alt+N" },
+            { separator: true },
+            { text: "Previous Set", value: "previousSet", shortcut: "Ctrl+[" },
+            { text: "Next Set", value: "nextSet", shortcut: "Ctrl+]" },
+            { text: "Snap to Grid", value: "snap", shortcut: "Ctrl+G", checked: !!toolState.snapEnabled }
+        ] },
+        { title: "View", entries: [
+            { text: "Fit Field", value: "fit", shortcut: "Ctrl+0" },
+            { text: "Zoom In", value: "zoomIn", shortcut: "Ctrl+=" },
+            { text: "Zoom Out", value: "zoomOut", shortcut: "Ctrl+-" },
+            { separator: true },
+            { text: "Draw Everyone as Circles", value: "circles", shortcut: "Ctrl+Alt+O", checked: !!toolState.circlesOnly },
+            { text: "Always Show Performer Labels", value: "labels", checked: !!toolState.alwaysShowLabels },
+            { separator: true },
+            { caption: true, text: "Field Style" }
+        ].concat(["Default", "Grass", "Textured Grass", "Paper"].map((t, i) => {
+            const v = [0, 1, 3, 2][i]
+            return { text: t, value: "fieldStyle:" + v, checked: root.fieldStyle === v }
+        })).concat([
+            { caption: true, text: "Appearance" }
+        ]).concat(["System", "Light", "Dark"].map((t, i) => ({ text: t, value: "appearance:" + i, checked: App.appearance === i }))).concat([
+            { separator: true },
+            { text: root.focusMode ? "Show Panels" : "Hide Panels", value: "focus", shortcut: "Ctrl+Shift+F" },
+            { text: root.visibility === Window.FullScreen ? "Exit Full Screen" : "Full Screen", value: "fullScreen", shortcut: "F11" }
+        ]) },
+        { title: "Playback", entries: [
+            { text: bridge.playing ? "Pause" : "Play", value: "play", shortcut: "Space" },
+            { text: "Go to Start", value: "start", shortcut: "Home" },
+            { text: "Whole Counts Only", value: "countsOnly" }
+        ] },
+        { title: "Window", entries: [
+            { text: "Welcome to Fieldwork", value: "welcome", shortcut: "Ctrl+Shift+1" }
+        ] },
+        { title: "Help", entries: [
+            { text: "Getting Started", value: "tour" }
+        ] }
+    ]
+
+    function run(action) {
+        const text = String(action)
+        const colon = text.indexOf(":")
+        const name = colon < 0 ? text : text.slice(0, colon)
+        const arg = colon < 0 ? "" : text.slice(colon + 1)
+        switch (name) {
+        case "newShow": App.showWelcome(true); break
+        case "sample": App.openSample(); break
+        case "open": openDialog.open(); break
+        case "recent": App.openPath(arg); break
+        case "close": root.close(); break
+        case "save": document.save(); break
+        case "saveAs": saveDialog.open(); break
+        case "revert": revertDialog.open(); break
+        case "importAudio": audioDialog.open(); break
+        case "settings": settingsDialog.open(); break
+        case "quit": App.quit(); break
+        case "undo": bridge.undo(); break
+        case "redo": bridge.redo(); break
+        case "selectAll": case "clearSelection": case "placeUnplaced": case "drawNextSet": case "deleteSet":
+        case "splitMoveAtPlayhead": case "addNote": case "countsOnly":
+            bridge.intent({ type: name }); break
+        case "tool": bridge.intent({ type: "tool", tool: arg }); break
+        case "shape": bridge.intent({ type: "placeSelection", shape: arg }); break
+        case "addSet16": bridge.intent({ type: "addSet", counts: 16 }); break
+        case "addSet8": bridge.intent({ type: "addSet", counts: 8 }); break
+        case "previousSet": bridge.stepSet(-1); break
+        case "nextSet": bridge.stepSet(1); break
+        case "snap": bridge.intent({ type: "snap", enabled: !toolState.snapEnabled }); break
+        case "fit": canvas.fit(); break
+        case "zoomIn": canvas.zoomBy(1.25); break
+        case "zoomOut": canvas.zoomBy(1 / 1.25); break
+        case "circles": bridge.intent({ type: "preference", key: "circlesOnly", value: !toolState.circlesOnly }); break
+        case "labels": bridge.intent({ type: "preference", key: "alwaysShowLabels", value: !toolState.alwaysShowLabels }); break
+        case "fieldStyle": bridge.intent({ type: "fieldStyle", style: fieldStyles[Number(arg)] }); break
+        case "appearance": App.appearance = Number(arg); break
+        case "focus": focusMode = !focusMode; break
+        case "fullScreen": toggleFullScreen(); break
+        case "play": bridge.playing = !bridge.playing; break
+        case "start": bridge.seekSeconds(0); break
+        case "welcome": App.showWelcome(); break
+        case "tour": bridge.intent({ type: "restartTour" }); break
+        }
     }
 
     // Pane sizes fitted to the window, as the Mac's EditorPaneSizes.fitted(to:).
@@ -53,8 +212,26 @@ Window {
             Layout.fillWidth: true
             bridge: root.bridge
             canvas: canvas
-            appearance: root.appearance
-            onAppearancePicked: value => root.appearance = value
+            menus: root.menus
+            documentName: root.document.displayName
+            onMenuPicked: value => root.run(value)
+        }
+
+        FwBanner {
+            Layout.fillWidth: true
+            text: root.bridge.recoveredBanner
+            iconName: "warning"
+            actionText: "Save…"
+            onAction: root.document.save()
+            onDismissed: root.bridge.intent({ type: "dismissRecovered" })
+        }
+        FwBanner {
+            Layout.fillWidth: true
+            text: root.bridge.readOnlyReason.length > 0 ? root.bridge.readOnlyReason + " Changes can be saved as a copy." : ""
+            iconName: "warning"
+            dismissable: false
+            actionText: "Save As…"
+            onAction: saveDialog.open()
         }
 
         RowLayout {
@@ -168,6 +345,7 @@ Window {
             visible: !root.focusMode
             Layout.fillWidth: true
             bridge: root.bridge
+            saveState: root.document.saveState
             diagnostics: canvas.stats
         }
     }
@@ -179,14 +357,93 @@ Window {
         onAccepted: root.bridge.importAudio(selectedFile)
     }
 
-    Shortcut { sequence: "Space"; onActivated: root.bridge.playing = !root.bridge.playing }
-    Shortcut { sequences: [StandardKey.Save]; enabled: root.bridge.documentPath.length > 0; onActivated: root.bridge.save() }
-    Shortcut { sequences: [StandardKey.Undo]; onActivated: root.bridge.undo() }
-    Shortcut { sequences: [StandardKey.Redo, "Ctrl+Shift+Z"]; onActivated: root.bridge.redo() }
+    FileDialog {
+        id: saveDialog
+        title: "Save Show"
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "fieldwork"
+        nameFilters: ["Fieldwork shows (*.fieldwork)"]
+        selectedFile: root.document.suggestedSaveUrl()
+        onAccepted: root.document.saveAs(selectedFile)
+        onRejected: {
+            root.closeAfterSave = false
+            App.cancelQuit()
+        }
+    }
+    FileDialog {
+        id: openDialog
+        title: "Open Show"
+        nameFilters: ["Fieldwork shows (*.fieldwork)"]
+        onAccepted: App.open(selectedFile)
+    }
+
+    FwDialog {
+        id: closeDialog
+        heading: "Do you want to save the changes made to “" + root.document.displayName + "”?"
+        message: "Your changes will be lost if you don't save them."
+        buttons: [{ text: "Don't Save" }, { text: "Cancel", cancel: true }, { text: "Save", prominent: true }]
+        onChosen: index => {
+            if (index === 0) {
+                root.closeConfirmed = true
+                root.close()
+            } else if (index === 1) {
+                App.cancelQuit()
+            } else {
+                root.closeAfterSave = true
+                root.document.save()
+            }
+        }
+    }
+    FwDialog {
+        id: revertDialog
+        heading: "Revert “" + root.document.displayName + "” to the last saved version?"
+        message: "Your current changes will be lost."
+        buttons: [{ text: "Cancel", cancel: true }, { text: "Revert", prominent: true }]
+        onChosen: index => { if (index === 1) root.document.revert() }
+    }
+    FwDialog {
+        id: problemDialog
+        buttons: [{ text: "OK", prominent: true, cancel: true }]
+    }
+    SettingsDialog {
+        id: settingsDialog
+        bridge: root.bridge
+    }
+
+    Shortcut { sequence: "Space"; onActivated: root.run("play") }
+    Shortcut { sequence: "Home"; onActivated: root.run("start") }
+    Shortcut { sequences: [StandardKey.New]; onActivated: root.run("newShow") }
+    Shortcut { sequences: [StandardKey.Open]; onActivated: root.run("open") }
+    Shortcut { sequences: [StandardKey.Save]; onActivated: root.run("save") }
+    Shortcut { sequence: "Ctrl+Shift+S"; onActivated: root.run("saveAs") }
+    Shortcut { sequence: "Ctrl+W"; onActivated: root.run("close") }
+    Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: root.run("quit") }
+    Shortcut { sequence: "Ctrl+,"; onActivated: root.run("settings") }
+    Shortcut { sequence: "Ctrl+Shift+I"; onActivated: root.run("importAudio") }
+    Shortcut { sequences: [StandardKey.Undo]; onActivated: root.run("undo") }
+    Shortcut { sequences: [StandardKey.Redo, "Ctrl+Shift+Z"]; onActivated: root.run("redo") }
+    Shortcut { sequence: "Ctrl+A"; onActivated: root.run("selectAll") }
+    Shortcut { sequence: "Ctrl+Shift+A"; onActivated: root.run("clearSelection") }
+    Shortcut { sequence: "Ctrl+Alt+1"; onActivated: root.run("tool:select") }
+    Shortcut { sequence: "Ctrl+Alt+2"; onActivated: root.run("tool:line") }
+    Shortcut { sequence: "Ctrl+Alt+3"; onActivated: root.run("tool:arc") }
+    Shortcut { sequence: "Ctrl+Alt+4"; onActivated: root.run("tool:text") }
+    Shortcut { sequence: "Ctrl+Alt+5"; onActivated: root.run("tool:curve") }
+    Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; onActivated: root.run("addSet16") }
+    Shortcut { sequences: ["Ctrl+Alt+Return", "Ctrl+Alt+Enter"]; onActivated: root.run("addSet8") }
+    Shortcut { sequence: "Ctrl+Shift+D"; onActivated: root.run("drawNextSet") }
+    Shortcut { sequence: "Ctrl+Shift+Backspace"; onActivated: root.run("deleteSet") }
+    Shortcut { sequence: "Ctrl+Alt+N"; onActivated: root.run("addNote") }
+    Shortcut { sequence: "Ctrl+["; onActivated: root.run("previousSet") }
+    Shortcut { sequence: "Ctrl+]"; onActivated: root.run("nextSet") }
+    Shortcut { sequence: "Ctrl+G"; onActivated: root.run("snap") }
+    Shortcut { sequence: "Ctrl+Alt+O"; onActivated: root.run("circles") }
+    Shortcut { sequence: "Ctrl+Shift+1"; onActivated: root.run("welcome") }
+    Shortcut { sequence: "F11"; onActivated: root.run("fullScreen") }
     Shortcut { sequence: "Right"; onActivated: root.bridge.stepSet(1) }
     Shortcut { sequence: "Left"; onActivated: root.bridge.stepSet(-1) }
-    Shortcut { sequence: "Ctrl+Shift+F"; onActivated: root.focusMode = !root.focusMode }
-    Shortcut { sequence: "Ctrl+0"; onActivated: canvas.fit() }
-    Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; onActivated: canvas.zoomBy(1.25) }
-    Shortcut { sequence: "Ctrl+-"; onActivated: canvas.zoomBy(1 / 1.25) }
+    Shortcut { sequence: "Ctrl+Shift+F"; onActivated: root.run("focus") }
+    Shortcut { sequence: "Ctrl+0"; onActivated: root.run("fit") }
+    Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; onActivated: root.run("zoomIn") }
+    Shortcut { sequence: "Ctrl+-"; onActivated: root.run("zoomOut") }
 }

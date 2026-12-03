@@ -1,14 +1,17 @@
 import QtQuick
 import QtQuick.Layouts
+import Fieldwork
 
-// The editor toolbar laid out like the Mac's: history and the document name on the left, the
-// tool picker centered, view toggles, field style, appearance, axis lock and export on the right.
+// The editor toolbar laid out like the Mac's, sharing its row with the menu bar on Windows: menus,
+// history and the document name on the left, the tool picker centered, view toggles, field style,
+// appearance, axis lock and export on the right.
 Rectangle {
     id: toolbar
     required property var bridge
     required property var canvas
-    property int appearance: 2
-    signal appearancePicked(int value)
+    property var menus: []
+    property string documentName: bridge.title
+    signal menuPicked(var value)
     // Tool, snap and view state come from the shared editor; controls send intents.
     readonly property var state: bridge.toolbar
     readonly property var toolNames: ["select", "line", "arc", "text", "curve"]
@@ -30,6 +33,12 @@ Rectangle {
         anchors.leftMargin: Theme.m
         anchors.verticalCenter: parent.verticalCenter
         spacing: Theme.m
+        MenuBarView {
+            id: menuBar
+            anchors.verticalCenter: parent.verticalCenter
+            menus: toolbar.menus
+            onPicked: value => toolbar.menuPicked(value)
+        }
         FwGlass {
             padding: 4
             FwIconButton {
@@ -51,7 +60,7 @@ Rectangle {
         }
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: toolbar.bridge.title
+            text: toolbar.documentName
             font.family: Theme.family
             font.pixelSize: Theme.title
             font.weight: Font.DemiBold
@@ -107,8 +116,8 @@ Rectangle {
             upDown: false
             iconName: "moon"
             tip: "Appearance"
-            entries: ["System", "Light", "Dark"].map((t, i) => ({ text: t, value: i, checked: toolbar.appearance === i }))
-            onPicked: value => toolbar.appearancePicked(value)
+            entries: ["System", "Light", "Dark"].map((t, i) => ({ text: t, value: i, checked: App.appearance === i }))
+            onPicked: value => App.appearance = value
         }
         FwMenuButton {
             glass: true

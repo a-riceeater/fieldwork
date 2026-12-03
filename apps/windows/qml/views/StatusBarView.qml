@@ -5,6 +5,7 @@ import QtQuick.Layouts
 Item {
     id: status
     required property var bridge
+    property string saveState
     property string diagnostics
     implicitHeight: Theme.statusHeight + 2
     Accessible.role: Accessible.StatusBar
@@ -58,6 +59,6 @@ Item {
                 color: Theme.warning
             }
         }
-        StatusText { text: status.bridge.dirty ? "Edited" : "Saved"; color: Theme.textSecondary }
+        StatusText { text: status.saveState.length > 0 ? status.saveState : status.bridge.dirty ? "Edited" : "Saved"; color: Theme.textSecondary }
     }
 }
