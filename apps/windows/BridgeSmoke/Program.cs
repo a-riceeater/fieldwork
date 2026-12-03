@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 
-// Calls the Swift core through its C ABI the way the WinUI frontend will:
+// Calls the Swift core through its C ABI through ABI v1 (the Qt frontend will use ABI v2 from C++):
 // create show -> add roster -> line -> 16-count set -> move -> encode ->
 // reopen -> evaluate -> error paths. Exits non-zero on any mismatch.
 

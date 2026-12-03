@@ -37,7 +37,7 @@ working prototype before production code depends on them.
   fits the shared binary scene buffers.
 - C++ and CMake sit next to the C ABI and native audio without a managed runtime.
 - Qt's essential modules are LGPLv3, compatible with shipping the Apache-2.0 app as long as Qt is
-  dynamically linked and replaceable (§4).
+  dynamically linked and replaceable (§3).
 - A later Linux frontend reuses nearly everything.
 
 Rejected again: Electron, Tauri, embedded web views, Swift/WinRT GUIs (binding maturity), Rust
@@ -68,7 +68,7 @@ Core Graphics renderer              Qt scene graph renderer (C++)
 | QML | Layout, controls, visual states, bindings, animation of chrome | Contain geometry, document manipulation or editor rules in JavaScript |
 | Mac app | SwiftUI panels, a thin `EditorModel` wrapper, Core Graphics drawing of `CanvasScene` | Re-implement behavior that `FieldworkEditor` provides |
 
-**Rule:** a behavior is implemented once, at the lowest layer that can own it (§17).
+**Rule:** a behavior is implemented once, at the lowest layer that can own it (§20).
 
 ## 3. Qt version and licensing
 
