@@ -123,6 +123,12 @@ extension BridgeEditor {
         out["timing"] = tempo
 
         out["unresolved"] = show.performers.filter { formation[$0.id] == .unresolved }.count
+        // The roster: each section's symbol and who overrides it; who has no position at this set.
+        out["sections"] = show.sections.map { section -> [String: Any] in
+            ["symbol": section.symbol.rawValue,
+             "custom": show.performers(in: section.id).filter { $0.symbol != nil }.compactMap { order[$0.id] }]
+        }
+        out["unplacedPerformers"] = show.performers.enumerated().filter { formation[$0.element.id].position == nil }.map(\.offset)
         out["issues"] = e.analysisIssues.prefix(40).enumerated().map { index, issue -> [String: Any] in
             ["index": index, "kind": issue.kind.rawValue, "title": issue.kind.title, "message": issue.message,
              "set": setIndex(issue.setID), "performers": issue.performers.compactMap { order[$0] }]
