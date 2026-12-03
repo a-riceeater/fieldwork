@@ -62,3 +62,32 @@ foreach(lib IN LISTS links)
         message(FATAL_ERROR "Qt module ${CMAKE_MATCH_1} is not on the LGPLv3 allowlist")
     endif()
 endforeach()
+
+# Installed layout: bin/ holds Fieldwork.exe, Qt (windeployqt through Qt's deploy API),
+# FieldworkCore.dll and the Swift runtime it reaches; licenses/ holds the notices.
+install(TARGETS Fieldwork RUNTIME DESTINATION bin)
+qt_generate_deploy_qml_app_script(
+    TARGET Fieldwork
+    OUTPUT_SCRIPT fw_deploy_script
+    NO_TRANSLATIONS
+    DEPLOY_TOOL_OPTIONS --no-compiler-runtime --no-system-d3d-compiler --no-opengl-sw --no-system-dxc-compiler
+                        --skip-plugin-types qmltooling,generic,networkinformation,tls)
+install(SCRIPT ${fw_deploy_script})
+install(CODE "execute_process(COMMAND \"${CMAKE_COMMAND}\"
+    -D \"CORE_DLL=${FW_CORE_DLL}\"
+    -D \"RUNTIME_DIR=${FW_SWIFT_RUNTIME_DIR}\"
+    -D \"DESTINATION=\${CMAKE_INSTALL_PREFIX}/bin\"
+    -P \"${CMAKE_CURRENT_LIST_DIR}/CopySwiftRuntime.cmake\" COMMAND_ERROR_IS_FATAL ANY)")
+install(FILES "${FW_REPO_ROOT}/LICENSE" "${FW_REPO_ROOT}/THIRD_PARTY_NOTICES.md" resources/fonts/Inter-OFL.txt
+              resources/licenses/LGPL-3.0.txt resources/licenses/GPL-3.0.txt
+              resources/licenses/Swift-LICENSE.txt resources/licenses/ICU-LICENSE.txt
+        DESTINATION licenses)
+# Qt's software bills of materials carry the attributions of its bundled third-party code.
+install(FILES "${QT6_INSTALL_PREFIX}/sbom/qtbase-${FW_QT_VERSION}.spdx.json"
+              "${QT6_INSTALL_PREFIX}/sbom/qtdeclarative-${FW_QT_VERSION}.spdx.json"
+              "${QT6_INSTALL_PREFIX}/sbom/qtsvg-${FW_QT_VERSION}.spdx.json"
+        DESTINATION licenses/qt)
+install(CODE "execute_process(COMMAND \"${CMAKE_COMMAND}\"
+    -D \"PREFIX=\${CMAKE_INSTALL_PREFIX}\"
+    -D \"ALLOWED=${FW_QT_ALLOWED}\"
+    -P \"${CMAKE_CURRENT_LIST_DIR}/CheckDeployedLicenses.cmake\" COMMAND_ERROR_IS_FATAL ANY)")
