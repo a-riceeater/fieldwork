@@ -10,7 +10,7 @@ import DrillDocument
 
 let fwABIVersion: UInt32 = 1
 
-private func emit(_ data: Data, _ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?, _ outLength: UnsafeMutablePointer<Int64>?) {
+func emit(_ data: Data, _ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?, _ outLength: UnsafeMutablePointer<Int64>?) {
     guard let outData, let outLength else { return }
     let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: max(data.count, 1))
     data.copyBytes(to: buffer, count: data.count)
@@ -18,17 +18,17 @@ private func emit(_ data: Data, _ outData: UnsafeMutablePointer<UnsafeMutablePoi
     outLength.pointee = Int64(data.count)
 }
 
-private func emitJSON(_ object: [String: Any], _ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?, _ outLength: UnsafeMutablePointer<Int64>?) {
+func emitJSON(_ object: [String: Any], _ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?, _ outLength: UnsafeMutablePointer<Int64>?) {
     let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])) ?? Data("{}".utf8)
     emit(data, outData, outLength)
 }
 
-private func failure(_ status: Int32, _ message: String, _ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?, _ outLength: UnsafeMutablePointer<Int64>?) -> Int32 {
+func failure(_ status: Int32, _ message: String, _ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?, _ outLength: UnsafeMutablePointer<Int64>?) -> Int32 {
     emitJSON(["ok": false, "status": Int(status), "error": message], outData, outLength)
     return status
 }
 
-private func bytes(_ pointer: UnsafePointer<UInt8>?, _ length: Int64) -> Data? {
+func bytes(_ pointer: UnsafePointer<UInt8>?, _ length: Int64) -> Data? {
     guard length >= 0, length <= 1 << 31 else { return nil }
     if length == 0 { return Data() }
     guard let pointer else { return nil }
@@ -36,7 +36,7 @@ private func bytes(_ pointer: UnsafePointer<UInt8>?, _ length: Int64) -> Data? {
 }
 
 /// Runs `body` with the session locked, translating thrown errors to statuses.
-private func withSession(_ handle: UInt64, _ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?, _ outLength: UnsafeMutablePointer<Int64>?,
+func withSession(_ handle: UInt64, _ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?, _ outLength: UnsafeMutablePointer<Int64>?,
                          _ body: (BridgeSession) throws -> Data) -> Int32 {
     guard let session = BridgeRegistry.shared.get(handle) else {
         return failure(FWStatus.invalidHandle, "Unknown session handle.", outData, outLength)

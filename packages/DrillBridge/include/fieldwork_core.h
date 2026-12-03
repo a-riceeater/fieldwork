@@ -76,6 +76,51 @@ FW_API int32_t fw_encode_document(uint64_t handle, uint8_t **out_data, int64_t *
 
 FW_API void fw_buffer_free(uint8_t *data, int64_t length);
 
+/*
+ * W0 PREVIEW — UNSTABLE. Experimental functions for the Qt prototypes (docs/WINDOWS_PLAN.md
+ * §5, §18). They measure binary frames, cached evaluation and dragging through the bridge, and
+ * will be replaced by the ABI v2 editor surface. Do not build product code on them.
+ */
+#define FWX_ERR_BUFFER_TOO_SMALL 6
+#define FWX_FRAME_MAGIC 0x31465746u /* "FWF1" little-endian */
+
+enum { FWX_POINTER_DOWN = 0, FWX_POINTER_MOVE = 1, FWX_POINTER_UP = 2, FWX_POINTER_CANCEL = 3 };
+enum { FWX_MOD_EXTEND_SELECTION = 1, FWX_MOD_BYPASS_SNAP = 2 };
+enum { FWX_CHANGED_DOCUMENT = 1, FWX_CHANGED_SELECTION = 2, FWX_CHANGED_PREVIEW = 4 };
+enum { FWX_PERFORMER_PLACED = 1, FWX_PERFORMER_MOVING = 2, FWX_PERFORMER_SELECTED = 4 };
+
+typedef struct fwx_frame_header {
+    uint32_t magic;           /* FWX_FRAME_MAGIC */
+    uint32_t size;            /* bytes written, header included */
+    uint32_t performer_count; /* rows that follow, in roster order */
+    uint32_t set_index;       /* last set at or before the pulse */
+    uint64_t revision;        /* document revision the frame was evaluated from */
+    double pulse;
+    double progress;          /* through the current move, 0...1 */
+    float drag_dx, drag_dy;   /* preview offset of selected performers while dragging, meters */
+} fwx_frame_header;           /* 48 bytes */
+
+typedef struct fwx_frame_performer {
+    float x, y;               /* meters from field center; NaN unless placed */
+    uint16_t color_index;     /* section palette index */
+    uint8_t symbol;           /* 0 circle, 1 cross, 2 square, 3 triangle, 4 diamond, 5 slash */
+    uint8_t flags;            /* FWX_PERFORMER_* */
+} fwx_frame_performer;        /* 12 bytes */
+
+/* Creates the profiling show (SampleShow.makeLarge). */
+FW_API int32_t fwx_session_create_fixture(int32_t performers, int32_t sets, uint64_t *out_handle);
+/* JSON: field checkpoints, sections, performer labels/colors/symbols, sets with pulse and seconds. */
+FW_API int32_t fwx_session_info(uint64_t handle, uint8_t **out_data, int64_t *out_length);
+/* Writes a frame into a caller-owned buffer. FWX_ERR_BUFFER_TOO_SMALL reports the size needed. */
+FW_API int32_t fwx_scene_frame(uint64_t handle, double pulse, void *buffer, int64_t capacity, int64_t *out_size);
+/* Makes a set current for pointer editing; returns its pulse. */
+FW_API int32_t fwx_set_current(uint64_t handle, int32_t index, double *out_pulse);
+/* Pointer at world coordinates (meters) on the current set; returns FWX_CHANGED_* bits. */
+FW_API int32_t fwx_canvas_pointer(uint64_t handle, uint32_t phase, double x, double y, uint32_t modifiers,
+                                  double pick_radius, uint32_t *out_changes);
+/* Audio time (seconds) to count position through the timing map. */
+FW_API int32_t fwx_locate(uint64_t handle, double seconds, double *out_pulse);
+
 #ifdef __cplusplus
 }
 #endif
