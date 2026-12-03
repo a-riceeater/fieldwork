@@ -321,7 +321,14 @@ struct CountingModePicker: View {
 // MARK: Field pictures
 
 extension Field {
-    var isFootball: Bool { [.highSchoolFootball, .collegeFootball, .proFootball].contains(preset) }
+    /// A football preset, or a custom field laid out like one: 120 yards long with goal
+    /// lines 50 yards either side of center, as imported .3du football fields are.
+    var isFootball: Bool {
+        if [.highSchoolFootball, .collegeFootball, .proFootball].contains(preset) { return true }
+        guard abs(length - 120 * Field.yard) < 0.05 else { return false }
+        let goals = checkpoints.filter { $0.axis == .x && $0.label == "G" && abs(abs($0.position) - 50 * Field.yard) < 0.05 }
+        return goals.count == 2
+    }
 
     /// "120 × 53⅓ yd", "90 × 60 ft" or "40 × 30 m".
     var sizeSummary: String {
