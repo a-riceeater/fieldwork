@@ -23,6 +23,8 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QGuiApplication>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -80,7 +82,10 @@ int main(int argc, char *argv[]) {
     QCommandLineOption size("size", "Initial window size, WxH.", "SIZE");
     QCommandLineOption welcome("welcome", "Screenshot the Welcome window.");
     QCommandLineOption newShow("new-show", "Screenshot the New Show flow at STEP.", "STEP");
-    parser.addOptions({performers, sets, screenshot, benchmark, light, reportFile, style, labels, crop, openFile, size, welcome, newShow});
+    QCommandLineOption intents("intent", "Send an editor intent (JSON) after opening; repeatable.", "JSON");
+    QCommandLineOption canvasCommands("canvas-command", "Run a canvas command (fitSelection, zoomIn, ...) once shown; repeatable.", "NAME");
+    parser.addOptions({performers, sets, screenshot, benchmark, light, reportFile, style, labels, crop, openFile, size, welcome, newShow, intents,
+                       canvasCommands});
     parser.addPositionalArgument("file", "A .fieldwork show to open.", "[file]");
     parser.process(app);
     reportPath = parser.value(reportFile);
@@ -135,6 +140,10 @@ int main(int argc, char *argv[]) {
             bridge->intent({{"type", "fieldStyle"}, {"style", styles[std::clamp(parser.value(style).toInt(), 0, 3)]}});
         }
         if (parser.isSet(labels)) bridge->intent({{"type", "preference"}, {"key", "alwaysShowLabels"}, {"value", true}});
+        for (const QString &json : parser.values(intents)) {
+            const auto intent = QJsonDocument::fromJson(json.toUtf8()).object().toVariantMap();
+            if (intent.isEmpty() || !bridge->intent(intent)) report(QStringLiteral("intent rejected: ") + json);
+        }
     }
     if (!window) return scripted ? 1 : app.exec();
     if (const QStringList wh = parser.value(size).split(QLatin1Char('x')); wh.size() == 2) window->resize(wh[0].toInt(), wh[1].toInt());
@@ -150,6 +159,13 @@ int main(int argc, char *argv[]) {
                    .arg(window->effectiveDevicePixelRatio(), 0, 'f', 2));
     });
 
+    if (bridge && parser.isSet(canvasCommands)) {
+        // After layout, so the canvas has its size.
+        const QStringList names = parser.values(canvasCommands);
+        QTimer::singleShot(700, window, [bridge, names] {
+            for (const QString &name : names) bridge->canvasCommand(name);
+        });
+    }
     if (parser.isSet(screenshot)) {
         const QString file = parser.value(screenshot);
         const QStringList r = parser.value(crop).split(QLatin1Char(','));
