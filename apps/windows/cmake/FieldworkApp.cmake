@@ -8,18 +8,23 @@ set(FW_QT_ALLOWED Core Gui Qml QmlModels QmlMeta QmlWorkerScript Network OpenGL 
 
 qt_add_executable(Fieldwork WIN32
     src/app/main.cpp
+    src/app/AppController.cpp src/app/AppController.hpp
+    src/app/DocumentController.cpp src/app/DocumentController.hpp
+    src/app/FileAccess.cpp src/app/FileAccess.hpp
     src/models/EditorBridge.cpp src/models/EditorBridge.hpp
     src/rendering/FieldCanvasItem.cpp src/rendering/FieldCanvasItem.hpp
     src/rendering/GlyphAtlas.cpp src/rendering/GlyphAtlas.hpp
     src/rendering/Materials.cpp src/rendering/Materials.hpp
     src/rendering/TimelineItem.cpp src/rendering/TimelineItem.hpp)
 # The generated QML type registrations include headers by file name.
-target_include_directories(Fieldwork PRIVATE src src/models src/rendering)
+target_include_directories(Fieldwork PRIVATE src src/app src/models src/rendering)
 target_link_libraries(Fieldwork PRIVATE fw_interop Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
 
 # QML files live in qml/ but load from the module root (loadFromModule("Fieldwork", "Main")).
 set(FW_QML_FILES
-    qml/Main.qml
+    qml/Main.qml qml/WelcomeWindow.qml qml/OpenProgressWindow.qml qml/MessageWindow.qml
+    qml/views/NewShowFlow.qml qml/views/MenuBarView.qml qml/views/SettingsDialog.qml
+    qml/components/FwDialog.qml qml/components/FwBanner.qml qml/components/FieldThumbnail.qml
     qml/style/Theme.qml
     qml/components/CanvasToolCluster.qml qml/components/FwButton.qml qml/components/FwCapsuleTabs.qml
     qml/components/FwCaption.qml qml/components/FwChip.qml qml/components/FwFact.qml qml/components/FwGlass.qml

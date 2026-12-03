@@ -1,38 +1,39 @@
-// W0 prototype entry point. Command line:
-//   --open FILE               open a .fieldwork show instead of the fixture
+// Fieldwork for Windows. With no arguments it offers crash recovery and shows the Welcome window;
+// a file argument (Explorer's Open) opens that show. Development options:
+//   --open FILE               open a .fieldwork show (screenshots and benchmarks use it)
 //   --size WxH                initial window size in device-independent pixels
-//   --performers N --sets M   profiling fixture size (default 350 × 150)
+//   --performers N --sets M   profiling fixture size (default 350 × 150), used without --open
 //   --screenshot FILE         save the window after it settles, then quit
 //   --crop X,Y,W,H            crop the screenshot (device pixels), to inspect high-DPI output 1:1
 //   --benchmark SECONDS       play from the start, print canvas timings each second, then quit
-//   --light                   light appearance
+//   --light                   light appearance for this run
 //   --field 0|1|2|3           default, grass, paper or textured grass field (Qt reserves --style)
 //   --labels                  always show performer labels
+//   --welcome                 screenshot the Welcome window instead of an editor
 //   --report FILE             append startup and benchmark lines to FILE (a GUI-subsystem
 //                             process has no reliable stdout)
 
+#include "AppController.hpp"
 #include "fw/core.hpp"
 #include "models/EditorBridge.hpp"
 
 #include <QCommandLineParser>
 #include <QElapsedTimer>
+#include <QEventLoop>
 #include <QGuiApplication>
-#include <QQmlApplicationEngine>
+#include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTimer>
 
 #include <QDirIterator>
 #include <QFile>
-#include <QFileInfo>
-#include <QSettings>
 #include <QFontDatabase>
 #include <QTextStream>
 
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
-#include <span>
 #include <memory>
 
 namespace {
@@ -69,7 +70,9 @@ int main(int argc, char *argv[]) {
     QCommandLineOption crop("crop", "Crop the screenshot to X,Y,W,H device pixels.", "RECT");
     QCommandLineOption openFile("open", "Open a .fieldwork show.", "FILE");
     QCommandLineOption size("size", "Initial window size, WxH.", "SIZE");
-    parser.addOptions({performers, sets, screenshot, benchmark, light, reportFile, style, labels, crop, openFile, size});
+    QCommandLineOption welcome("welcome", "Screenshot the Welcome window.");
+    parser.addOptions({performers, sets, screenshot, benchmark, light, reportFile, style, labels, crop, openFile, size, welcome});
+    parser.addPositionalArgument("file", "A .fieldwork show to open.", "[file]");
     parser.process(app);
     reportPath = parser.value(reportFile);
 
@@ -81,37 +84,47 @@ int main(int argc, char *argv[]) {
     QGuiApplication::setFont(font);
 
     fw::requireAbi();
-    // Per-user editor preferences (labels, field style, ...) round-trip through the core as JSON.
-    const QString preferences = QSettings().value(QStringLiteral("editor/preferences"), QStringLiteral("{}")).toString();
-    const std::string options = "{\"preferences\":" + preferences.toStdString() + "}";
-    QString documentPath;
-    fw::Editor editor = [&] {
-        if (parser.isSet(openFile)) {
-            QFile file(parser.value(openFile));
-            if (!file.open(QIODevice::ReadOnly)) {
-                report(QStringLiteral("cannot read %1").arg(file.fileName()));
-                std::exit(1);
-            }
-            documentPath = QFileInfo(file).absoluteFilePath();
-            const QByteArray bytes = file.readAll();
-            return fw::Editor::open(std::as_bytes(std::span(bytes.constData(), size_t(bytes.size()))), options);
-        }
-        return fw::Editor::fixture(parser.value(performers).toInt(), parser.value(sets).toInt());
-    }();
-    auto *bridge = new fw::models::EditorBridge(std::move(editor), documentPath, &app);
+    // Windows close one at a time and the app decides when to quit (unsaved-changes prompts).
+    QGuiApplication::setQuitOnLastWindowClosed(false);
+    QQmlEngine engine;
+    QObject::connect(&engine, &QQmlEngine::quit, &app, &QCoreApplication::quit);
+    fw::app::AppController controller(&engine);
+    if (parser.isSet(light)) controller.setSessionAppearance(1);
 
-    QQmlApplicationEngine engine;
-    // Explicit view flags (screenshots, benchmarks) set the editor's preferences.
-    if (parser.isSet(style)) {
-        static const char *const styles[] = {"dark", "grass", "paper", "texturedGrass"};
-        bridge->intent({{"type", "fieldStyle"}, {"style", styles[std::clamp(parser.value(style).toInt(), 0, 3)]}});
+    const bool scripted = parser.isSet(screenshot) || parser.isSet(benchmark) || parser.isSet(openFile);
+    if (!scripted || parser.isSet(welcome)) {
+        controller.scanRecovery();
+        if (!parser.positionalArguments().isEmpty()) controller.openPath(parser.positionalArguments().first());
+        else controller.showWelcome();
     }
-    if (parser.isSet(labels)) bridge->intent({{"type", "preference"}, {"key", "alwaysShowLabels"}, {"value", true}});
-    engine.setInitialProperties({{"bridge", QVariant::fromValue(bridge)}, {"dark", !parser.isSet(light)}});
-    QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
-    engine.loadFromModule("Fieldwork", "Main");
-    if (engine.rootObjects().isEmpty()) return 1;
-    auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+
+    QQuickWindow *window = nullptr;
+    fw::models::EditorBridge *bridge = nullptr;
+    if (parser.isSet(welcome)) {
+        window = controller.welcomeWindow();
+    } else if (scripted) {
+        fw::app::DocumentController *document = parser.isSet(openFile)
+            ? controller.openPath(parser.value(openFile))
+            : controller.openFixture(parser.value(performers).toInt(), parser.value(sets).toInt());
+        if (!document->isOpen()) {
+            QEventLoop loop;
+            QObject::connect(document, &fw::app::DocumentController::opened, &loop, &QEventLoop::quit);
+            QObject::connect(document, &fw::app::DocumentController::failed, &loop, [&](const QString &title, const QString &message) {
+                report(title + QStringLiteral(" ") + message);
+                loop.exit(1);
+            });
+            if (loop.exec() != 0) return 1;
+        }
+        window = document->window();
+        bridge = document->bridge();
+        // Explicit view flags (screenshots, benchmarks) set the editor's preferences.
+        if (parser.isSet(style)) {
+            static const char *const styles[] = {"dark", "grass", "paper", "texturedGrass"};
+            bridge->intent({{"type", "fieldStyle"}, {"style", styles[std::clamp(parser.value(style).toInt(), 0, 3)]}});
+        }
+        if (parser.isSet(labels)) bridge->intent({{"type", "preference"}, {"key", "alwaysShowLabels"}, {"value", true}});
+    }
+    if (!window) return scripted ? 1 : app.exec();
     if (const QStringList wh = parser.value(size).split(QLatin1Char('x')); wh.size() == 2) window->resize(wh[0].toInt(), wh[1].toInt());
 
     QObject::connect(window, &QQuickWindow::frameSwapped, window, [&startup, window] {
@@ -136,7 +149,7 @@ int main(int argc, char *argv[]) {
             QCoreApplication::quit();
         });
     }
-    if (parser.isSet(benchmark)) {
+    if (parser.isSet(benchmark) && bridge) {
         const int seconds = parser.value(benchmark).toInt();
         bridge->setPlaying(true);
         auto *canvas = window->property("canvasItem").value<QObject *>();
