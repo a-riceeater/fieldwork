@@ -100,9 +100,11 @@ enum FieldStyle: String, CaseIterable, Identifiable {
     /// The plain editing surface with checkpoint lines, navy in dark appearance and pale
     /// in light. The raw value predates light appearance and stays for saved preferences.
     case standard = "dark"
-    /// Mowed grass with white lines and yard numbers, like the field picker.
+    /// Mowed grass with white lines and yard numbers, drawn like the field picker's pictures.
     case grass
-    /// Cream graph paper with a step grid, like a printed drill chart.
+    /// Mowed grass with a grain of blades and darker sidelines.
+    case texturedGrass
+    /// Near-white graph paper with a step grid, like a printed drill chart.
     case paper
 
     var id: Self { self }
@@ -111,9 +113,13 @@ enum FieldStyle: String, CaseIterable, Identifiable {
         switch self {
         case .standard: "Default"
         case .grass: "Grass"
+        case .texturedGrass: "Textured Grass"
         case .paper: "Paper"
         }
     }
+
+    /// Both grass styles share the dark-edged dots and haloed labels.
+    var isGrass: Bool { self == .grass || self == .texturedGrass }
 }
 
 /// Screen-space label placement; the audience/front is below the field in this canvas.

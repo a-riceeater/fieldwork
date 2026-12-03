@@ -59,7 +59,7 @@ final class FieldCanvasView: NSView {
     private var labelCache: [String: LabelImage] = [:]
     private var labelBackingScale: CGFloat = 0
     private var labelFontSize: CGFloat = 0
-    private var labelPaperStyle = false
+    private var labelFieldStyle: FieldStyle?
     private var labelDark = false
     private var spaceDown = false
     /// Space toggles playback when tapped; Space-drag pans.
@@ -882,7 +882,7 @@ final class FieldCanvasView: NSView {
             }
         }
 
-        // Dots. Paper uses a crisp ink edge; grass uses a soft dark halo.
+        // Dots. Paper uses a crisp ink edge; grass a dark edge and a soft halo.
         let r = dotRadius
         let showLabels = state.alwaysShowLabels || transform.scale >= 10
         // Labels shrink with the field through midrange zooms too, so they do not
@@ -891,20 +891,26 @@ final class FieldCanvasView: NSView {
         let fontSize: CGFloat = state.alwaysShowLabels ? 8 : max(8, min(11, transform.scale * 0.6))
         let paper = state.fieldStyle == .paper
         let light = lightField(state)
+        let grass = state.fieldStyle.isGrass
         let backingScale = window?.backingScaleFactor ?? 2
-        if labelFontSize != fontSize || labelPaperStyle != paper || labelDark != isDarkAppearance || labelBackingScale != backingScale || labelCache.count > max(512, state.dots.count * 2) {
+        if labelFontSize != fontSize || labelFieldStyle != state.fieldStyle || labelDark != isDarkAppearance || labelBackingScale != backingScale || labelCache.count > max(512, state.dots.count * 2) {
             labelCache.removeAll(keepingCapacity: true)
             labelFontSize = fontSize
-            labelPaperStyle = paper
+            labelFieldStyle = state.fieldStyle
             labelDark = isDarkAppearance
             labelBackingScale = backingScale
         }
-        let labelAttributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: fontSize, weight: .medium),
-            .foregroundColor: ink.withAlphaComponent(0.9),
-            .strokeColor: paper ? Tokens.Paper.paper : (light ? Tokens.field : NSColor.black),
-            .strokeWidth: -3
-        ]
+        let labelFont = NSFont.systemFont(ofSize: fontSize, weight: grass ? .semibold : .medium)
+        // Grass draws clean white text over a separate dark outline; a stroke on the
+        // text itself would eat into the thin glyphs at label sizes.
+        let labelAttributes: [NSAttributedString.Key: Any] = grass
+            ? [.font: labelFont, .foregroundColor: NSColor.white]
+            : [.font: labelFont, .foregroundColor: ink.withAlphaComponent(0.9),
+               .strokeColor: paper ? Tokens.Paper.paper : (light ? Tokens.field : NSColor.black), .strokeWidth: -3]
+        let haloAttributes: [NSAttributedString.Key: Any]? = grass
+            ? [.font: labelFont, .foregroundColor: NSColor.black.withAlphaComponent(0.7),
+               .strokeColor: NSColor.black.withAlphaComponent(0.7), .strokeWidth: -22]
+            : nil
         for dot in state.dots {
             let p = view(movingIDs.contains(dot.id) ? dot.point + previewDelta : dot.point)
             let color = Tokens.sectionColor(dot.colorIndex)
@@ -912,11 +918,13 @@ final class FieldCanvasView: NSView {
                 // A solid edge keeps pale colors visible, thinning with small dots so it does not fuse neighbors.
                 drawSymbol(dot.symbol, at: p, radius: r + min(0.8, r * 0.3), color: ink, in: ctx)
                 drawSymbol(dot.symbol, at: p, radius: r, color: color, in: ctx)
-            } else if state.fieldStyle == .grass {
+            } else if grass {
+                // Pale greens and blues vanish into turf without a dark edge.
                 ctx.saveGState()
-                ctx.setShadow(offset: .zero, blur: 3 * r / 9, color: NSColor.black.withAlphaComponent(0.7).cgColor)
-                drawSymbol(dot.symbol, at: p, radius: r, color: color, in: ctx)
+                ctx.setShadow(offset: .zero, blur: max(2, 4 * r / 9), color: NSColor.black.withAlphaComponent(0.6).cgColor)
+                drawSymbol(dot.symbol, at: p, radius: r + 0.9, color: NSColor.black.withAlphaComponent(0.8), in: ctx)
                 ctx.restoreGState()
+                drawSymbol(dot.symbol, at: p, radius: r, color: color, in: ctx)
             } else {
                 drawSymbol(dot.symbol, at: p, radius: r, color: color, in: ctx)
             }
@@ -934,7 +942,8 @@ final class FieldCanvasView: NSView {
                     cached.draw(at: .zero, radius: labelRadius, placement: state.labelPlacement, in: ctx)
                 } else {
                     let text = NSAttributedString(string: dot.label, attributes: labelAttributes)
-                    if let cached = Self.rasterizeLabel(text, scale: backingScale) {
+                    let halo = haloAttributes.map { NSAttributedString(string: dot.label, attributes: $0) }
+                    if let cached = Self.rasterizeLabel(text, halo: halo, scale: backingScale) {
                         labelCache[dot.label] = cached
                         cached.draw(at: .zero, radius: labelRadius, placement: state.labelPlacement, in: ctx)
                     } else {
@@ -1049,7 +1058,7 @@ final class FieldCanvasView: NSView {
     }
 
     /// Text shaping and glyph rasterization happen once per label/style, not on every frame.
-    static func rasterizeLabel(_ text: NSAttributedString, scale: CGFloat) -> LabelImage? {
+    static func rasterizeLabel(_ text: NSAttributedString, halo: NSAttributedString? = nil, scale: CGFloat) -> LabelImage? {
         let measured = text.size()
         let size = CGSize(width: ceil(measured.width) + 2, height: ceil(measured.height) + 2)
         guard let bitmap = CGContext(data: nil, width: Int(ceil(size.width * scale)), height: Int(ceil(size.height * scale)),
@@ -1058,6 +1067,7 @@ final class FieldCanvasView: NSView {
         bitmap.scaleBy(x: scale, y: scale)
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(cgContext: bitmap, flipped: false)
+        halo?.draw(at: CGPoint(x: 1, y: 1))
         text.draw(at: CGPoint(x: 1, y: 1))
         NSGraphicsContext.restoreGraphicsState()
         guard let image = bitmap.makeImage(), let data = bitmap.data else { return nil }
@@ -1098,7 +1108,7 @@ final class FieldCanvasView: NSView {
             let width = Int(ceil(bounds.width * scale)), height = Int(ceil(bounds.height * scale))
             guard width > 0, height > 0,
                   let bitmap = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
-                                         bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                         bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
                 paintBackground(state, in: ctx)
                 return
@@ -1122,7 +1132,8 @@ final class FieldCanvasView: NSView {
                                size: CGSize(width: CGFloat(field.length) * transform.scale, height: CGFloat(field.width) * transform.scale))
         switch state.fieldStyle {
         case .standard: drawSchematic(field, in: fieldRect, ctx: ctx)
-        case .grass: drawGrass(field, in: fieldRect, ctx: ctx)
+        case .grass: drawGrass(field, in: fieldRect, textured: false, ctx: ctx)
+        case .texturedGrass: drawGrass(field, in: fieldRect, textured: true, ctx: ctx)
         case .paper: drawPaper(field, in: fieldRect, ctx: ctx)
         }
     }
@@ -1215,9 +1226,10 @@ final class FieldCanvasView: NSView {
         drawCheckpointLabels(field, in: fieldRect, color: Tokens.grid.withAlphaComponent(0.95))
     }
 
-    /// Mowed grass like the field picker's pictures: 5-yard stripes, darker end zones,
-    /// white lines at their real 4-inch width, hash ticks every yard and yard numbers.
-    private func drawGrass(_ field: Field, in fieldRect: CGRect, ctx: CGContext) {
+    /// Mowed grass: 5-yard stripes, darker end zones and yard numbers. Plain grass matches the
+    /// field picker's pictures, with bolder yard lines and dashed hashes. Textured grass adds a
+    /// grain of blades and draws lines at their real 4-inch width with hash ticks every yard.
+    private func drawGrass(_ field: Field, in fieldRect: CGRect, textured: Bool, ctx: CGContext) {
         let s = transform.scale
         let yard = Field.yard, goal = 50 * yard
         (field.preset == .indoorFloor ? Tokens.Turf.tarp : Tokens.Turf.grass).setFill()
@@ -1233,6 +1245,11 @@ final class FieldCanvasView: NSView {
             CGRect(x: fieldRect.minX, y: fieldRect.minY, width: left - fieldRect.minX, height: fieldRect.height).fill()
             CGRect(x: right, y: fieldRect.minY, width: fieldRect.maxX - right, height: fieldRect.height).fill()
         }
+        guard textured else {
+            drawPickerLines(field, in: fieldRect, ctx: ctx)
+            return
+        }
+        drawTurfTexture(field, in: fieldRect, ctx: ctx)
 
         let line = max(1, CGFloat(0.1016) * s)
         let white = NSColor.white
@@ -1285,6 +1302,125 @@ final class FieldCanvasView: NSView {
             drawCheckpointLabels(field, in: fieldRect, color: white.withAlphaComponent(0.85))
         }
     }
+
+    /// Lines and numbers the way `FieldThumbnail` draws them, so the editor matches the picker.
+    private func drawPickerLines(_ field: Field, in fieldRect: CGRect, ctx: CGContext) {
+        let s = transform.scale
+        let yard = Field.yard, goal = 50 * yard
+        let thin = max(1, CGFloat(0.12 * yard) * s)
+        let white = NSColor.white
+        for cp in field.checkpoints where cp.axis == .x {
+            let major = cp.prominence == .major
+            let x = view(Point2(cp.position, 0)).x
+            ctx.setStrokeColor(white.withAlphaComponent(major ? 0.92 : 0.6).cgColor)
+            ctx.setLineWidth(major ? thin * 1.6 : thin)
+            ctx.strokeLineSegments(between: [CGPoint(x: x, y: fieldRect.minY), CGPoint(x: x, y: fieldRect.maxY)])
+        }
+        for cp in field.checkpoints where cp.axis == .y {
+            let y = view(Point2(0, cp.position)).y
+            if cp.prominence == .hash {
+                // One dash per yard, phased from the goal line so the dashes stay put while panning.
+                let start = field.isFootball ? view(Point2(-goal, 0)).x : fieldRect.minX
+                let end = field.isFootball ? view(Point2(goal, 0)).x : fieldRect.maxX
+                let dash = max(1, CGFloat(0.4 * yard) * s)
+                ctx.setStrokeColor(white.withAlphaComponent(0.85).cgColor)
+                ctx.setLineWidth(max(1, thin * 2.2))
+                ctx.setLineDash(phase: 0, lengths: [dash, max(1, CGFloat(yard) * s - dash)])
+                ctx.strokeLineSegments(between: [CGPoint(x: start, y: y), CGPoint(x: end, y: y)])
+                ctx.setLineDash(phase: 0, lengths: [])
+            } else {
+                ctx.setStrokeColor(white.withAlphaComponent(0.92).cgColor)
+                ctx.setLineWidth(thin * 1.6)
+                ctx.strokeLineSegments(between: [CGPoint(x: fieldRect.minX, y: y), CGPoint(x: fieldRect.maxX, y: y)])
+            }
+        }
+
+        let numberSize = CGFloat(2 * yard) * s
+        if field.isFootball, numberSize >= 9 {
+            let font = NSFont.systemFont(ofSize: numberSize, weight: .bold)
+            let rounded = font.fontDescriptor.withDesign(.rounded).flatMap { NSFont(descriptor: $0, size: numberSize) } ?? font
+            let attributes: [NSAttributedString.Key: Any] = [.font: rounded, .foregroundColor: white.withAlphaComponent(0.85)]
+            for cp in field.checkpoints where cp.axis == .x {
+                guard let n = Int(cp.label), n % 10 == 0, n > 0 else { continue }
+                let text = NSAttributedString(string: cp.label, attributes: attributes)
+                let size = text.size()
+                for y in [-field.width / 2 + 10 * yard, field.width / 2 - 10 * yard] {
+                    let center = view(Point2(cp.position, y))
+                    text.draw(at: CGPoint(x: center.x - size.width / 2, y: center.y - size.height / 2))
+                }
+            }
+        } else {
+            drawCheckpointLabels(field, in: fieldRect, color: white.withAlphaComponent(0.85))
+        }
+    }
+
+    /// A grain of blades pinned to the field, so it moves and scales with it. The same tile is laid
+    /// at 1, 4 and 16 yards and crossfaded by zoom, so the grain stays a readable size on screen
+    /// without shimmering. A soft falloff toward the sidelines gives the field some depth.
+    private func drawTurfTexture(_ field: Field, in fieldRect: CGRect, ctx: CGContext) {
+        ctx.saveGState()
+        ctx.clip(to: fieldRect)
+        let visible = fieldRect.intersection(bounds)
+        if let tile = Self.turfTile, !visible.isEmpty {
+            let pixel = window?.backingScaleFactor ?? 2
+            func snap(_ v: CGFloat) -> CGFloat { (v * pixel).rounded() / pixel }
+            let ideal: CGFloat = 220
+            for (index, yards) in [1.0, 4.0, 16.0].enumerated() {
+                let side = CGFloat(yards * Field.yard) * transform.scale
+                let offset = log(side / ideal) / log(4)
+                // Tent weights in log space sum to 1 across neighbouring levels; the ends hold full weight.
+                let weight = (index == 0 && offset > 0) || (index == 2 && offset < 0) ? 1 : max(0, 1 - abs(offset))
+                guard weight > 0.01, side >= 8 else { continue }
+                ctx.setAlpha(weight)
+                // Snap every shared edge to a device pixel so neighbouring tiles neither gap nor overlap.
+                let columns = Int(floor((visible.minX - fieldRect.minX) / side))...Int(floor((visible.maxX - fieldRect.minX) / side))
+                let rows = Int(floor((visible.minY - fieldRect.minY) / side))...Int(floor((visible.maxY - fieldRect.minY) / side))
+                for row in rows {
+                    let y0 = snap(fieldRect.minY + CGFloat(row) * side), y1 = snap(fieldRect.minY + CGFloat(row + 1) * side)
+                    for column in columns {
+                        let x0 = snap(fieldRect.minX + CGFloat(column) * side), x1 = snap(fieldRect.minX + CGFloat(column + 1) * side)
+                        ctx.draw(tile, in: CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0))
+                    }
+                }
+            }
+            ctx.setAlpha(1)
+        }
+        let shade = [NSColor.black.withAlphaComponent(0.12).cgColor, NSColor.black.withAlphaComponent(0).cgColor,
+                     NSColor.black.withAlphaComponent(0).cgColor, NSColor.black.withAlphaComponent(0.12).cgColor] as CFArray
+        if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: shade, locations: [0, 0.15, 0.85, 1]) {
+            ctx.drawLinearGradient(gradient, start: CGPoint(x: fieldRect.midX, y: fieldRect.minY),
+                                   end: CGPoint(x: fieldRect.midX, y: fieldRect.maxY), options: [])
+        }
+        ctx.restoreGState()
+    }
+
+    /// A patch of turf: thin light and dark blades, mostly upright, wrapped so the tile repeats
+    /// without seams. Drawn once with a fixed seed.
+    private static let turfTile: CGImage? = {
+        let side = 256
+        guard let tile = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        var seed: UInt64 = 0x9E3779B97F4A7C15
+        func random() -> CGFloat {
+            seed = seed &* 6364136223846793005 &+ 1442695040888963407
+            return CGFloat(seed >> 40) / CGFloat(1 << 24)
+        }
+        let size = CGFloat(side)
+        tile.setLineCap(.round)
+        for _ in 0..<5000 {
+            let x = random() * size, y = random() * size
+            let length = 4 + random() * 8, lean = (random() - 0.5) * 5
+            let light = random() < 0.5
+            tile.setStrokeColor((light ? NSColor(hex: 0xB9E39A) : NSColor(hex: 0x123816)).withAlphaComponent(0.1 + random() * 0.16).cgColor)
+            tile.setLineWidth(0.8 + random() * 0.8)
+            for dx in [-size, 0, size] where x + dx > -12 && x + dx < size + 12 {
+                for dy in [-size, 0, size] where y + dy > -12 && y + dy < size + 12 {
+                    tile.strokeLineSegments(between: [CGPoint(x: x + dx, y: y + dy), CGPoint(x: x + dx + lean, y: y + dy + length)])
+                }
+            }
+        }
+        return tile.makeImage()
+    }()
 
     /// Graph paper like a printed drill chart: a light grid every step and a stronger one
     /// every 4 steps across the whole view, gray yard lines and hashes, a black border, and
