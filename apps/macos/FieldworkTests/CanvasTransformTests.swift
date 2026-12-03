@@ -3,6 +3,7 @@ import AppKit
 import DrillCore
 import DrillTiming
 @testable import Fieldwork
+import FieldworkEditor
 
 /// App-level tests for pure view logic. (Portable behavior is covered by the
 /// package test suites, which also run on Windows.)

@@ -2,6 +2,7 @@ import XCTest
 import SwiftUI
 import DrillCore
 @testable import Fieldwork
+import FieldworkEditor
 
 final class EditorLayoutTests: XCTestCase {
     func testPaneDefaultsAndNarrowWindowKeepSpaceForField() {

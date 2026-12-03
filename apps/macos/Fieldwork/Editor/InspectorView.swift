@@ -1,6 +1,7 @@
 import SwiftUI
 import DrillTiming
 import DrillCore
+import FieldworkEditor
 
 /// Context-sensitive inspector: set/timing settings when nothing is selected;
 /// exact coordinates for one performer; group operations for several. Field

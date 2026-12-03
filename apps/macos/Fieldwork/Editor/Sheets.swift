@@ -3,6 +3,7 @@ import PDFKit
 import UniformTypeIdentifiers
 import DrillCore
 import DrillExport
+import FieldworkEditor
 
 struct AddSectionSheet: View {
     @ObservedObject var model: EditorModel

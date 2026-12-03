@@ -1,6 +1,7 @@
 import SwiftUI
 import DrillTiming
 import DrillCore
+import FieldworkEditor
 
 /// Sets (with arrival counts) and roster sections.
 struct NavigatorView: View {

@@ -1,5 +1,6 @@
 import SwiftUI
 import DrillCore
+import FieldworkEditor
 
 /// Floating bar over the canvas while drawing the next set: the shape tools,
 /// the previous-set overlay, who fills the shapes, and Auto Route.

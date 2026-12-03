@@ -2,6 +2,7 @@ import SwiftUI
 import DrillTiming
 import DrillCore
 import FieldworkTour
+import FieldworkEditor
 
 /// Main editor layout: navigator | canvas | inspector over a resizable timeline,
 /// with a status bar. The SwiftUI toolbar is bridged into the NSWindow toolbar,

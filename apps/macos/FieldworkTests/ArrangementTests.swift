@@ -1,6 +1,7 @@
 import XCTest
 import DrillCore
 @testable import Fieldwork
+import FieldworkEditor
 
 final class ArrangementTests: XCTestCase {
     @MainActor

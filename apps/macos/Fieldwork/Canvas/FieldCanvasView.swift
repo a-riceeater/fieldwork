@@ -2,10 +2,7 @@ import AppKit
 import SwiftUI
 import DrillTiming
 import DrillCore
-
-enum CanvasViewCommand: Equatable {
-    case fitField, fitSelection, zoomIn, zoomOut
-}
+import FieldworkEditor
 
 /// The field editor surface: one NSView drawing every dot with Core Graphics
 /// (no per-dot views). Pointer drags are previewed locally and committed as a

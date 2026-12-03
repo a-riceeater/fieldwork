@@ -1,4 +1,5 @@
 import AppKit
+import FieldworkEditor
 
 /// Programmatic main menu. Actions travel the responder chain to the editor
 /// window controller, NSDocument or the app delegate.

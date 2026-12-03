@@ -2,6 +2,7 @@ import AppKit
 import DrillTiming
 import DrillCore
 import DrillDocument
+import FieldworkEditor
 
 /// NSDocument integration. NSDocument is the only writer of `.fieldwork`
 /// files on macOS: it coordinates file access and performs the safe

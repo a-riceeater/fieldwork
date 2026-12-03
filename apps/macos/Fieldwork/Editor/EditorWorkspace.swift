@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import FieldworkEditor
 
 /// Per-window pane sizes. The field receives all remaining space.
 struct EditorPaneSizes {

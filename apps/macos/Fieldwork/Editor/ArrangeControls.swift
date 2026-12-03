@@ -1,6 +1,7 @@
 import SwiftUI
 import DrillTiming
 import DrillCore
+import FieldworkEditor
 
 extension QuickShape {
     var symbol: String {

@@ -4,6 +4,7 @@ import Combine
 import DrillCore
 import DrillDocument
 @testable import Fieldwork
+import FieldworkEditor
 
 final class PlaybackPerformanceTests: XCTestCase {
     @MainActor

@@ -21,6 +21,8 @@ packages:
     path: ../../packages/DrillCore
   DrillDocument:
     path: ../../packages/DrillDocument
+  FieldworkEditor:
+    path: ../../packages/FieldworkEditor
 targets:
   Fieldwork:
     type: application
@@ -68,6 +70,8 @@ targets:
         product: DrillExport
       - package: DrillDocument
         product: DrillConvert
+      - package: FieldworkEditor
+        product: FieldworkEditor
       - sdk: AVFoundation.framework
       - sdk: PDFKit.framework
     settings:

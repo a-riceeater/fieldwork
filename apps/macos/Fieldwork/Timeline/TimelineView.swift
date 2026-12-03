@@ -5,6 +5,7 @@ import QuartzCore
 import DrillTiming
 import DrillCore
 import DrillMedia
+import FieldworkEditor
 
 struct TimelineMarker: Equatable {
     var time: Double

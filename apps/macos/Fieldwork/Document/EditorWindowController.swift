@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import SwiftUI
+import FieldworkEditor
 
 /// Hosts the SwiftUI editor in an NSWindow. The SwiftUI toolbar is bridged
 /// into the window toolbar (system Liquid Glass on macOS 26). Menu commands

@@ -2,6 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import DrillTiming
 import DrillCore
+import FieldworkEditor
 
 /// Transport, alignment controls and the timeline lanes.
 struct TimelinePanel: View {
