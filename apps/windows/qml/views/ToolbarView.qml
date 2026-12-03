@@ -40,6 +40,7 @@ Rectangle {
         Item { Layout.fillWidth: true }
 
         FwSegmented {
+            title: "Drawing tool"
             currentIndex: toolbar.tool
             onActivated: index => toolbar.tool = index
             segments: [
@@ -63,6 +64,7 @@ Rectangle {
             tip: "Always show performer labels"
         }
         FwSegmented {
+            title: "Field style"
             size: Theme.controlStandard
             currentIndex: toolbar.canvas.fieldStyle
             onActivated: index => toolbar.canvas.fieldStyle = index

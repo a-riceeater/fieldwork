@@ -52,6 +52,7 @@ Rectangle {
             Item { Layout.fillWidth: true }
             Text { text: "Rate"; font.family: Theme.family; font.pixelSize: Theme.label; color: Theme.textSecondary }
             FwSegmented {
+                title: "Playback rate"
                 size: Theme.controlDense
                 currentIndex: panel.rateIndex
                 onActivated: index => panel.rateIndex = index
@@ -65,6 +66,8 @@ Rectangle {
             Layout.fillHeight: true
             bridge: panel.bridge
             dark: Theme.dark
+            Accessible.role: Accessible.Slider
+            Accessible.name: "Timeline, " + panel.bridge.sets.length + " sets. Click to move the playhead."
         }
     }
 }

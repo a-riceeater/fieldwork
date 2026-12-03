@@ -70,9 +70,9 @@ Window {
                     showLabels: root.showLabels
                     focus: true
                     Accessible.role: Accessible.Graphic
-                    Accessible.name: "Field"
-                    Accessible.description: root.bridge.performerCount + " performers, " + root.bridge.selectionCount
-                                            + " selected. Set " + (root.bridge.sets[root.bridge.currentSet] || { label: "" }).label + "."
+                    // Per-performer children come from a QAccessibleInterface over CanvasScene in W4.
+                    Accessible.name: "Field, set " + (root.bridge.sets[root.bridge.currentSet] || { label: "" }).label + ", "
+                                     + root.bridge.performerCount + " performers, " + root.bridge.selectionCount + " selected"
                 }
                 CanvasToolCluster {
                     anchors.left: parent.left

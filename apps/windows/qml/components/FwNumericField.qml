@@ -82,6 +82,7 @@ Item {
         selectionColor: Theme.selection
         selectByMouse: true
         validator: DoubleValidator { decimals: control.decimals }
+        Accessible.name: control.label + " value"
         onEditingFinished: control.commit(Number(text))
         Keys.onUpPressed: event => control.commit(control.value + control.stepSize(event.modifiers))
         Keys.onDownPressed: event => control.commit(control.value - control.stepSize(event.modifiers))

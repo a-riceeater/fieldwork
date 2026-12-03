@@ -25,9 +25,9 @@ Rectangle {
             FwSection {
                 title: "Set"
                 iconName: "flag"
-                FwRow { label: "Label"; FwTextField { width: 96; text: inspector.set.label } }
-                FwRow { label: "Rehearsal mark"; FwTextField { width: 96; placeholderText: "None" } }
-                FwRow { label: "Measures"; FwTextField { width: 96; placeholderText: "m. " + (Math.floor(inspector.set.pulse / 4) + 1) } }
+                FwRow { label: "Label"; FwTextField { width: 96; text: inspector.set.label; Accessible.name: "Set label" } }
+                FwRow { label: "Rehearsal mark"; FwTextField { width: 96; placeholderText: "None"; Accessible.name: "Rehearsal mark" } }
+                FwRow { label: "Measures"; FwTextField { width: 96; placeholderText: "m. " + (Math.floor(inspector.set.pulse / 4) + 1); Accessible.name: "Measures" } }
                 FwFact { iconName: "flag"; text: "Arrives on count " + Math.round(inspector.set.pulse) + " at " + inspector.bridge.secondsLabel(inspector.set.seconds) }
             }
 

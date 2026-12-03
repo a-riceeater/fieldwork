@@ -7,6 +7,7 @@ Rectangle {
     property var segments: []
     property int currentIndex: 0
     property int size: Theme.controlStandard
+    property string title
     signal activated(int index)
 
     implicitHeight: size
@@ -14,6 +15,7 @@ Rectangle {
     radius: Theme.radiusControl
     color: Theme.control
     Accessible.role: Accessible.PageTabList
+    Accessible.name: title
 
     Row {
         id: row
