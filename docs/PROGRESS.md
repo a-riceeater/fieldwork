@@ -1,5 +1,55 @@
 # Progress log
 
+## 2026-12-02: Shared editor controller and ABI v2 (W1 and W2, first pass)
+
+Editing behavior moved out of the Mac app into the portable `FieldworkEditor` package, and the
+Windows app now edits through it over ABI v2 ([WINDOWS_PLAN.md](WINDOWS_PLAN.md) §4–§6). Work is on
+the `w1-shared-editor` branch until the Mac build is checked.
+
+### Completed behavior
+
+- `packages/FieldworkEditor`: `EditorController` holds the Mac `EditorModel`'s state and commands
+  (sets, roster, notes, selection, placement, arrangement jobs, Draw Next Set, forms, paths, timing,
+  audio import, playback, preferences, tour) with `EditorChanges` masks instead of Combine, plus
+  `CanvasState` and its value types. Platform protocols: `PreferencesStore`, `AudioTransport`
+  (`ClockTransport` without audio), `Announcer`, `EditorDocumentHost`. Arrangement work is an
+  `ArrangementJob` the platform runs on a worker.
+- Mac: `EditorModel` is a forwarding `ObservableObject` over `EditorController`; AVFoundation
+  playback, the display link, accessibility announcements and the document stay Mac-side.
+  `FieldworkEditor` is added to `project.yml`. **Not yet built or tested on a Mac.**
+- ABI v2 (`fw_abi_version` 2): `fw_editor_create/destroy/intent/state/tick/encode/import_audio/
+  waveform`, `fw_canvas_frame`, `fw_canvas_pointer` and `fw_job_take/run/cancel/commit/destroy`.
+  About 60 JSON intents; state parts document, inspector, status, toolbar, alerts, tour, playback
+  and preferences.
+- C++: `fw::Editor` and `fw::Job` RAII wrappers. `EditorBridge` applies change masks by re-reading
+  only the named parts, runs jobs on the thread pool and commits them on the GUI thread, and
+  persists preferences in `QSettings`.
+- Windows controls that now edit: tools, snap, circles only, labels, field style, axis lock, undo
+  and redo; Add Set, Draw Next Set, Delete Set and roster selection; set label, rehearsal mark,
+  measures, move counts, split, Add Note, tempo for this move (counts mode) and fit mode; split at
+  the playhead, Whole Counts Only, Align Here, Align Set Here and Continue Without Music; WAV
+  import; Ctrl+S save to the opened file; Edited/Saved in the status bar.
+
+### Commands actually run
+
+- `swift test` in `packages/FieldworkEditor` (8 tests, 0 failures) and `packages/DrillBridge`
+  (11 tests, 0 failures, 5 of them on the editor exports).
+- `scripts/build-windows.ps1` (build and `ctest`: contract passes, now with editor intents, state,
+  drag, frames, ticks and save round trips through the C++ wrappers).
+- `Fieldwork.exe --benchmark 5`: 165 fps, polish about 1.0 ms, one field build.
+- UI Automation on a copy of a real show: Delete Set merged the move into the next set as on the
+  Mac; Ctrl+S wrote the file; it reopened with the change.
+
+### Not done
+
+- Mac build and tests on the shared controller (the user checks on a Mac); the CI check that
+  shared packages import no platform frameworks.
+- W1 steps 3–5: `CanvasInteraction`, `CanvasScene` and `TimelineLayout` are still per platform;
+  Windows drags through a small selection and drag handler in the bridge.
+- `fw_timeline_pointer/frame`, `fw_canvas_key` and job progress; the timeline still reads JSON.
+- Dialogs: timing conflicts, alerts, draft exit, Add Section, the measures-mode tempo sheet, note
+  editing, the tour. MP3 import (Media Foundation) and audio output through WASAPI.
+
 ## 2026-12-02: Windows UI follows the Mac design
 
 The Windows editor now uses the Mac's layout, sizes, spacing, radii and colors

@@ -534,10 +534,24 @@ Findings that change later phases:
 §4 steps. Gate: Mac functionality intact and its tests green; `FieldworkEditor` tests green on
 Mac and Windows; no platform imports in shared packages (checked in CI).
 
+#### W1 status (2026-12-02)
+
+Steps 1, 2 and 6 done on Windows: `FieldworkEditor` with `EditorController`, the canvas value
+types and the platform protocols; the Mac `EditorModel` forwards to it. The Mac build and the
+platform-import CI check are still open; steps 3–5 (`CanvasInteraction`, `CanvasScene`,
+`TimelineLayout`) remain.
+
 ### W2 — ABI v2 and C++ integration
 
 §5 and §6 without real screens. Gate: the acceptance flow runs headless through the C++
 wrappers; contract tests green.
+
+#### W2 status (2026-12-02)
+
+The editor surface, canvas frames and pointer, jobs, encode, audio import and waveform are
+exported and covered by Swift and C++ contract tests; the Windows app runs on them and its main
+controls send intents. Open: the timeline frame and pointer, canvas keys, job progress, and
+generated QML models (the bridge exposes state parts as `QVariantMap`s for now).
 
 ### W3 — Application shell and design system
 
