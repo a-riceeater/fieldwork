@@ -22,4 +22,5 @@ extension EditorController: CanvasInteractionHost {
     public func canvasCommitText(from start: Point2, to end: Point2) { commitText(from: start, to: end) }
     public func canvasCommitDraftShape(_ shape: DrawnShape) { addDraftShape(shape) }
     public func canvasRemoveLastDraftShape() { removeLastDraftShape() }
+    public func canvasSetTool(_ tool: EditorTool) { self.tool = tool }
 }

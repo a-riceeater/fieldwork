@@ -141,7 +141,9 @@ enum {
 enum { FW_MOD_SHIFT = 1, FW_MOD_COMMAND = 2, FW_MOD_OPTION = 4, FW_MOD_PAN = 8, FW_MOD_REPEAT = 16, FW_MOD_PRECISE = 32 };
 enum {
     FW_KEY_LEFT = 0, FW_KEY_RIGHT = 1, FW_KEY_UP = 2, FW_KEY_DOWN = 3, FW_KEY_ESCAPE = 4, FW_KEY_DELETE = 5,
-    FW_KEY_RETURN = 6, FW_KEY_SPACE = 7
+    FW_KEY_RETURN = 6, FW_KEY_SPACE = 7,
+    /* Single-key tool shortcuts (V, L, A, T, C) with no modifiers while the canvas has focus. */
+    FW_KEY_TOOL_SELECT = 8, FW_KEY_TOOL_LINE = 9, FW_KEY_TOOL_ARC = 10, FW_KEY_TOOL_TEXT = 11, FW_KEY_TOOL_CURVE = 12
 };
 enum {
     FW_CANVAS_FIT_FIELD = 0, FW_CANVAS_FIT_SELECTION = 1, FW_CANVAS_ZOOM_IN = 2, FW_CANVAS_ZOOM_OUT = 3,

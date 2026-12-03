@@ -102,6 +102,18 @@ final class CanvasInteractionTests: XCTestCase {
         XCTAssertFalse(canvas.keyDown(.returnKey, modifiers: [], isRepeat: false), "Return goes to the window")
     }
 
+    func testSingleKeysChooseToolsOnlyWithoutModifiers() throws {
+        let (editor, canvas) = try makeCanvas()
+        XCTAssertTrue(canvas.keyDown(.toolLine, modifiers: [], isRepeat: false))
+        XCTAssertEqual(editor.tool, .line)
+        refresh(editor, canvas)
+        XCTAssertFalse(canvas.keyDown(.toolCurve, modifiers: .command, isRepeat: false), "Chords belong to the menus")
+        XCTAssertFalse(canvas.keyDown(.toolCurve, modifiers: .shift, isRepeat: false))
+        XCTAssertEqual(editor.tool, .line)
+        XCTAssertTrue(canvas.keyDown(.toolSelect, modifiers: [], isRepeat: false))
+        XCTAssertEqual(editor.tool, .select)
+    }
+
     func testSpaceTapPlaysAndSpaceDragPans() throws {
         let (editor, canvas) = try makeCanvas()
         canvas.keyDown(.space, modifiers: [], isRepeat: false)

@@ -30,6 +30,21 @@ public enum CanvasCursor: Int, Sendable {
 
 public enum CanvasKey: Int, Sendable {
     case left, right, up, down, escape, delete, returnKey, space
+    /// Single-key tool shortcuts while the canvas has focus (V, L, A, T, C), so tools stay reachable
+    /// where Command-Option / Ctrl+Alt chords collide with AltGr characters.
+    case toolSelect, toolLine, toolArc, toolText, toolCurve
+
+    /// The tool a single-key shortcut chooses.
+    public var tool: EditorTool? {
+        switch self {
+        case .toolSelect: return .select
+        case .toolLine: return .line
+        case .toolArc: return .arc
+        case .toolText: return .text
+        case .toolCurve: return .curve
+        default: return nil
+        }
+    }
 }
 
 /// What the canvas asks of the editor. `EditorController` conforms.
@@ -52,6 +67,7 @@ public protocol CanvasInteractionHost: AnyObject {
     func canvasCommitText(from start: Point2, to end: Point2)
     func canvasCommitDraftShape(_ shape: DrawnShape)
     func canvasRemoveLastDraftShape()
+    func canvasSetTool(_ tool: EditorTool)
 }
 
 public final class CanvasInteraction {
@@ -748,6 +764,12 @@ public final class CanvasInteraction {
         let fine = modifiers.contains(.option)
         let coarse = modifiers.contains(.shift)
         let amount = fine ? 0.25 : (coarse ? 4 : 1)
+        if let tool = key.tool {
+            // Plain letters only, never mid-gesture, and not while drawing the next set (its bar has its own tools).
+            guard modifiers.isEmpty, !isRepeat, case .none = drag, state?.draft == nil, let host else { return false }
+            host.canvasSetTool(tool)
+            return true
+        }
         if curveToolActive, !curvePoints.isEmpty {
             switch key {
             case .returnKey: finishCurve(); return true
@@ -783,7 +805,7 @@ public final class CanvasInteraction {
                 spaceUsedForPan = false
                 cursor = .openHand
             }
-        case .returnKey:
+        case .returnKey, .toolSelect, .toolLine, .toolArc, .toolText, .toolCurve:
             return false
         }
         return true
