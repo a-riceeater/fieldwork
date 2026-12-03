@@ -235,6 +235,15 @@ Window {
             actionText: "Save As…"
             onAction: saveDialog.open()
         }
+        // A background arrangement runs; its result applies only if nothing changed meanwhile.
+        FwBanner {
+            Layout.fillWidth: true
+            text: root.bridge.arranging ? "Arranging performers…" : ""
+            iconName: "sparkle"
+            dismissable: false
+            actionText: "Cancel"
+            onAction: root.bridge.intent({ type: "cancelArrangement" })
+        }
 
         RowLayout {
             Layout.fillWidth: true
@@ -296,6 +305,11 @@ Window {
                         font.features: Theme.tabular
                         color: Qt.rgba(1, 1, 1, 0.85)
                     }
+                }
+                CanvasBars {
+                    anchors.fill: parent
+                    bridge: root.bridge
+                    canvas: canvas
                 }
                 CanvasToolCluster {
                     anchors.left: parent.left
