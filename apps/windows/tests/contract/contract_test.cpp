@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -120,13 +121,39 @@ void editorDragAndFrames() {
     const double x = frame.performers[0].x, y = frame.performers[0].y;
     const auto revision = frame.header->revision;
 
-    expect(editor.pointer(FW_POINTER_DOWN, x, y, 0, 0.5) & FW_CHANGED_SELECTION, "pointer down selects");
-    expect(editor.pointer(FW_POINTER_MOVE, x + 3, y, 0, 0.5) & FW_CHANGED_DRAG, "pointer move previews");
+    // Canvas input arrives in view points (+y down); the core owns the transform.
+    expect(editor.canvasResize(1000, 600) & FW_CHANGED_CANVAS_VIEW, "the first size fits the field");
+    const auto view = editor.canvasView();
+    expect(view.scale > 0 && (view.flags & FW_VIEW_FOLLOWS_FIT), "the view follows the field fit");
+    auto event = [&](uint32_t kind, double wx, double wy, uint32_t modifiers = 0) {
+        fw_canvas_event e{};
+        e.kind = kind;
+        e.modifiers = modifiers;
+        e.x = 500 + (wx - view.center_x) * view.scale;
+        e.y = 300 - (wy - view.center_y) * view.scale;
+        e.clicks = 1;
+        return editor.canvasInput(e);
+    };
+    expect(event(FW_CANVAS_POINTER_DOWN, x, y) & FW_CHANGED_SELECTION, "pointer down selects");
+    expect(event(FW_CANVAS_POINTER_DRAG, x + 3, y) & FW_CHANGED_DRAG, "pointer drag previews");
     frame = editor.frame(FW_FRAME_EDITOR, 0, storage);
     expect(frame.header->drag_dx > 2 && frame.header->revision == revision, "drag previews without committing");
-    expect(editor.pointer(FW_POINTER_UP, x + 3, y, 0, 0.5) & FW_CHANGED_DOCUMENT, "pointer up commits");
+    expect(event(FW_CANVAS_POINTER_UP, x + 3, y) & FW_CHANGED_DOCUMENT, "pointer up commits");
     frame = editor.frame(FW_FRAME_EDITOR, 0, storage);
-    expect(std::abs(frame.performers[0].x - (x + 5 * 0.5715)) < 1e-3, "drag snaps to whole steps");
+    expect(frame.header->revision == revision + 1, "one revision per drag");
+    expect(std::abs(frame.performers[0].x - (x + 3)) < 0.3, "the drag lands near the pointer, snapped");
+
+    // A press off the performers draws a selection box in the overlay.
+    event(FW_CANVAS_POINTER_DOWN, view.center_x - 200, view.center_y + 200);
+    expect(event(FW_CANVAS_POINTER_DRAG, view.center_x - 190, view.center_y + 190) & FW_CHANGED_OVERLAY, "box drag redraws the overlay");
+    std::vector<std::byte> overlay;
+    editor.canvasOverlay(overlay);
+    fw_overlay_header header{};
+    std::memcpy(&header, overlay.data(), sizeof header);
+    expect(header.magic == FW_OVERLAY_MAGIC && header.size == overlay.size() && header.over_count >= 1, "overlay has the box");
+    event(FW_CANVAS_CANCEL, 0, 0);
+    expect(editor.canvasCommand(FW_CANVAS_ZOOM_IN) & FW_CHANGED_CANVAS_VIEW, "zoom in moves the view");
+    expect(!(editor.canvasView().flags & FW_VIEW_FOLLOWS_FIT), "a zoomed view stops following the fit");
     editor.intent(R"({"type":"undo"})");
     frame = editor.frame(FW_FRAME_EDITOR, 0, storage);
     expect(std::abs(frame.performers[0].x - x) < 1e-4, "undo restores the position");

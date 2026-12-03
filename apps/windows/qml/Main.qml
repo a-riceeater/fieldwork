@@ -124,6 +124,7 @@ Window {
         ] },
         { title: "View", entries: [
             { text: "Fit Field", value: "fit", shortcut: "Ctrl+0" },
+            { text: "Fit Selection", value: "fitSelection", shortcut: "Ctrl+Alt+0", enabled: bridge.selectionCount > 0 },
             { text: "Zoom In", value: "zoomIn", shortcut: "Ctrl+=" },
             { text: "Zoom Out", value: "zoomOut", shortcut: "Ctrl+-" },
             { separator: true },
@@ -183,9 +184,10 @@ Window {
         case "previousSet": bridge.stepSet(-1); break
         case "nextSet": bridge.stepSet(1); break
         case "snap": bridge.intent({ type: "snap", enabled: !toolState.snapEnabled }); break
-        case "fit": canvas.fit(); break
-        case "zoomIn": canvas.zoomBy(1.25); break
-        case "zoomOut": canvas.zoomBy(1 / 1.25); break
+        case "fit": canvas.command("fitField"); break
+        case "fitSelection": canvas.command("fitSelection"); break
+        case "zoomIn": canvas.command("zoomIn"); break
+        case "zoomOut": canvas.command("zoomOut"); break
         case "circles": bridge.intent({ type: "preference", key: "circlesOnly", value: !toolState.circlesOnly }); break
         case "labels": bridge.intent({ type: "preference", key: "alwaysShowLabels", value: !toolState.alwaysShowLabels }); break
         case "fieldStyle": bridge.intent({ type: "fieldStyle", style: fieldStyles[Number(arg)] }); break
@@ -444,6 +446,7 @@ Window {
     Shortcut { sequence: "Left"; onActivated: root.bridge.stepSet(-1) }
     Shortcut { sequence: "Ctrl+Shift+F"; onActivated: root.run("focus") }
     Shortcut { sequence: "Ctrl+0"; onActivated: root.run("fit") }
+    Shortcut { sequence: "Ctrl+Alt+0"; onActivated: root.run("fitSelection") }
     Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; onActivated: root.run("zoomIn") }
     Shortcut { sequence: "Ctrl+-"; onActivated: root.run("zoomOut") }
 }

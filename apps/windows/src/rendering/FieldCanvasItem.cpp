@@ -1,5 +1,6 @@
 #include "FieldCanvasItem.hpp"
 
+#include <QCursor>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QQuickWindow>
@@ -9,6 +10,8 @@
 #include <QSGOpacityNode>
 #include <QSGTextureMaterial>
 #include <QPainter>
+#include <QSGTextNode>
+#include <QTextLayout>
 #include <QSGVertexColorMaterial>
 
 #include <algorithm>
@@ -24,7 +27,7 @@ const QColor fieldDark(0x192A36), fieldLight(0xDCE5EB), surroundDark(0x111C24), 
 const QColor gridDark(0x5E727C), gridLight(0x71848E), fieldInk(0x192A36);
 const QColor grass(0x338545), stripe(0x3D944F), endZone(0x266B3B), tarp(0x525969);
 const QColor paper(0xFBFAF7), gridMinor(0xEEE6DA), gridMajor(0xDCC3A3), paperLine(0x8E8E93), paperBorder(0x1D1D1F), paperInk(0x1D1D1F);
-const QColor accent(0x5DD2D4);
+const QColor accent(0x5DD2D4), warningDark(0xFFC46A), warningLight(0xA95F00);
 constexpr double yard = 0.9144, foot = 0.3048;
 
 QColor withAlpha(QColor c, qreal a) {
@@ -72,7 +75,8 @@ const QImage &turfTile() {
 class CanvasNode final : public QSGNode {
 public:
     QSGGeometryNode *fills = nullptr, *shade = nullptr, *fieldStrokes = nullptr, *fieldText = nullptr;
-    QSGGeometryNode *paths = nullptr, *dots = nullptr, *labels = nullptr;
+    QSGGeometryNode *dots = nullptr, *labels = nullptr;
+    QSGNode *underOverlay = nullptr, *overOverlay = nullptr;
     std::array<QSGOpacityNode *, 3> turfOpacity{};
     std::array<QSGGeometryNode *, 3> turf{};
     QSGTexture *labelTexture = nullptr, *numberTexture = nullptr, *turfTexture = nullptr;
@@ -146,6 +150,7 @@ FieldCanvasItem::FieldCanvasItem(QQuickItem *parent) : QQuickItem(parent) {
     setFlag(ItemIsFocusScope);
     setActiveFocusOnTab(true);
     setAcceptedMouseButtons(Qt::LeftButton | Qt::MiddleButton);
+    setAcceptHoverEvents(true);
     setClip(true);
     statsClock_.start();
 }
@@ -158,8 +163,16 @@ void FieldCanvasItem::setBridge(models::EditorBridge *bridge) {
         connect(bridge_, &models::EditorBridge::frameChanged, this, &FieldCanvasItem::invalidateDynamic);
         connect(bridge_, &models::EditorBridge::documentChanged, this, &FieldCanvasItem::invalidateField);
         connect(bridge_, &models::EditorBridge::playingChanged, this, &FieldCanvasItem::invalidateDynamic);
+        connect(bridge_, &models::EditorBridge::canvasViewChanged, this, [this] {
+            invalidateField();
+            emit viewChanged();
+        });
+        connect(bridge_, &models::EditorBridge::overlayChanged, this, &FieldCanvasItem::invalidateOverlay);
+        connect(bridge_, &models::EditorBridge::cursorChanged, this, &FieldCanvasItem::updateCursor);
+        if (width() > 0 && height() > 0) bridge_->canvasResize(size());
     }
     invalidateField();
+    invalidateOverlay();
     emit bridgeChanged();
 }
 
@@ -184,13 +197,6 @@ void FieldCanvasItem::setShowLabels(bool show) {
     emit styleChanged();
 }
 
-void FieldCanvasItem::setShowPaths(bool show) {
-    if (show == showPaths_) return;
-    showPaths_ = show;
-    invalidateDynamic();
-    emit styleChanged();
-}
-
 void FieldCanvasItem::invalidateField() {
     fieldDirty_ = true;
     invalidateDynamic();
@@ -203,61 +209,67 @@ void FieldCanvasItem::invalidateDynamic() {
     update();
 }
 
+void FieldCanvasItem::invalidateOverlay() {
+    overlayDirty_ = true;
+    if (inPolish_) return;
+    polish();
+    update();
+}
+
+// The shared canvas owns the transform: points per meter and the field point at the view center.
+double FieldCanvasItem::scale() const {
+    const double s = bridge_ ? bridge_->canvasView().scale : 0;
+    return s > 0 ? s : 8;
+}
+
 QPointF FieldCanvasItem::toView(double x, double y) const {
-    return {width() / 2 + (x - center_.x()) * scale_, height() / 2 - (y - center_.y()) * scale_};
+    const double s = scale();
+    const double cx = bridge_ ? bridge_->canvasView().center_x : 0, cy = bridge_ ? bridge_->canvasView().center_y : 0;
+    return {width() / 2 + (x - cx) * s, height() / 2 - (y - cy) * s};
 }
 
 QPointF FieldCanvasItem::toWorld(QPointF v) const {
-    return {center_.x() + (v.x() - width() / 2) / scale_, center_.y() - (v.y() - height() / 2) / scale_};
+    const double s = scale();
+    const double cx = bridge_ ? bridge_->canvasView().center_x : 0, cy = bridge_ ? bridge_->canvasView().center_y : 0;
+    return {cx + (v.x() - width() / 2) / s, cy - (v.y() - height() / 2) / s};
 }
 
 // A 0.25-meter radius is just under half a step, as on the Mac.
-double FieldCanvasItem::dotRadius() const { return std::max(1.5, 0.25 * scale_); }
+double FieldCanvasItem::dotRadius() const { return std::max(1.5, 0.25 * scale()); }
 
-void FieldCanvasItem::fit() {
-    if (!bridge_ || width() <= 0 || height() <= 0) return;
-    const auto &field = bridge_->field();
-    const double margin = 6;
-    scale_ = std::max(0.5, std::min(width() / (field.length + 2 * margin), height() / (field.width + 2 * margin)));
-    center_ = {0, 0};
-    autoFit_ = true;
-    invalidateField();
-    emit viewChanged();
-}
-
-void FieldCanvasItem::zoomBy(double factor) {
-    scale_ = std::clamp(scale_ * factor, 0.5, 200.0);
-    autoFit_ = false;
-    invalidateField();
-    emit viewChanged();
+void FieldCanvasItem::command(const QString &name) {
+    if (bridge_) bridge_->canvasCommand(name);
 }
 
 void FieldCanvasItem::geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) {
     QQuickItem::geometryChange(newGeometry, oldGeometry);
     if (newGeometry.size() == oldGeometry.size()) return;
-    if (autoFit_) fit();
-    else invalidateField();
+    if (bridge_) bridge_->canvasResize(newGeometry.size());
+    invalidateField();
+    invalidateOverlay();
 }
 
 void FieldCanvasItem::itemChange(ItemChange change, const ItemChangeData &value) {
     QQuickItem::itemChange(change, value);
-    if (change == ItemDevicePixelRatioHasChanged || change == ItemSceneChange) invalidateField();
+    if (change == ItemDevicePixelRatioHasChanged || change == ItemSceneChange) {
+        invalidateField();
+        invalidateOverlay();
+    }
+}
+
+void FieldCanvasItem::updateCursor() {
+    if (!bridge_) return;
+    switch (bridge_->canvasView().cursor) {
+    case FW_CURSOR_CROSSHAIR: setCursor(Qt::CrossCursor); break;
+    case FW_CURSOR_POINTING_HAND: setCursor(Qt::PointingHandCursor); break;
+    case FW_CURSOR_OPEN_HAND: setCursor(Qt::OpenHandCursor); break;
+    case FW_CURSOR_CLOSED_HAND: setCursor(Qt::ClosedHandCursor); break;
+    default: unsetCursor(); break;
+    }
 }
 
 void FieldCanvasItem::addLine(std::vector<StrokeVertex> &out, QPointF a, QPointF b, QColor color, float width, float dash) const {
-    const float half = width / 2;
-    const QPointF delta = b - a;
-    const double len = std::hypot(delta.x(), delta.y());
-    const QPointF dir = len > 0 ? delta / len : QPointF(1, 0);
-    const QPointF n(-dir.y(), dir.x());
-    const float grow = half + 1.0f;
-    const QPointF p0 = a - dir * grow - n * grow, p1 = b + dir * grow - n * grow;
-    const QPointF p2 = b + dir * grow + n * grow, p3 = a - dir * grow + n * grow;
-    const Rgba8 c = Rgba8::from(color);
-    auto v = [&](QPointF p) {
-        return StrokeVertex{float(p.x()), float(p.y()), float(a.x()), float(a.y()), float(b.x()), float(b.y()), c, half, dash};
-    };
-    out.insert(out.end(), {v(p0), v(p1), v(p2), v(p0), v(p2), v(p3)});
+    appendStroke(out, a, b, color, width, dash);
 }
 
 void FieldCanvasItem::addRect(QRectF r, QColor color) {
@@ -311,7 +323,7 @@ void FieldCanvasItem::buildField() {
     const QRectF bounds(0, 0, width(), height());
     const QPointF tl = toView(-field.length / 2, field.width / 2), br = toView(field.length / 2, -field.width / 2);
     const QRectF fieldRect(tl, br);
-    const double s = scale_;
+    const double s = scale();
 
     QFont numberFont(QStringLiteral("Inter"));
     numberFont.setPixelSize(48);
@@ -437,7 +449,7 @@ void FieldCanvasItem::buildField() {
 /// Lines and numbers the way the field picker's thumbnails draw them, so the editor matches it.
 void FieldCanvasItem::drawPickerLines(QRectF fieldRect) {
     const auto &field = bridge_->field();
-    const double s = scale_, goal = 50 * yard;
+    const double s = scale(), goal = 50 * yard;
     const float thin = float(std::max(1.0, 0.12 * yard * s));
     for (const auto &cp : field.checkpoints) {
         if (!cp.xAxis) continue;
@@ -499,7 +511,7 @@ void FieldCanvasItem::drawTurf(QRectF fieldRect) {
     constexpr double ideal = 220;
     const double levels[3] = {1, 4, 16};
     for (int i = 0; i < 3; ++i) {
-        const double side = levels[i] * yard * scale_;
+        const double side = levels[i] * yard * scale();
         const double offset = std::log(side / ideal) / std::log(4.0);
         // Tent weights in log space sum to 1 across neighbouring levels; the ends hold full weight.
         const double weight = (i == 0 && offset > 0) || (i == 2 && offset < 0) ? 1 : std::max(0.0, 1 - std::abs(offset));
@@ -516,7 +528,6 @@ void FieldCanvasItem::drawTurf(QRectF fieldRect) {
 }
 
 void FieldCanvasItem::buildDynamic() {
-    paths_.clear();
     dots_.clear();
     labels_.clear();
     if (!bridge_) return;
@@ -526,27 +537,18 @@ void FieldCanvasItem::buildDynamic() {
     const double r = dotRadius();
     const bool light = style_ == Paper || (style_ == Standard && !dark_);
 
-    // Paths of the move being played or into the next set, under the dots.
-    const auto &pulses = bridge_->setPulses();
-    const size_t k = frame.header->set_index;
-    if (showPaths_ && k + 1 < pulses.size()) {
-        const auto from = bridge_->frameAt(pulses[k], 0);
-        const auto to = bridge_->frameAt(pulses[k + 1], 1);
-        const QColor color = withAlpha(ink_, 0.45);
-        for (size_t i = 0; i < from.performers.size() && i < to.performers.size(); ++i) {
-            const auto &a = from.performers[i], &b = to.performers[i];
-            if (!(a.flags & FWX_PERFORMER_PLACED) || !(b.flags & FWX_PERFORMER_PLACED)) continue;
-            addLine(paths_, toView(a.x, a.y), toView(b.x, b.y), color, 1.0f);
-        }
-    }
+    // Draw Next Set hides the new set's performers until Auto Route places them.
+    const QVariantMap draft = bridge_->inspector().value(QStringLiteral("draft")).toMap();
+    if (!draft.isEmpty() && !draft.value(QStringLiteral("routed")).toBool() && !bridge_->playing()) return;
 
-    const bool labelsVisible = showLabels_ || scale_ >= 10;
-    const int fontSize = showLabels_ ? 8 : int(std::lround(std::clamp(scale_ * 0.6, 8.0, 11.0)));
+    const double scale = this->scale();
+    const bool labelsVisible = showLabels_ || scale >= 10;
+    const int fontSize = showLabels_ ? 8 : int(std::lround(std::clamp(scale * 0.6, 8.0, 11.0)));
     QFont labelFont(QStringLiteral("Inter"));
     labelFont.setPixelSize(fontSize);
     labelFont.setWeight(QFont::Medium);
     labelAtlas_.ensure(labelFont, 1.5, dpr_);
-    const qreal labelScale = std::min(1.0, scale_ / 30);
+    const qreal labelScale = std::min(1.0, scale / 30);
     const QColor labelColor = withAlpha(ink_, 0.9);
     const QColor outline = style_ == Paper ? paper : (light ? fieldLight : QColor(Qt::black));
 
@@ -592,6 +594,12 @@ void FieldCanvasItem::updatePolish() {
         buildField();
         fieldDirty_ = false;
         fieldUploaded_ = false;
+    }
+    if (overlayDirty_) {
+        overlayDirty_ = false;
+        overlayUploaded_ = false;
+        const bool light = style_ == Paper || (style_ == Standard && !dark_);
+        overlay_ = bridge_ ? parseOverlay(bridge_->overlay(), {accent, ink_, light ? warningLight : warningDark}) : OverlayLayers{};
     }
     if (dynamicDirty_) {
         buildDynamic();
@@ -645,12 +653,16 @@ QSGNode *FieldCanvasItem::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
         root->appendChildNode(root->shade);
         root->fieldStrokes = makeNode<StrokeMaterial>(root, strokeAttributes());
         root->fieldText = makeNode<AtlasMaterial>(root, atlasAttributes());
-        root->paths = makeNode<StrokeMaterial>(root, strokeAttributes());
+        // Overlay batches under the dots (paths, notes, forms, drafts) and over them (grips, handles, previews).
+        root->underOverlay = new QSGNode;
+        root->appendChildNode(root->underOverlay);
         root->dots = makeNode<DotMaterial>(root, dotAttributes());
         root->labels = makeNode<AtlasMaterial>(root, atlasAttributes());
+        root->overOverlay = new QSGNode;
+        root->appendChildNode(root->overOverlay);
     }
     const float dpr = float(dpr_);
-    for (auto *node : {root->fieldStrokes, root->fieldText, root->paths, root->dots, root->labels}) setUniforms(node, dpr, ink_);
+    for (auto *node : {root->fieldStrokes, root->fieldText, root->dots, root->labels}) setUniforms(node, dpr, ink_);
 
     auto ensureTexture = [&](QSGTexture *&texture, quint64 &generation, const GlyphAtlas &atlas, QSGGeometryNode *node) {
         if (atlas.image().isNull() || generation == atlas.generation()) return;
@@ -695,8 +707,54 @@ QSGNode *FieldCanvasItem::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
         upload(root->fieldText, fieldText_);
         fieldUploaded_ = true;
     }
+    if (!overlayUploaded_) {
+        auto rebuild = [&](QSGNode *container, const std::vector<OverlayBatch> &batches) {
+            while (QSGNode *child = container->firstChild()) {
+                container->removeChildNode(child);
+                delete child;
+            }
+            for (const auto &batch : batches) {
+                auto *group = new QSGNode;
+                container->appendChildNode(group);
+                if (!batch.fills.empty()) {
+                    auto *node = new QSGGeometryNode;
+                    auto *geometry = new QSGGeometry(QSGGeometry::defaultAttributes_ColoredPoint2D(), 0);
+                    geometry->setDrawingMode(QSGGeometry::DrawTriangles);
+                    node->setGeometry(geometry);
+                    node->setFlag(QSGNode::OwnsGeometry);
+                    node->setMaterial(new QSGVertexColorMaterial);
+                    node->setFlag(QSGNode::OwnsMaterial);
+                    group->appendChildNode(node);
+                    upload(node, batch.fills);
+                }
+                if (!batch.strokes.empty()) {
+                    auto *node = makeNode<StrokeMaterial>(group, strokeAttributes());
+                    setUniforms(node, dpr, ink_);
+                    upload(node, batch.strokes);
+                }
+                if (!batch.discs.empty()) {
+                    auto *node = makeNode<DotMaterial>(group, dotAttributes());
+                    setUniforms(node, dpr, ink_);
+                    upload(node, batch.discs);
+                }
+                for (const auto &text : batch.texts) {
+                    QSGTextNode *node = window()->createTextNode();
+                    node->setColor(text.color);
+                    QTextLayout layout(text.text, text.font);
+                    layout.beginLayout();
+                    QTextLine line = layout.createLine();
+                    if (line.isValid()) line.setLineWidth(1e5);
+                    layout.endLayout();
+                    node->addTextLayout(text.topLeft, &layout);
+                    group->appendChildNode(node);
+                }
+            }
+        };
+        rebuild(root->underOverlay, overlay_.under);
+        rebuild(root->overOverlay, overlay_.over);
+        overlayUploaded_ = true;
+    }
     if (!dynamicUploaded_) {
-        upload(root->paths, paths_);
         upload(root->dots, dots_);
         ensureTexture(root->labelTexture, root->labelGeneration, labelAtlas_, root->labels);
         upload(root->labels, labels_);
@@ -733,65 +791,139 @@ void FieldCanvasItem::releaseResources() {
     // Textures belong to the node tree, which the scene graph deletes with the window.
 }
 
+namespace {
+
+uint32_t canvasModifiers(Qt::KeyboardModifiers modifiers) {
+    uint32_t bits = 0;
+    if (modifiers & Qt::ShiftModifier) bits |= FW_MOD_SHIFT;
+    if (modifiers & Qt::ControlModifier) bits |= FW_MOD_COMMAND;
+    if (modifiers & Qt::AltModifier) bits |= FW_MOD_OPTION;
+    return bits;
+}
+
+/// The keys the canvas handles, or -1.
+int canvasKey(int key) {
+    switch (key) {
+    case Qt::Key_Left: return FW_KEY_LEFT;
+    case Qt::Key_Right: return FW_KEY_RIGHT;
+    case Qt::Key_Up: return FW_KEY_UP;
+    case Qt::Key_Down: return FW_KEY_DOWN;
+    case Qt::Key_Escape: return FW_KEY_ESCAPE;
+    case Qt::Key_Delete:
+    case Qt::Key_Backspace: return FW_KEY_DELETE;
+    case Qt::Key_Return:
+    case Qt::Key_Enter: return FW_KEY_RETURN;
+    case Qt::Key_Space: return FW_KEY_SPACE;
+    default: return -1;
+    }
+}
+
+} // namespace
+
+bool FieldCanvasItem::send(uint32_t kind, QPointF position, Qt::KeyboardModifiers modifiers, int clicks, uint32_t key, double dx, double dy,
+                           uint32_t extra) {
+    if (!bridge_) return false;
+    fw_canvas_event event{};
+    event.kind = kind;
+    event.modifiers = canvasModifiers(modifiers) | extra;
+    event.x = position.x();
+    event.y = position.y();
+    event.dx = dx;
+    event.dy = dy;
+    event.clicks = clicks;
+    event.key = key;
+    bool handled = false;
+    bridge_->canvasInput(event, &handled);
+    return handled;
+}
+
+bool FieldCanvasItem::event(QEvent *event) {
+    // Plain canvas keys (arrows, Space, Escape, Delete, Return) go to the canvas before the
+    // window's shortcuts while it has focus; with Ctrl they stay shortcuts.
+    if (event->type() == QEvent::ShortcutOverride) {
+        auto *key = static_cast<QKeyEvent *>(event);
+        if (canvasKey(key->key()) >= 0 && !(key->modifiers() & (Qt::ControlModifier | Qt::MetaModifier))) {
+            event->accept();
+            return true;
+        }
+    }
+    return QQuickItem::event(event);
+}
+
 void FieldCanvasItem::mousePressEvent(QMouseEvent *event) {
     forceActiveFocus(Qt::MouseFocusReason);
-    if (event->button() == Qt::MiddleButton) {
-        drag_ = Pan;
-        lastPan_ = event->position();
-        return;
-    }
-    if (!bridge_) return;
-    drag_ = Pointer;
-    uint32_t modifiers = 0;
-    if (event->modifiers() & (Qt::ShiftModifier | Qt::ControlModifier)) modifiers |= FWX_MOD_EXTEND_SELECTION;
-    if (event->modifiers() & Qt::AltModifier) modifiers |= FWX_MOD_BYPASS_SNAP;
-    const double pick = std::max(7.5, dotRadius() + 4) / scale_;
-    bridge_->pointer(FWX_POINTER_DOWN, toWorld(event->position()), modifiers, pick);
+    if (pressed_) return; // one gesture at a time
+    pressed_ = event->button();
+    clicks_ = 1;
+    pressModifiers_ = event->button() == Qt::MiddleButton ? uint32_t(FW_MOD_PAN) : 0;
+    send(FW_CANVAS_POINTER_DOWN, event->position(), event->modifiers(), 1, 0, 0, 0, pressModifiers_);
+}
+
+void FieldCanvasItem::mouseDoubleClickEvent(QMouseEvent *event) {
+    if (pressed_) return;
+    pressed_ = event->button();
+    clicks_ = 2;
+    pressModifiers_ = event->button() == Qt::MiddleButton ? uint32_t(FW_MOD_PAN) : 0;
+    send(FW_CANVAS_POINTER_DOWN, event->position(), event->modifiers(), 2, 0, 0, 0, pressModifiers_);
 }
 
 void FieldCanvasItem::mouseMoveEvent(QMouseEvent *event) {
-    if (drag_ == Pan) {
-        const QPointF delta = event->position() - lastPan_;
-        lastPan_ = event->position();
-        center_ -= QPointF(delta.x() / scale_, -delta.y() / scale_);
-        autoFit_ = false;
-        invalidateField();
-        emit viewChanged();
-        return;
-    }
-    if (drag_ != Pointer || !bridge_) return;
-    const uint32_t modifiers = (event->modifiers() & Qt::AltModifier) ? FWX_MOD_BYPASS_SNAP : 0;
-    bridge_->pointer(FWX_POINTER_MOVE, toWorld(event->position()), modifiers, 0);
+    if (!pressed_) return;
+    send(FW_CANVAS_POINTER_DRAG, event->position(), event->modifiers(), clicks_, 0, 0, 0, pressModifiers_);
 }
 
 void FieldCanvasItem::mouseReleaseEvent(QMouseEvent *event) {
-    if (drag_ == Pointer && bridge_) {
-        const uint32_t modifiers = (event->modifiers() & Qt::AltModifier) ? FWX_MOD_BYPASS_SNAP : 0;
-        bridge_->pointer(FWX_POINTER_UP, toWorld(event->position()), modifiers, 0);
-    }
-    drag_ = None;
+    if (!(pressed_ & event->button())) return;
+    pressed_ = {};
+    send(FW_CANVAS_POINTER_UP, event->position(), event->modifiers(), clicks_, 0, 0, 0, pressModifiers_);
+}
+
+void FieldCanvasItem::mouseUngrabEvent() {
+    if (!pressed_) return;
+    pressed_ = {};
+    send(FW_CANVAS_CANCEL, {}, {});
+}
+
+void FieldCanvasItem::hoverMoveEvent(QHoverEvent *event) {
+    if (!pressed_) send(FW_CANVAS_POINTER_HOVER, event->position(), event->modifiers());
+}
+
+void FieldCanvasItem::hoverLeaveEvent(QHoverEvent *event) {
+    send(FW_CANVAS_POINTER_EXIT, event->position(), event->modifiers());
 }
 
 void FieldCanvasItem::wheelEvent(QWheelEvent *event) {
-    const QPointF anchor = toWorld(event->position());
-    const double steps = event->angleDelta().y() / 120.0;
-    if (steps == 0) return;
-    scale_ = std::clamp(scale_ * std::pow(1.15, steps), 0.5, 200.0);
-    // Keep the world point under the cursor fixed.
-    const QPointF after = toWorld(event->position());
-    center_ += anchor - after;
-    autoFit_ = false;
-    invalidateField();
-    emit viewChanged();
+    // A touchpad scrolls in pixels and pans (Ctrl zooms); a mouse wheel zooms by notches.
+    // Windows reports precision touchpads as wheel deltas that are not whole notches.
+    const QPoint pixels = event->pixelDelta(), angle = event->angleDelta();
+    if (!pixels.isNull()) {
+        send(FW_CANVAS_WHEEL, event->position(), event->modifiers(), 1, 0, pixels.x(), pixels.y(), FW_MOD_PRECISE);
+    } else if (angle.x() % 120 != 0 || angle.y() % 120 != 0) {
+        send(FW_CANVAS_WHEEL, event->position(), event->modifiers(), 1, 0, angle.x() / 3.0, angle.y() / 3.0, FW_MOD_PRECISE);
+    } else if (!angle.isNull()) {
+        send(FW_CANVAS_WHEEL, event->position(), event->modifiers(), 1, 0, angle.x() / 120.0, angle.y() / 120.0);
+    }
+    event->accept();
 }
 
 void FieldCanvasItem::keyPressEvent(QKeyEvent *event) {
-    if (event->key() == Qt::Key_Escape && drag_ == Pointer && bridge_) {
-        bridge_->pointer(FWX_POINTER_CANCEL, {}, 0, 0);
-        drag_ = None;
+    const int key = canvasKey(event->key());
+    if (key < 0 || (event->modifiers() & Qt::ControlModifier)) {
+        event->ignore();
         return;
     }
-    QQuickItem::keyPressEvent(event);
+    const QPointF pointer = mapFromGlobal(QCursor::pos());
+    if (send(FW_CANVAS_KEY_DOWN, pointer, event->modifiers(), 1, uint32_t(key), 0, 0, event->isAutoRepeat() ? FW_MOD_REPEAT : 0)) event->accept();
+    else event->ignore();
+}
+
+void FieldCanvasItem::keyReleaseEvent(QKeyEvent *event) {
+    if (event->key() != Qt::Key_Space || event->isAutoRepeat()) {
+        event->ignore();
+        return;
+    }
+    send(FW_CANVAS_KEY_UP, mapFromGlobal(QCursor::pos()), event->modifiers(), 1, FW_KEY_SPACE);
+    event->accept();
 }
 
 } // namespace fw::rendering

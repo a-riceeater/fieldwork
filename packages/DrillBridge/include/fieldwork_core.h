@@ -158,21 +158,22 @@ typedef struct fw_canvas_event {
     uint32_t key;       /* FW_KEY_* for key events */
 } fw_canvas_event;
 
-typedef struct fw_canvas_view {
+typedef struct fw_canvas_view_state {
     double scale;              /* view points per meter */
     double center_x, center_y; /* field point at the view's center, meters, +y toward the back sideline */
     uint32_t cursor;           /* FW_CURSOR_* */
     uint32_t flags;            /* FW_VIEW_* */
     uint32_t curve_points;     /* points placed with the curve tool */
     uint32_t reserved;
-} fw_canvas_view;
+} fw_canvas_view_state;
 
 /*
  * The overlay: everything drawn besides the field and the dots, in view points (+y down).
  * Header {magic, size, under_count, over_count}, then items; `under_count` items draw beneath the
  * dots, the rest above. Polylines are followed by `count` x,y float pairs; text by `count` UTF-8
  * bytes padded to 4. Colors pack role << 24 | section << 8 | alpha (0 = none); text flags hold
- * the style; a polyline's 0x100 flag closes it. Circle and symbol radius is `w`; text size `width`.
+ * the style; a polyline's 0x100 flag closes it. Circle and symbol radius is `w`. Text: size in `width`,
+ * (x, y) the bottom left of a line box ceil(1.25 size) tall, `w` a width to condense it into (0: none).
  */
 #define FW_OVERLAY_MAGIC 0x314F5746u /* "FWO1" little-endian */
 enum { FW_OVERLAY_POLYLINE = 1, FW_OVERLAY_CIRCLE = 2, FW_OVERLAY_RECT = 3, FW_OVERLAY_TEXT = 4, FW_OVERLAY_SYMBOL = 5 };
@@ -254,7 +255,7 @@ FW_API int32_t fw_canvas_resize(uint64_t editor, double width, double height, ui
 FW_API int32_t fw_canvas_input(uint64_t editor, const fw_canvas_event *event, uint32_t *out_changes, int32_t *out_handled);
 /* FW_CANVAS_FIT_FIELD ... FW_CANVAS_CANCEL_CURVE. */
 FW_API int32_t fw_canvas_command(uint64_t editor, uint32_t command, uint32_t *out_changes);
-FW_API int32_t fw_canvas_view(uint64_t editor, fw_canvas_view *out_view);
+FW_API int32_t fw_canvas_view(uint64_t editor, fw_canvas_view_state *out_view);
 /* Writes the overlay into a caller-owned buffer; FW_ERR_BUFFER_TOO_SMALL reports the size needed. */
 FW_API int32_t fw_canvas_overlay(uint64_t editor, void *buffer, int64_t capacity, int64_t *out_size);
 

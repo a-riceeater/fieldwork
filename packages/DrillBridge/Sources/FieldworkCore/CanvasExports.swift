@@ -32,7 +32,7 @@ struct FWCanvasEventRecord {
     var key: UInt32
 }
 
-/// Mirrors `fw_canvas_view` (40 bytes).
+/// Mirrors `fw_canvas_view_state` (40 bytes).
 struct FWCanvasViewRecord {
     var scale: Double
     var centerX: Double
@@ -76,7 +76,11 @@ extension BridgeEditor {
     func drain() -> UInt32 {
         let changes = editor.takeChanges()
         var mask = UInt32(truncatingIfNeeded: changes.rawValue)
-        if !changes.isEmpty { canvasStale = true; mask |= fwChangedOverlay }
+        if !changes.isEmpty {
+            canvasStale = true
+            // Playback moves only the dots, which the frame carries; the overlay is empty while playing.
+            if !changes.isSubset(of: [.playhead]) { mask |= fwChangedOverlay }
+        }
         if changes.contains(.canvasRequest), let request = editor.canvasRequest {
             refreshCanvas()
             let before = canvas.transform
@@ -169,12 +173,12 @@ extension BridgeEditor {
             case .rect(let rect, let stroke, let width, let fill):
                 append(FWOverlayItem(kind: 3, flags: 0, stroke: Self.color(stroke), fill: Self.color(fill), width: Float(width), dashOn: 0, dashOff: 0,
                                      x: Float(rect.minX), y: Float(height - rect.maxY), w: Float(rect.width), h: Float(rect.height), count: 0))
-            case .text(let text, let origin, let size, let color, let style):
+            case .text(let text, let origin, let size, let color, let style, let maxWidth):
                 let bytes = Array(text.utf8)
                 let (x, y) = flip(origin)
                 let styleFlag: UInt16 = switch style { case .regular: 0; case .mono: 1; case .italic: 2; case .caption: 3 }
                 append(FWOverlayItem(kind: 4, flags: styleFlag, stroke: Self.color(color), fill: 0, width: Float(size), dashOn: 0, dashOff: 0,
-                                     x: x, y: y, w: 0, h: 0, count: UInt32(bytes.count)))
+                                     x: x, y: y, w: Float(maxWidth), h: 0, count: UInt32(bytes.count)))
                 data.append(contentsOf: bytes)
                 data.append(contentsOf: [UInt8](repeating: 0, count: (4 - bytes.count % 4) % 4))
             case .symbol(let symbol, let center, let radius, let color):

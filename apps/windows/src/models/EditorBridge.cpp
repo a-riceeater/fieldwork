@@ -35,6 +35,9 @@ void EditorBridge::reset(fw::Editor editor) {
     waveform_.clear();
     reloadAll();
     invalidateFrame();
+    // The new editor starts unsized and fitted: give it the canvas size it replaces.
+    view_ = {};
+    if (!canvasSize_.isEmpty()) canvasResize(canvasSize_);
 }
 
 void EditorBridge::reloadAll() {
@@ -47,9 +50,15 @@ void EditorBridge::reloadAll() {
 
 void EditorBridge::apply(uint32_t changes) {
     if (!changes) return;
+    constexpr uint32_t canvasOnly = FW_CHANGED_DRAG | FW_CHANGED_CANVAS_VIEW | FW_CHANGED_OVERLAY | FW_CHANGED_CURSOR;
+    if (changes & (FW_CHANGED_CANVAS_VIEW | FW_CHANGED_OVERLAY | FW_CHANGED_CURSOR)) readCanvasView(changes);
+    if (changes & FW_CHANGED_OVERLAY) {
+        overlayDirty_ = true;
+        emit overlayChanged();
+    }
     uint32_t parts = 0;
     if (changes & (FW_CHANGED_DOCUMENT | FW_CHANGED_AUDIO)) parts |= FW_PART_DOCUMENT;
-    if (changes & ~uint32_t(FW_CHANGED_PLAYHEAD | FW_CHANGED_DRAG)) parts |= kStateParts;
+    if (changes & ~uint32_t(FW_CHANGED_PLAYHEAD | canvasOnly)) parts |= kStateParts;
     if (changes & (FW_CHANGED_PLAYBACK | FW_CHANGED_PLAYHEAD | FW_CHANGED_CURRENT_SET | FW_CHANGED_DOCUMENT)) parts |= FW_PART_PLAYBACK;
     if (changes & (FW_CHANGED_TOOL | FW_CHANGED_VIEW | FW_CHANGED_TOUR)) parts |= FW_PART_PREFERENCES;
     if (parts) {
@@ -84,7 +93,8 @@ void EditorBridge::apply(uint32_t changes) {
             settings.setValue(preferencesKey(), QString::fromUtf8(QJsonDocument(state.value("preferences").toObject()).toJson(QJsonDocument::Compact)));
         }
     }
-    if (changes & ~uint32_t(FW_CHANGED_STATUS | FW_CHANGED_ALERT | FW_CHANGED_TOUR)) invalidateFrame();
+    if (changes & ~uint32_t(FW_CHANGED_STATUS | FW_CHANGED_ALERT | FW_CHANGED_TOUR | FW_CHANGED_CANVAS_VIEW | FW_CHANGED_OVERLAY | FW_CHANGED_CURSOR))
+        invalidateFrame();
     if (changes & FW_CHANGED_JOB) runJobs();
 }
 
@@ -372,16 +382,61 @@ QString EditorBridge::secondsLabel(double seconds) const {
     return QStringLiteral("%1:%2.%3").arg(tenths / 600).arg((tenths / 10) % 60, 2, 10, QLatin1Char('0')).arg(tenths % 10);
 }
 
-uint32_t EditorBridge::pointer(uint32_t phase, QPointF world, uint32_t modifiers, double pickRadius) {
-    if (playing_) return 0;
+uint32_t EditorBridge::canvasInput(const fw_canvas_event &event, bool *handled) {
     uint32_t changes = 0;
     try {
-        changes = editor_.pointer(phase, world.x(), world.y(), modifiers, pickRadius);
+        changes = editor_.canvasInput(event, handled);
     } catch (const fw::Error &) {
+        if (handled) *handled = false;
         return 0;
     }
     apply(changes);
     return changes;
+}
+
+void EditorBridge::canvasResize(QSizeF size) {
+    canvasSize_ = size;
+    try {
+        apply(editor_.canvasResize(size.width(), size.height()));
+    } catch (const fw::Error &) {
+    }
+}
+
+void EditorBridge::canvasCommand(const QString &command) {
+    static const QStringList names = {"fitField", "fitSelection", "zoomIn", "zoomOut", "finishCurve", "cancelCurve"};
+    const auto index = names.indexOf(command);
+    if (index < 0) return;
+    try {
+        apply(editor_.canvasCommand(uint32_t(index)));
+    } catch (const fw::Error &) {
+    }
+}
+
+const std::vector<std::byte> &EditorBridge::overlay() {
+    if (overlayDirty_) {
+        overlayDirty_ = false;
+        try {
+            editor_.canvasOverlay(overlay_);
+        } catch (const fw::Error &) {
+            overlay_.clear();
+        }
+    }
+    return overlay_;
+}
+
+void EditorBridge::readCanvasView(uint32_t changes) {
+    fw_canvas_view_state view{};
+    try {
+        view = editor_.canvasView();
+    } catch (const fw::Error &) {
+        return;
+    }
+    const bool moved = view.scale != view_.scale || view.center_x != view_.center_x || view.center_y != view_.center_y
+                       || view.flags != view_.flags || view.curve_points != view_.curve_points;
+    const bool cursor = view.cursor != view_.cursor;
+    view_ = view;
+    if (moved || (changes & FW_CHANGED_CANVAS_VIEW)) emit canvasViewChanged();
+    if (cursor) emit cursorChanged();
 }
 
 void EditorBridge::undo() { intent({{"type", "undo"}}); }

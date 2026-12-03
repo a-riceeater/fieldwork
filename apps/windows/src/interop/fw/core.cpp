@@ -294,10 +294,41 @@ FrameView Editor::frame(uint32_t timeMode, double time, std::vector<std::byte> &
     return frameView(storage);
 }
 
-uint32_t Editor::pointer(uint32_t phase, double x, double y, uint32_t modifiers, double pickRadius) {
+uint32_t Editor::canvasInput(const fw_canvas_event &event, bool *handled) {
     uint32_t changes = 0;
-    check(fw_canvas_pointer(handle_, phase, x, y, modifiers, pickRadius, &changes));
+    int32_t taken = 0;
+    check(fw_canvas_input(handle_, &event, &changes, &taken));
+    if (handled) *handled = taken != 0;
     return changes;
+}
+
+uint32_t Editor::canvasResize(double width, double height) {
+    uint32_t changes = 0;
+    check(fw_canvas_resize(handle_, width, height, &changes));
+    return changes;
+}
+
+uint32_t Editor::canvasCommand(uint32_t command) {
+    uint32_t changes = 0;
+    check(fw_canvas_command(handle_, command, &changes));
+    return changes;
+}
+
+fw_canvas_view_state Editor::canvasView() const {
+    fw_canvas_view_state view{};
+    check(fw_canvas_view(handle_, &view));
+    return view;
+}
+
+void Editor::canvasOverlay(std::vector<std::byte> &storage) const {
+    int64_t size = 0;
+    auto status = fw_canvas_overlay(handle_, storage.data(), static_cast<int64_t>(storage.size()), &size);
+    if (status == FW_ERR_BUFFER_TOO_SMALL) {
+        storage.resize(static_cast<size_t>(size));
+        status = fw_canvas_overlay(handle_, storage.data(), static_cast<int64_t>(storage.size()), &size);
+    }
+    check(status);
+    storage.resize(static_cast<size_t>(size));
 }
 
 Job Editor::takeJob() {

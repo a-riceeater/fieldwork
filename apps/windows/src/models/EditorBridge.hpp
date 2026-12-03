@@ -8,6 +8,7 @@
 #include <QColor>
 #include <QObject>
 #include <QPointF>
+#include <QSizeF>
 #include <QString>
 #include <QUrl>
 #include <QVariantList>
@@ -88,6 +89,9 @@ class EditorBridge : public QObject {
     Q_PROPERTY(QString readOnlyReason READ readOnlyReason NOTIFY editorStateChanged)
     Q_PROPERTY(QString recoveredBanner READ recoveredBanner NOTIFY editorStateChanged)
     Q_PROPERTY(QString fitMode READ fitMode NOTIFY documentChanged)
+    // The canvas (shared CanvasInteraction): the curve tool's Finish / Cancel controls.
+    Q_PROPERTY(bool curveControls READ curveControls NOTIFY canvasViewChanged)
+    Q_PROPERTY(int curvePoints READ curvePoints NOTIFY canvasViewChanged)
 
 public:
     explicit EditorBridge(fw::Editor editor, QObject *parent = nullptr);
@@ -158,8 +162,18 @@ public:
     /// Samples the playback clock; called once per rendered frame while playing.
     void tick();
 
-    /// Pointer at world coordinates on the current set (FW_POINTER_*); returns change bits.
-    uint32_t pointer(uint32_t phase, QPointF world, uint32_t modifiers, double pickRadius);
+    /// Canvas input in view points; applies and returns the change bits. `handled` is false for
+    /// keys the canvas leaves to the window.
+    uint32_t canvasInput(const fw_canvas_event &event, bool *handled = nullptr);
+    void canvasResize(QSizeF size);
+    /// The transform and cursor, re-read after FW_CHANGED_CANVAS_VIEW or FW_CHANGED_CURSOR.
+    const fw_canvas_view_state &canvasView() const { return view_; }
+    /// Overlay bytes (fw_overlay_header, then items), re-read after FW_CHANGED_OVERLAY.
+    const std::vector<std::byte> &overlay();
+    bool curveControls() const { return view_.flags & FW_VIEW_CURVE_CONTROLS; }
+    int curvePoints() const { return int(view_.curve_points); }
+    /// "fitField", "fitSelection", "zoomIn", "zoomOut", "finishCurve" or "cancelCurve".
+    Q_INVOKABLE void canvasCommand(const QString &command);
 
     /// Sends one intent to the editor, e.g. {"type": "addSet", "counts": 16}; see fieldwork_core.h.
     /// Returns false when the core rejected it as malformed.
@@ -186,6 +200,9 @@ signals:
     void frameChanged();
     void rateChanged();
     void editorStateChanged();
+    void canvasViewChanged();
+    void cursorChanged();
+    void overlayChanged();
 
 private:
     /// Re-reads the state parts `changes` names and emits the matching signals.
@@ -197,6 +214,7 @@ private:
     void runJobs();
 
     void reloadAll();
+    void readCanvasView(uint32_t changes);
 
     fw::Editor editor_;
     QString readOnlyReason_, recoveredBanner_;
@@ -225,6 +243,11 @@ private:
     QVariantList selection_;
     bool editable_ = true, arranging_ = false, dirty_ = false;
     QString statusMessage_;
+
+    fw_canvas_view_state view_{};
+    QSizeF canvasSize_;
+    std::vector<std::byte> overlay_;
+    bool overlayDirty_ = true;
 
     std::vector<std::byte> storage_;
     std::vector<std::byte> slots_[2];

@@ -12,6 +12,7 @@ qt_add_executable(Fieldwork WIN32
     src/app/DocumentController.cpp src/app/DocumentController.hpp
     src/app/FileAccess.cpp src/app/FileAccess.hpp
     src/models/EditorBridge.cpp src/models/EditorBridge.hpp
+    src/rendering/CanvasOverlay.cpp src/rendering/CanvasOverlay.hpp
     src/rendering/FieldCanvasItem.cpp src/rendering/FieldCanvasItem.hpp
     src/rendering/GlyphAtlas.cpp src/rendering/GlyphAtlas.hpp
     src/rendering/Materials.cpp src/rendering/Materials.hpp

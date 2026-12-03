@@ -143,7 +143,14 @@ public:
 
     /// Writes a frame into `storage`, growing it when needed, and returns a view of it.
     FrameView frame(uint32_t timeMode, double time, std::vector<std::byte> &storage);
-    uint32_t pointer(uint32_t phase, double x, double y, uint32_t modifiers, double pickRadius);
+    /// Canvas input in view points (+y down); returns FW_CHANGED_* bits. `handled` is false for
+    /// keys the canvas leaves to the window.
+    uint32_t canvasInput(const fw_canvas_event &event, bool *handled = nullptr);
+    uint32_t canvasResize(double width, double height);
+    uint32_t canvasCommand(uint32_t command);
+    fw_canvas_view_state canvasView() const;
+    /// The overlay bytes (fw_overlay_header, then items); reuses `storage`.
+    void canvasOverlay(std::vector<std::byte> &storage) const;
 
     /// The next arrangement job the editor started, or an empty Job.
     Job takeJob();

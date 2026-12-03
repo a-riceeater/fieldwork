@@ -36,8 +36,9 @@ public enum OverlayItem: Equatable, Sendable {
     case polyline([CGPoint], color: OverlayColor, width: CGFloat, dash: [CGFloat] = [], closed: Bool = false, fill: OverlayColor? = nil)
     case circle(center: CGPoint, radius: CGFloat, stroke: OverlayColor?, width: CGFloat = 1, fill: OverlayColor? = nil)
     case rect(CGRect, stroke: OverlayColor?, width: CGFloat = 1, fill: OverlayColor? = nil)
-    /// `origin` is the bottom-left of the line box.
-    case text(String, origin: CGPoint, size: CGFloat, color: OverlayColor, style: OverlayText)
+    /// `origin` is the bottom-left of the line box, which is `ceil(size * 1.25)` tall. Text wider than
+    /// `maxWidth` (when non-zero) is condensed to fit, since notes are laid out with estimated widths.
+    case text(String, origin: CGPoint, size: CGFloat, color: OverlayColor, style: OverlayText, maxWidth: CGFloat = 0)
     case symbol(PerformerSymbol, center: CGPoint, radius: CGFloat, color: OverlayColor)
 }
 
@@ -72,7 +73,8 @@ extension CanvasInteraction {
             for (index, line) in layout.lines.enumerated() {
                 let lineBottom = layout.box.maxY - pad - CGFloat(index + 1) * layout.lineHeight
                 overlay.under.append(.text(line, origin: CGPoint(x: layout.box.minX + pad, y: lineBottom), size: layout.fontSize,
-                                           color: layout.empty ? .gray(1) : .black(1), style: layout.empty ? .italic : .regular))
+                                           color: layout.empty ? .gray(1) : .black(1), style: layout.empty ? .italic : .regular,
+                                           maxWidth: layout.box.width - 2 * pad))
             }
         }
 
@@ -102,15 +104,17 @@ extension CanvasInteraction {
             }
         }
 
-        // Reshape grips sit away from the performer dots; leaders show what they control.
+        // Reshape grips sit away from the performer dots; leaders show what they control. All leaders
+        // come first so a platform can batch them beneath the grips.
         if state.editable {
-            for form in state.forms {
+            let grips = state.forms.flatMap { form in
                 let geometry = shownGeometry(form)
-                for (anchor, grip) in zip(geometry.handles, formHandlePositions(geometry)) {
-                    overlay.over.append(.polyline([view(anchor), grip], color: .accent(0.7), width: 1))
-                    overlay.over.append(.rect(CGRect(x: grip.x - handleRadius, y: grip.y - handleRadius, width: 2 * handleRadius, height: 2 * handleRadius),
-                                              stroke: .accent(1), width: 1.5, fill: .white(1)))
-                }
+                return Array(zip(geometry.handles, formHandlePositions(geometry)))
+            }
+            for (anchor, grip) in grips { overlay.over.append(.polyline([view(anchor), grip], color: .accent(0.7), width: 1)) }
+            for (_, grip) in grips {
+                overlay.over.append(.rect(CGRect(x: grip.x - handleRadius, y: grip.y - handleRadius, width: 2 * handleRadius, height: 2 * handleRadius),
+                                          stroke: .accent(1), width: 1.5, fill: .white(1)))
             }
         }
 

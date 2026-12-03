@@ -1,8 +1,11 @@
 #pragma once
-// W0 scene-graph field canvas (docs/WINDOWS_PLAN.md §7): static field layers rebuilt only when the
-// view, size, style or DPI change; dots, labels and paths rebuilt per frame on the GUI thread in
-// updatePolish() and copied into batched geometry nodes in updatePaintNode().
+// Scene-graph field canvas (docs/WINDOWS_PLAN.md §7): static field layers rebuilt only when the
+// view, size, style or DPI change; dots and labels rebuilt per frame on the GUI thread in
+// updatePolish() and copied into batched geometry nodes in updatePaintNode(). Input goes to the
+// shared CanvasInteraction through the bridge, which owns the transform and describes the overlay
+// (paths, notes, forms, handles, previews) drawn under and over the dots.
 
+#include "CanvasOverlay.hpp"
 #include "GlyphAtlas.hpp"
 #include "Materials.hpp"
 #include "models/EditorBridge.hpp"
@@ -24,7 +27,6 @@ class FieldCanvasItem : public QQuickItem {
     Q_PROPERTY(int fieldStyle READ fieldStyle WRITE setFieldStyle NOTIFY styleChanged)
     Q_PROPERTY(bool dark READ dark WRITE setDark NOTIFY styleChanged)
     Q_PROPERTY(bool showLabels READ showLabels WRITE setShowLabels NOTIFY styleChanged)
-    Q_PROPERTY(bool showPaths READ showPaths WRITE setShowPaths NOTIFY styleChanged)
     Q_PROPERTY(double zoom READ zoom NOTIFY viewChanged)
     Q_PROPERTY(QString stats READ stats NOTIFY statsChanged)
 
@@ -42,13 +44,11 @@ public:
     void setDark(bool dark);
     bool showLabels() const { return showLabels_; }
     void setShowLabels(bool show);
-    bool showPaths() const { return showPaths_; }
-    void setShowPaths(bool show);
-    double zoom() const { return scale_; }
+    double zoom() const { return scale(); }
     QString stats() const { return stats_; }
 
-    Q_INVOKABLE void fit();
-    Q_INVOKABLE void zoomBy(double factor);
+    /// "fitField", "fitSelection", "zoomIn", "zoomOut", "finishCurve" or "cancelCurve".
+    Q_INVOKABLE void command(const QString &name);
 
 signals:
     void bridgeChanged();
@@ -61,19 +61,31 @@ protected:
     QSGNode *updatePaintNode(QSGNode *old, UpdatePaintNodeData *) override;
     void geometryChange(const QRectF &newGeometry, const QRectF &oldGeometry) override;
     void itemChange(ItemChange change, const ItemChangeData &value) override;
+    bool event(QEvent *event) override;
     void mousePressEvent(QMouseEvent *event) override;
+    void mouseDoubleClickEvent(QMouseEvent *event) override;
     void mouseMoveEvent(QMouseEvent *event) override;
     void mouseReleaseEvent(QMouseEvent *event) override;
+    void mouseUngrabEvent() override;
+    void hoverMoveEvent(QHoverEvent *event) override;
+    void hoverLeaveEvent(QHoverEvent *event) override;
     void wheelEvent(QWheelEvent *event) override;
     void keyPressEvent(QKeyEvent *event) override;
+    void keyReleaseEvent(QKeyEvent *event) override;
     void releaseResources() override;
 
 private:
+    double scale() const;
     QPointF toView(double x, double y) const;
     QPointF toWorld(QPointF view) const;
     double dotRadius() const;
     void invalidateField();
     void invalidateDynamic();
+    void invalidateOverlay();
+    void updateCursor();
+    /// Sends one canvas event; returns whether the canvas took it (keys).
+    bool send(uint32_t kind, QPointF position, Qt::KeyboardModifiers modifiers, int clicks = 1, uint32_t key = 0, double dx = 0,
+              double dy = 0, uint32_t extra = 0);
     void buildField();
     void buildDynamic();
     void addLine(std::vector<StrokeVertex> &out, QPointF a, QPointF b, QColor color, float width, float dash = 0) const;
@@ -88,15 +100,12 @@ private:
     int style_ = Standard;
     bool dark_ = true;
     bool showLabels_ = false;
-    bool showPaths_ = true;
-
-    double scale_ = 8;          // pixels per meter
-    QPointF center_{0, 0};      // world point at the view center
-    bool autoFit_ = true;
     qreal dpr_ = 1;
 
-    enum Drag { None, Pointer, Pan } drag_ = None;
-    QPointF lastPan_;
+    /// Buttons held since the press: the press's click count goes with its release.
+    Qt::MouseButtons pressed_;
+    int clicks_ = 1;
+    uint32_t pressModifiers_ = 0;
 
     // CPU geometry, rebuilt on the GUI thread and copied in updatePaintNode.
     std::vector<QSGGeometry::ColoredPoint2D> fieldFills_;
@@ -110,7 +119,8 @@ private:
     };
     std::array<TurfLevel, 3> turf_{};
     std::vector<QSGGeometry::ColoredPoint2D> fieldShade_;
-    std::vector<StrokeVertex> paths_;
+    OverlayLayers overlay_;
+    bool overlayDirty_ = true, overlayUploaded_ = false;
     std::vector<DotVertex> dots_;
     std::vector<AtlasVertex> labels_;
     GlyphAtlas labelAtlas_, numberAtlas_;
