@@ -77,16 +77,26 @@ No reviewed source establishes `.dots` support in Pyware/UDB. Pyware lists its o
 
 | Approach | Fit | Recommendation |
 |---|---|---|
-| SwiftUI/AppKit Mac + WinUI 3 Windows + shared Swift core | True native Mac, strong Windows accessibility and OS integration; two frontends | Best fit |
-| Swift-only Windows GUI frameworks | Single language possible; substantial framework/integration risk for a large pro editor | Re-evaluate via small spike only if all-Swift Windows is mandatory |
-| Qt/native cross-platform C++ | Strong portability but weak fit to Swift-first goals | Alternative if priorities change |
+| SwiftUI/AppKit Mac + Qt Quick/QML Windows + shared Swift core and editor | True native Mac; a custom professional Windows design system on a GPU scene graph; C++/CMake next to the C ABI and native audio; LGPLv3; a later Linux frontend reuses it | **Adopted December 2, 2026** |
+| SwiftUI/AppKit Mac + WinUI 3/C# Windows + shared Swift core | Strong OS integration, but pulls the Windows app toward Fluent styling and a managed runtime | Superseded December 2, 2026 |
+| Swift-only Windows GUI frameworks | Single language possible; substantial framework/integration risk for a large pro editor | Not pursued; shared behavior lives in Swift through `FieldworkEditor` instead |
 | Electron/Tauri/WebView | UI reuse but conflicts with requested native editor | Reject for app shell |
 
-Swift is officially available on Windows, but installing Swift does not provide Apple's SwiftUI/AppKit/AVFoundation. Use Foundation-only core code and native platform adapters. A C ABI between Swift and C# is a deliberate integration surface requiring a Windows proof of concept, not a claim that SwiftUI ports automatically. [T1]
+Swift is officially available on Windows, but installing Swift does not provide Apple's SwiftUI/AppKit/AVFoundation. Use Foundation-only core code and native platform adapters. A C ABI between Swift and C++ is a deliberate integration surface requiring a Windows proof of concept, not a claim that SwiftUI ports automatically. Editor behavior that currently sits in Mac view code moves into the portable `FieldworkEditor` package, so the Windows frontend presents rather than re-implements it. [T1]
 
-Liquid Glass is Apple's system material. Use actual controls/effects on supported Macs. On Windows, recreate visual tokens with WinUI templates/composition and appropriate Mica/Acrylic surfaces. On the website, CSS blur is a visual approximation. They cannot be pixel-identical system renderers. [T2,T3]
+Liquid Glass is Apple's system material. Use actual controls/effects on supported Macs. Windows does not imitate it: the Qt frontend uses its own flat professional style built from the shared tokens. On the website, CSS blur is a visual approximation. [T2]
 
-Use system San Francisco through the macOS system font API. For Windows use Inter if bundled with its SIL OFL notice, or Segoe UI Variable. Web: system font stack, with optional licensed Inter. Apple's downloadable font license restricts redistribution and non-Apple usage; do not ship SF font files as Windows/web assets. Match type scale, spacing, weight and hierarchy instead. [T4,T5]
+Use system San Francisco through the macOS system font API. For Windows bundle Inter with its SIL OFL notice, using its tabular figures for numbers. Web: system font stack, with optional licensed Inter. Apple's downloadable font license restricts redistribution and non-Apple usage; do not ship SF font files as Windows/web assets. Match type scale, spacing, weight and hierarchy instead. [T4,T5]
+
+### Windows frontend research (December 2, 2026)
+
+The Windows frontend moved from WinUI 3/C# to Qt Quick/QML with C++. Findings that shaped the plan in `docs/WINDOWS_PLAN.md`:
+
+- **Licensing.** Qt Core, Gui, Qml, Quick, Quick Controls and Multimedia are LGPLv3 (or GPLv2) for open-source users. Qt Quick 3D, Qt Graphs, Qt Quick Timeline, Qt Canvas Painter, Qt Virtual Keyboard and Qt PDF are GPLv3 only, so the Apache-2.0 Windows app does not ship them. Qt tools are GPLv3 with the Qt GPL exception; the `qsb` shader compiler runs only at build time. Qt Multimedia's prebuilt FFmpeg is LGPLv2.1+ and would have to ship with the app. [T8]
+- **Versions.** Qt 6.12 is the newest release line (September 2026). Since 6.8, every fourth minor version gets five years of LTS support, but later LTS patch releases are commercial-only, so an open-source project should follow minor releases. [T9]
+- **Rendering.** Custom `QQuickItem`s build scene-graph nodes on the render thread in `updatePaintNode()` while the GUI thread is blocked, with custom geometry and materials through RHI (Direct3D 11/12, Vulkan, Metal, OpenGL). This fits shared binary scene buffers. [T10]
+- **Audio.** `QAudioSink::processedUSecs()` reports audio consumed since start, not the presented position, and output latency is not exposed, so the audio-is-the-clock requirement points to WASAPI with Media Foundation decoding unless measurements show otherwise.
+- **Interop.** Swift 6.3 formalized C-callable functions with `@c` (SE-0495), replacing the underscored `@_cdecl` in the bridge. [T11]
 
 ## 5. Source register
 
@@ -122,11 +132,15 @@ All links below are primary documentation, official product material, or source 
 
 - T1 — [Official Swift on Windows installation](https://www.swift.org/install/windows/).
 - T2 — [Applying Liquid Glass](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views) and [Adopting Liquid Glass](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass). Apple documentation pages can require JavaScript.
-- T3 — [Windows Mica/Acrylic documentation](https://learn.microsoft.com/en-us/windows/apps/develop/ui/system-backdrops).
+- T3 — Withdrawn (Windows Mica/Acrylic; no longer part of the Windows design).
 - T4 — [Apple fonts and downloadable font license](https://developer.apple.com/fonts/).
 - T5 — [Inter font source and license](https://github.com/rsms/inter).
 - T6 — [XcodeGen](https://github.com/yonaskolb/XcodeGen), declarative project generation.
-- T7 — [RealityKit](https://developer.apple.com/documentation/realitykit), proposed later Mac 3D integration.
+- T7 — [RealityKit](https://developer.apple.com/documentation/realitykit), one candidate for later Mac 3D.
+- T8 — [Qt licensing](https://doc.qt.io/qt-6/licensing.html) and module pages for [Qt Quick](https://doc.qt.io/qt-6/qtquick-index.html), [Qt Quick Controls](https://doc.qt.io/qt-6/qtquickcontrols-index.html), [Qt Shader Tools](https://doc.qt.io/qt-6/qtshadertools-index.html), [Qt Multimedia](https://doc.qt.io/qt-6/qtmultimedia-index.html) and [Qt Quick 3D](https://doc.qt.io/qt-6/qtquick3d-index.html).
+- T9 — [Qt releases and support periods](https://doc.qt.io/qt-6/qt-releases.html).
+- T10 — [Qt Quick scene graph](https://doc.qt.io/qt-6/qtquick-visualcanvas-scenegraph.html) and the [custom render node example](https://doc.qt.io/qt-6/qtquick-scenegraph-customrendernode-example.html).
+- T11 — [SE-0495: C-compatible functions and enums](https://forums.swift.org/t/accepted-se-0495-c-compatible-functions-and-enums/82833).
 
 ## 6. Remaining verification before shipping compatibility
 
