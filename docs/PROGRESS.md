@@ -1,5 +1,39 @@
 # Progress log
 
+## 2026-12-02: Windows UI follows the Mac design
+
+The Windows editor now uses the Mac's layout, sizes, spacing, radii and colors
+([WINDOWS_PLAN.md](WINDOWS_PLAN.md) §12), replacing the dense W0 prototype styling. Inspector
+sections still collapse.
+
+### Completed behavior
+
+- Theme tokens ported from `Tokens.swift`; the component library rebuilt to match (floating panels,
+  glass capsules, capsule tabs, tool picker, menus, fields, sections, steppers, chips).
+- Toolbar, navigator (Sets with rehearsal chips, details and times; Roster with search and
+  sections), inspector (Set, Tempo, Warnings), timeline transport and status bar laid out like the
+  Mac's, with the canvas caption and tool cluster.
+- The preview ABI reports each set's rehearsal mark, measures, move counts, arrival count, notes and
+  tempo, the ruler marks, beats, audio pins, audio details and warning count; `fwx_waveform`
+  returns min/max peaks decoded with `WAVDecoder`.
+- Timeline lanes redrawn like the Mac's, from the real waveform; zoom and scroll.
+- Field styles: Mac paper colors with upside-down back numbers, picker-style grass, and the new
+  textured grass.
+- `--open FILE` and `--size WxH` for screenshots of real shows.
+
+### Commands actually run
+
+- `scripts/build-windows.ps1` (build and `ctest`: contract passes).
+- `swift test` in `packages/DrillBridge` (6 tests, 0 failures).
+- `Fieldwork.exe --open SHOW --screenshot` in light and dark on every field style, compared with the
+  Mac screenshots; `--benchmark 4` on textured grass (165 fps, one field build, one timeline build).
+
+### Not done
+
+- Inspector, navigator and alignment controls still show layout and current values only; edits
+  arrive with ABI v2 (W2–W4).
+- Dragging audio pins in the timeline, and the anchors context menu.
+
 ## 2026-12-02: Windows W0 technical validation
 
 The W0 prototypes in [WINDOWS_PLAN.md](WINDOWS_PLAN.md) §18 are built under `apps/windows/` and

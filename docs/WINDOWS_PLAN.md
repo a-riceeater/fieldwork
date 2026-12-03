@@ -341,56 +341,47 @@ same drift and latency bounds as WASAPI.
 
 ## 12. Design system
 
-Fieldwork on Windows has its own professional identity: compact, quiet and precise. DaVinci
-Resolve, Blender, Krita and Maya are references for density, organization and responsiveness, not
-for their look.
+Decision (2026-12-02, after the W0 visual prototype): the Windows chrome follows the Mac design
+instead of a separate dense, low-rounding identity. One product looks and lays out the same on both
+platforms, so screenshots, documentation and muscle memory carry over. The one deliberate
+difference: inspector sections collapse from their titles on Windows.
 
-Do: background-value hierarchy instead of shadows, one-pixel dividers, small radii, tabular
-numbers, consistent icon grid, purpose-built numeric fields (type, scrub by dragging the label,
-arrow-key steps with fine/coarse modifiers, units), visible hover, focus, active, selected and
-disabled states, and resizable, collapsible panels.
+What matches the Mac:
 
-Do not: Mica or Acrylic as design elements, glass imitations, Fluent styling, default Qt styling,
-oversized controls, heavy rounding or padding, dashboard cards, decorative animation.
+- Layout: a 52 px toolbar on the window background; navigator 220 (160–320), canvas flush,
+  inspector 260 (240–360) and timeline 180 (170–420), separated by 4 px dividers whose 3 × 36
+  accent grabber shows only on hover or drag; panes shrink to fit small windows; a 22 px status bar.
+- Panels float 6 px from the window edge and each other: 18 px radius, a hairline border and a soft
+  shadow. The navigator and inspector use the sidebar color; the timeline is opaque.
+- Toolbar groups and canvas clusters are glass capsules (radius 20). Tools, toggles and menus use
+  capsule segments; on-states are the control blue.
+- Inspector sections: an accent symbol and 13 px semibold title over a borderless 14 px group of
+  rows (12 px labels, 96 px fields with a 7 px radius and a focus ring).
+- The timeline draws the Mac's lanes: seconds ruler, measures (or every 8 counts) ruler with beat
+  ticks, the decoded waveform, audio pins, set diamonds with move bars and collision-free labels,
+  and a red playhead. Ctrl+wheel zooms; the wheel scrolls.
+- The field styles are the Mac's: default, grass (lines like the field picker), textured grass
+  (a turf tile at 1, 4 and 16 yards crossfaded by zoom, shaded toward the sidelines) and paper
+  (near-white, numbers upright at the front and upside down along the back).
 
-The field itself (geometry, colors, labels, paths, handles) matches the Mac exactly, because both
-frontends draw the same `CanvasScene` with the same tokens.
+Do not: Mica or Acrylic as design elements, Fluent styling, default Qt styling, decorative
+animation.
 
 ### Tokens
 
-`design/tokens.json` stays the single source. It gains `windows` overrides and new groups
-(chrome surfaces, borders, states, timeline, motion). `scripts/generate-tokens.swift` writes
-`apps/macos/Fieldwork/Design/Tokens.generated.swift` and `apps/windows/qml/style/Tokens.qml`; CI
-fails if the generated files are stale. Hand-written `Tokens.swift` keeps only modifiers and
-helpers.
-
-Starting values for the Windows chrome, to be tuned in the W0 visual prototype:
-
-| Token | Dark | Light |
-|---|---|---|
-| base (window) | `#111318` | `#E8EBF0` |
-| panel | `#181B22` | `#F3F4F7` |
-| panelRaised | `#1F232C` | `#FFFFFF` |
-| control | `#262B35` | `#E4E7ED` |
-| controlHover | `#2E3440` | `#D9DDE5` |
-| divider | `#2A2F3A` | `#D0D5DE` |
-| textPrimary | `#E8EBF2` | `#161820` |
-| textSecondary | `#9AA3B5` | `#5A6070` |
-| accent | `#5DD2D4` (shared) | `#5DD2D4` (shared, darker text variant for contrast) |
-
-Sizes: controls 22 (dense inspector), 26 (standard), 30 (prominent); radii 3 (controls), 4
-(panels), 6 (floating canvas clusters); spacing 2, 4, 6, 8, 12, 16, 24. Type: Inter 12 px body,
-11 px labels, 12 px semibold section titles; numbers use `font.features: { "tnum": 1 }`.
-Motion: 80–120 ms state transitions only, none when animations are off.
+`apps/windows/qml/style/Theme.qml` carries the Mac's `Tokens.swift` values (colors, the fills built
+from the primary text color, spacing 4/8/12/16/24, radii 7/10/12/14/18/20, layout sizes, Inter at
+15/13/12/11/10 px with tabular figures, 150 ms motion). The plan to generate both files from
+`design/tokens.json` (`scripts/generate-tokens.swift`, with a CI staleness check) still stands;
+until then, a token change is made in both files in the same commit.
 
 ### Component library (`qml/style` and `qml/components`)
 
-A Qt Quick Controls style named `Fieldwork` (templates from `QtQuick.Templates`) covers Button,
-ToolButton, CheckBox, Switch, ComboBox, Menu, MenuBar, ToolTip, ScrollBar, SplitView handle,
-TextField, SpinBox, Dialog and TabBar, so plain controls are styled once. Custom components: icon
-button, tool selector, segmented (capsule) control, numeric field and scrubbable numeric field,
-search field, inspector section header with collapse, inspector row, collapsible panel, status
-indicator, banner, context menu, timeline transport controls, symbol picker, field thumbnail.
+Built on `QtQuick.Templates`: FwPanel, FwGlass, FwButton, FwIconButton, FwMenuButton (capsule and
+borderless), FwMenuButtonSmall, FwMenu, FwToolPicker, FwCapsuleTabs, FwTextField, FwRow,
+FwNumberField (type, arrow-key steps with Shift ×10 and Alt ×0.1, scrub by dragging the label),
+FwSection (collapsible), FwFact, FwCaption, FwChip, FwStepper, FwSplitter, FwToolTip, SymbolGlyph,
+Icon and CanvasToolCluster. Shadows use `QtQuick.Effects` `RectangularShadow`.
 
 Icons: an original 16 px icon set (SVG, 1.5 px strokes on a pixel grid) with drill-specific
 glyphs; generic glyphs may start from an ISC/MIT icon set with its notice. SF Symbols are never
