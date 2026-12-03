@@ -77,6 +77,7 @@ Rectangle {
     }
 
     FwToolPicker {
+        objectName: "tour.toolbar.forms"
         id: toolPicker
         // Centered, but kept between the left and right groups in narrow windows.
         anchors.verticalCenter: parent.verticalCenter
@@ -139,7 +140,7 @@ Rectangle {
         }
         FwGlass {
             padding: 4
-            FwIconButton { size: 28; round: true; iconName: "share"; tip: "Preview and export a coordinate PDF" }
+            FwIconButton { objectName: "tour.toolbar.export"; size: 28; round: true; iconName: "share"; tip: "Preview and export a coordinate PDF" }
         }
     }
 }

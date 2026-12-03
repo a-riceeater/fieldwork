@@ -88,6 +88,7 @@ class EditorBridge : public QObject {
     Q_PROPERTY(bool arranging READ arranging NOTIFY editorStateChanged)
     Q_PROPERTY(bool dirty READ dirty NOTIFY editorStateChanged)
     Q_PROPERTY(QVariantMap alerts READ alerts NOTIFY editorStateChanged)
+    Q_PROPERTY(QVariantMap tour READ tour NOTIFY editorStateChanged)
     Q_PROPERTY(QString readOnlyReason READ readOnlyReason NOTIFY editorStateChanged)
     Q_PROPERTY(QString recoveredBanner READ recoveredBanner NOTIFY editorStateChanged)
     Q_PROPERTY(QString fitMode READ fitMode NOTIFY documentChanged)
@@ -137,6 +138,7 @@ public:
     bool arranging() const { return arranging_; }
     bool dirty() const { return dirty_; }
     QVariantMap alerts() const { return alerts_; }
+    QVariantMap tour() const { return tour_; }
     QString readOnlyReason() const { return readOnlyReason_; }
     QString recoveredBanner() const { return recoveredBanner_; }
     QString fitMode() const { return fitMode_; }
@@ -242,7 +244,7 @@ private:
     int selectionCount_ = 0;
 
     bool playing_ = false;
-    QVariantMap toolbar_, inspector_, alerts_, context_;
+    QVariantMap toolbar_, inspector_, alerts_, context_, tour_;
     QVariantList selection_;
     bool editable_ = true, arranging_ = false, dirty_ = false;
     QString statusMessage_;

@@ -143,6 +143,7 @@ FwPanel {
             Layout.margins: Theme.s
             spacing: Theme.xs
             FwMenuButtonSmall {
+                objectName: "tour.navigator.addSet"
                 text: "Add Set"
                 iconName: "plus"
                 tip: "Add a set after the current one, copying its formation"
@@ -335,7 +336,7 @@ FwPanel {
             visible: navigator.tab === 1
             Layout.fillWidth: true
             Layout.margins: Theme.s
-            FwButton { small: true; text: "Add Section"; iconName: "people"; enabled: navigator.bridge.editable; onClicked: rosterDialogs.addSection() }
+            FwButton { objectName: "tour.roster.add"; small: true; text: "Add Section"; iconName: "people"; enabled: navigator.bridge.editable; onClicked: rosterDialogs.addSection() }
             Item { Layout.fillWidth: true }
             Text {
                 text: navigator.bridge.performerCount + " performers"

@@ -14,7 +14,9 @@ Window {
     readonly property var fieldStyles: ["dark", "grass", "paper", "texturedGrass"]
     readonly property int fieldStyle: Math.max(0, fieldStyles.indexOf(bridge.toolbar.fieldStyle || "dark"))
     readonly property bool showLabels: !!bridge.toolbar.alwaysShowLabels
-    property bool focusMode: false
+    // Hide Panels is the shared editor's focus state, so the canvas and the tour see it too.
+    readonly property bool focusMode: !!bridge.toolbar.focusesCanvas
+    function toggleFocus() { bridge.intent({ type: "focusCanvas", focused: !focusMode }) }
     // Pane sizes are per user (docs/WINDOWS_PLAN.md §11).
     property real navigatorWidth: App.setting("workspace/navigatorWidth", Theme.navigatorWidth)
     property real inspectorWidth: App.setting("workspace/inspectorWidth", Theme.inspectorWidth)
@@ -192,7 +194,7 @@ Window {
         case "labels": bridge.intent({ type: "preference", key: "alwaysShowLabels", value: !toolState.alwaysShowLabels }); break
         case "fieldStyle": bridge.intent({ type: "fieldStyle", style: fieldStyles[Number(arg)] }); break
         case "appearance": App.appearance = Number(arg); break
-        case "focus": focusMode = !focusMode; break
+        case "focus": toggleFocus(); break
         case "fullScreen": toggleFullScreen(); break
         case "play": bridge.playing = !bridge.playing; break
         case "start": bridge.seekSeconds(0); break
@@ -266,6 +268,8 @@ Window {
                 onMoved: v => root.navigatorWidth = v
             }
             Item {
+                id: canvasArea
+                objectName: "tour.canvas.field"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -311,13 +315,42 @@ Window {
                     bridge: root.bridge
                     canvas: canvas
                 }
+                // With the panels hidden: play and scrub, fading like video controls while playing.
+                FocusPlaybackBar {
+                    id: focusBar
+                    property bool shown: true
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: Theme.m
+                    bridge: root.bridge
+                    visible: opacity > 0
+                    opacity: root.focusMode && !root.bridge.toolbar.drafting && shown ? 1 : 0
+                    Behavior on opacity { NumberAnimation { duration: Theme.motion * 2 } }
+                    function reveal() {
+                        shown = true
+                        hideTimer.restart()
+                    }
+                    onHeldChanged: reveal()
+                    Connections {
+                        target: root.bridge
+                        function onPlayingChanged() { focusBar.reveal() }
+                    }
+                    Timer {
+                        id: hideTimer
+                        interval: 2500
+                        onTriggered: if (root.bridge.playing && !focusBar.held) focusBar.shown = false
+                    }
+                }
+                HoverHandler {
+                    onPointChanged: focusBar.reveal()
+                }
                 CanvasToolCluster {
                     anchors.left: parent.left
                     anchors.bottom: parent.bottom
                     anchors.margins: Theme.m
                     canvas: canvas
                     focusMode: root.focusMode
-                    onFocusToggled: root.focusMode = !root.focusMode
+                    onFocusToggled: root.toggleFocus()
                 }
             }
             FwSplitter {
@@ -364,6 +397,14 @@ Window {
             saveState: root.document.saveState
             diagnostics: canvas.stats
         }
+    }
+
+    EditorPrompts { bridge: root.bridge }
+    CoachMark {
+        anchors.fill: parent
+        z: 10
+        bridge: root.bridge
+        root: root.contentItem
     }
 
     FileDialog {

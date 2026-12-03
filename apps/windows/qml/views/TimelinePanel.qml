@@ -33,6 +33,7 @@ FwPanel {
                 spacing: 2
                 FwIconButton { size: 24; round: true; iconName: "backwardEnd"; iconSize: 13; tip: "Previous set"; onClicked: panel.bridge.stepSet(-1) }
                 Item {
+                    objectName: "tour.transport.play"
                     width: 24
                     height: 24
                     Accessible.role: Accessible.Button
@@ -132,6 +133,7 @@ FwPanel {
                 }
             }
             FwButton {
+                objectName: "tour.timeline.alignHere"
                 text: "Align Here"
                 iconName: "pin"
                 prominent: true
@@ -172,7 +174,7 @@ FwPanel {
                     font.pixelSize: Theme.controlText
                     color: Theme.textSecondary
                 }
-                FwButton { small: true; prominent: true; text: "Import Audio…"; iconName: "waveform"; onClicked: panel.importAudio() }
+                FwButton { objectName: "tour.timeline.importAudio"; small: true; prominent: true; text: "Import Audio…"; iconName: "waveform"; onClicked: panel.importAudio() }
                 FwButton {
                     small: true
                     visible: !panel.bridge.countsMode

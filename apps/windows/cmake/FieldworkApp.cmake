@@ -35,6 +35,7 @@ set(FW_QML_FILES
     qml/components/FwTextField.qml qml/components/FwToolPicker.qml qml/components/FwToolTip.qml
     qml/components/Icon.qml qml/components/SymbolGlyph.qml qml/components/SymbolPicker.qml qml/components/FwCheck.qml
     qml/views/ArrangeButtons.qml qml/views/CanvasBars.qml qml/views/TimingSection.qml qml/views/RosterDialogs.qml
+    qml/views/EditorPrompts.qml qml/views/CoachMark.qml qml/views/FocusPlaybackBar.qml
     qml/views/InspectorView.qml qml/views/NavigatorView.qml qml/views/StatusBarView.qml
     qml/views/TimelinePanel.qml qml/views/ToolbarView.qml)
 foreach(file IN LISTS FW_QML_FILES)

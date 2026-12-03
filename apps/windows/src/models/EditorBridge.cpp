@@ -19,7 +19,7 @@ namespace fw::models {
 
 namespace {
 
-constexpr uint32_t kStateParts = FW_PART_INSPECTOR | FW_PART_STATUS | FW_PART_TOOLBAR | FW_PART_ALERTS | FW_PART_CONTEXT;
+constexpr uint32_t kStateParts = FW_PART_INSPECTOR | FW_PART_STATUS | FW_PART_TOOLBAR | FW_PART_ALERTS | FW_PART_TOUR | FW_PART_CONTEXT;
 
 QJsonObject parse(const std::string &json) { return QJsonDocument::fromJson(QByteArray::fromStdString(json)).object(); }
 
@@ -103,6 +103,7 @@ void EditorBridge::reloadEditorState(const QJsonObject &state) {
     inspector_ = state.value("inspector").toObject().toVariantMap();
     context_ = state.value("context").toObject().toVariantMap();
     alerts_ = state.value("alerts").toObject().toVariantMap();
+    tour_ = state.value("tour").toObject().toVariantMap();
     const auto status = state.value("status").toObject();
     selection_ = inspector_.value("selection").toList();
     editable_ = inspector_.value("editable").toBool();

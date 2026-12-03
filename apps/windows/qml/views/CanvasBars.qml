@@ -96,6 +96,7 @@ Item {
 
     // Arrange the selection: shapes, Spell and spacing.
     FwGlass {
+        objectName: "tour.canvas.arrange"
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         anchors.margins: Theme.m
