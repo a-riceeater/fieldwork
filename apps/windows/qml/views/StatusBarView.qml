@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 
-// One line under the panels (the Mac's StatusBar): set, position, selection, audio, warnings.
+// One line under the panels (the Mac's StatusBar): set, position, selection, the editor's message,
+// audio, warnings and save state.
 Item {
     id: status
     required property var bridge
@@ -31,6 +32,17 @@ Item {
         StatusText { text: status.bridge.moveCountLabel(status.bridge.pulse, 2) }
         StatusText { text: status.bridge.clockLabel(status.bridge.seconds) }
         StatusText { text: status.bridge.selectionCount + " selected" }
+        // The editor's last message ("Moved 4 performers", a refusal), cut short to fit.
+        StatusText {
+            visible: text.length > 0
+            Layout.fillWidth: true
+            Layout.maximumWidth: implicitWidth
+            text: status.bridge.statusMessage
+            elide: Text.ElideRight
+            color: Theme.textSecondary
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
+        }
         Item { Layout.fillWidth: true }
         StatusText {
             visible: status.diagnostics.length > 0

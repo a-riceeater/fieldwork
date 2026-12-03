@@ -86,11 +86,11 @@ Rectangle {
         currentIndex: Math.max(0, toolbar.toolNames.indexOf(toolbar.state.tool || "select"))
         onActivated: index => toolbar.bridge.intent({ type: "tool", tool: toolbar.toolNames[index] })
         tools: [
-            { icon: "select", tip: "Select (Ctrl+Alt+1)" },
-            { icon: "line", tip: "Line (Ctrl+Alt+2): select performers, then drag on the field" },
-            { icon: "arc", tip: "Arc (Ctrl+Alt+3)" },
-            { text: "Aa", tip: "Text (Ctrl+Alt+4): select performers, type the text, then drag on the field" },
-            { icon: "curve", tip: "Curve (Ctrl+Alt+5): click start and end, click between to shape, Enter to finish" }
+            { icon: "select", tip: "Select (V or Ctrl+Alt+1)" },
+            { icon: "line", tip: "Line (L or Ctrl+Alt+2): select performers, then drag on the field" },
+            { icon: "arc", tip: "Arc (A or Ctrl+Alt+3)" },
+            { text: "Aa", tip: "Text (T or Ctrl+Alt+4): select performers, type the text, then drag on the field" },
+            { icon: "curve", tip: "Curve (C or Ctrl+Alt+5): click start and end, click between to shape, Enter to finish" }
         ]
     }
 

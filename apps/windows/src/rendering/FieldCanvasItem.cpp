@@ -814,6 +814,11 @@ int canvasKey(int key) {
     case Qt::Key_Return:
     case Qt::Key_Enter: return FW_KEY_RETURN;
     case Qt::Key_Space: return FW_KEY_SPACE;
+    case Qt::Key_V: return FW_KEY_TOOL_SELECT;
+    case Qt::Key_L: return FW_KEY_TOOL_LINE;
+    case Qt::Key_A: return FW_KEY_TOOL_ARC;
+    case Qt::Key_T: return FW_KEY_TOOL_TEXT;
+    case Qt::Key_C: return FW_KEY_TOOL_CURVE;
     default: return -1;
     }
 }
