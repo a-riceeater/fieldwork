@@ -19,8 +19,8 @@ working prototype before production code depends on them.
 | Swift ↔ C++ | Versioned C ABI from the `FieldworkCore` DLL (ABI v2). No Swift/C++ direct interop in the frontend. |
 | Field and timeline drawing | Custom `QQuickItem`s that build Qt Quick scene-graph nodes from binary buffers produced by `FieldworkEditor`. |
 | Graphics backend | Qt RHI with Direct3D 11 by default (Direct3D 12 allowed by environment for testing). |
-| Audio | Dedicated C++ adapter: Media Foundation decoding and WASAPI shared-mode output whose device clock is the master clock. Qt Multimedia is not used unless W0 measurements show it meets §9. |
-| Rate change | Pitch-preserving rate from an original WSOLA stretcher in Swift `DrillMedia`, if W0 shows its quality and cost are acceptable. |
+| Audio | Dedicated C++ adapter: Media Foundation decoding and WASAPI shared-mode output whose device clock is the master clock. Qt Multimedia is not used unless W0 measurements show it meets §9. W0 measured the WASAPI clock within 0.04 ms over 3 minutes. |
+| Rate change | Pitch-preserving rate from an original WSOLA stretcher in Swift `DrillMedia`; W0 showed its quality and cost are acceptable. |
 | Qt version | Qt 6.12 (newest release line; 6.12.1 at the time of writing), pinned exactly. Only LGPLv3 modules ship. |
 | Font | Inter, bundled with its SIL OFL notice; tabular figures through OpenType `tnum`. |
 | Window chrome | Native Windows decorations. Menu bar and toolbar live in the client area. |
@@ -95,10 +95,10 @@ combined work to be offered under GPLv3. **Only LGPLv3 Qt modules ship.**
 |---|---|---|
 | Qt Core, Gui, Qml, Quick, Quick Controls, Quick Layouts, Quick Dialogs, Svg | LGPLv3 / GPLv2 | Yes |
 | Qt Shader Tools runtime library | LGPLv3 / GPLv2 | Only if needed at runtime (not planned) |
-| `qsb` shader compiler | GPLv3 (Qt tools carry the Qt GPL exception 1.0, *verify in W0 for qsb*) | Build time only; its output is not linked GPL code |
+| `qsb` shader compiler | `GPL-3.0-only WITH Qt-GPL-exception-1.0` (confirmed in W0 from the 6.12.1 SBOM) | Build time only; its output is not linked GPL code |
 | Qt Multimedia | LGPLv3 / GPLv2; prebuilt FFmpeg is LGPLv2.1+ and must be shipped | Not planned (§9) |
 | Qt Quick 3D, Qt Graphs, Qt Quick Timeline, Qt Canvas Painter, Qt Virtual Keyboard, Qt PDF | GPLv3 only | **Not allowed** in the shipped Windows app |
-| Qt Quick Shapes | Part of Qt Quick (*verify in W0*) | Not needed; the canvas has its own stroke geometry |
+| Qt Quick Shapes | LGPLv3 / GPLv2 (confirmed in W0; a separate `Qt6QuickShapes.dll`) | Interface icons (`Icon.qml`); the canvas keeps its own stroke geometry |
 
 Obligations for every Windows release:
 
@@ -244,7 +244,9 @@ FieldCanvasItem
 - **Static layers** are rebuilt only when their hash changes (field, style, appearance, zoom
   bucket, DPI). Pan is a transform node change, not a rebuild.
 - **Shaders** are Vulkan-style GLSL compiled to `.qsb` with `qt_add_shaders`, so they run on
-  Direct3D 11/12, Vulkan, Metal and OpenGL through RHI.
+  Direct3D 11/12, Vulkan, Metal and OpenGL through RHI. Scene-graph materials must be compiled
+  with `BATCHABLE`; without it Direct3D 11 pipeline creation fails ("No rewriter-inserted
+  attribute"). Uniforms are one std140 block (`qt_Matrix`, `qt_Opacity`, `dpr`, `ink`).
 - **DPI and devices.** All buffers are in device-independent units; materials receive the device
   pixel ratio for AA width. Fractional scaling, per-monitor DPI changes, window resizing, refresh
   rate changes and device loss (`sceneGraphInvalidated`, `QQuickWindow::sceneGraphError`) are
@@ -278,10 +280,15 @@ The Swift timing map is authoritative. The audio adapter only reports where the 
 | Decoding WAV and MP3 | Media Foundation Source Reader to 32-bit float PCM (built into Windows, no extra runtime). `DrillMedia` keeps decoding WAV itself; MP3 goes through the adapter. |
 | Master clock | WASAPI shared mode; position from `IAudioClock::GetPosition` (with QPC correlation), minus `IAudioClient::GetStreamLatency`, plus the user's calibration offset |
 | Seek and pre-roll | Restart rendering at a sample frame; negative times render silence first, as on the Mac |
-| Rate | WSOLA stretcher in Swift `DrillMedia` feeding the render callback; rate never rewrites anchors |
+| Rate | WSOLA stretcher in Swift `DrillMedia` (`TimeStretcher`: 24 ms Hann frames, 12 ms hop, ±8 ms similarity search) feeding the render callback; rate never rewrites anchors |
 | Device changes | `IMMNotificationClient`; reopen the stream at the same audio time; report in the status bar |
 | No audio | A monotonic `QElapsedTimer` clock through the same timing map |
 | Waveform peaks | Existing `WaveformPeaks` on a job, as on the Mac |
+
+**MP3 encoder delay.** Media Foundation does not trim the LAME/Xing gapless delay: a click at
+0 s decodes 15.3 ms late and the file is 28.8 ms long (W0). AVFoundation trims it, so W5 must
+read the LAME header and drop the encoder delay and padding, or Windows and Mac disagree by one
+frame at 60 Hz on the same show.
 
 Qt Multimedia was evaluated as an alternative. `QAudioSink::processedUSecs()` reports data
 consumed since start, not the presented position, and output latency is not exposed. Decoding
@@ -300,7 +307,7 @@ same drift and latency bounds as WASAPI.
 | PDF preview | Core `DrillExport` produces the PDF; Windows renders pages with `Windows.Data.Pdf` through C++/WinRT behind a `PdfRasterizer` interface (Qt PDF is GPLv3) |
 | Printing | Not a Mac feature yet. Tracked as a shared future feature in PARITY.md |
 | Clipboard | `QClipboard` (the Mac edit menu has Cut/Copy/Paste for text fields) |
-| Accessibility | Qt Quick `Accessible` properties map to UI Automation. The canvas exposes performers through accessible child elements fed from `CanvasScene` (role, name, position description, selected state), matching the Mac's canvas accessibility. Announcements use `QAccessibleAnnouncementEvent`. *Verify with Narrator in W0.* |
+| Accessibility | Qt Quick `Accessible` properties map to UI Automation. The canvas exposes performers through accessible child elements fed from `CanvasScene` (role, name, position description, selected state), matching the Mac's canvas accessibility. Announcements use `QAccessibleAnnouncementEvent`. The W0 UI Automation tree names every control; a spoken Narrator pass is manual. |
 | Reduced motion and transparency | Read `SPI_GETCLIENTAREAANIMATION` and `UISettings.AdvancedEffectsEnabled`; Fieldwork chrome is opaque anyway |
 | High contrast | Detect Windows contrast themes and switch to a high-contrast token set |
 
@@ -501,6 +508,35 @@ in its own commit. Then focused prototypes under `apps/windows/` with measurable
 | Visual prototype | Toolbar, navigator, canvas, inspector, timeline and status bar with the Fieldwork style, reviewed against the Mac app and §12 in light and dark |
 
 No production screens are built until the canvas, audio and visual prototypes pass.
+
+#### W0 results (2026-12-02)
+
+Measured on the development machine (AMD Radeon RX 6600, 165 Hz monitor, Windows 11, release
+build, Direct3D 11). Commands are in [PROGRESS.md](PROGRESS.md).
+
+| Prototype | Result |
+|---|---|
+| Qt toolchain and app startup | **Pass.** `scripts/install-qt-windows.ps1` installs Qt 6.12.1 (five modules, SHA-1 verified); `scripts/build-windows.ps1` configures, builds and tests from presets. First frame 330–450 ms cold, 715 ms with the full prototype on first launch. |
+| Swift DLL from C++ | **Pass.** `cmake/FieldworkCore.cmake` builds `FieldworkCore.dll` with SwiftPM, finds the runtime from `swift -print-target-info` and copies the 18 DLLs it reaches. `fw_contract_test` covers ABI v1, errors, round trips and the preview ABI. |
+| Scene-graph canvas | **Pass.** 350 × 150 with labels on every field style: 165 fps (vsync), GUI-thread polish 0.53–0.7 ms (max 1.4 ms), sync 25–40 µs, field built once. 1000 performers: polish 1.6 ms, still 165 fps. The frame copy through the ABI takes 89 µs median. |
+| Drag through the bridge | **Pass.** Preview per pointer move with step snapping (Alt bypasses), one undoable translate on release; tested in Swift and C++. |
+| Timeline and playhead | **Pass.** Ruler, set lane and waveform build once per show; the playhead is a transform node that moves only when its device pixel changes. |
+| Audio clock | **Pass.** 180 s: residual between the extrapolated and the device clock mean 0.010 ms, max 0.039 ms; monotonic; device vs QPC +0.4 ppm; latency 10 ms. Pre-roll from −1 s and seek to 60 s are correct. WAV and MP3 decode (190 s in 0.5–0.7 s). WSOLA keeps pitch within 0.5 % at 0.5×, 0.75× and 1.5×, keeps a flat envelope and single clicks, at about 10 ms of CPU per second of output. MP3 encoder delay found (§9). |
+| High DPI | **Pass at fixed scales.** Screenshots at 100, 125, 150 and 200 % (`QT_SCALE_FACTOR`, `--crop`) are crisp; the atlas follows the device pixel ratio. Moving between monitors of different DPI is still a manual check. |
+| Deployment | **Pass, clean-PATH only.** `cmake --install` lays out `bin/` (exe, Qt through `qt_generate_deploy_qml_app_script`, Swift runtime, MSVC runtime), `plugins/`, `qml/` and `licenses/`: 57 files, 112 MB; the CPack ZIP is 43 MB. The extracted ZIP runs with only System32 on PATH. Largest files: `_FoundationICU.dll` 36.5 MB, Qt6Core 10 MB, `FieldworkCore.dll` 9.6 MB. A clean virtual machine run remains for W6. |
+| Licensing | **Pass.** Configure fails on a linked Qt module outside the allowlist; install fails on a deployed one (`cmake/CheckDeployedLicenses.cmake`, tested with an injected module) or on QML debugging plugins. Notices: LGPLv3, GPLv3, Qt SBOMs, Inter OFL, Swift and ICU licenses. |
+| Accessibility | **Partial.** The UI Automation tree (what Narrator reads) names the toolbar, every button, toggle and tab list, the panels, set and section lists, inspector groups and fields, splitters, the timeline and the status bar. The canvas is one named element with the set, performer and selection counts; performers as accessible children come with the `CanvasScene` interface in W4. A spoken Narrator pass is manual. |
+| Visual prototype | **Pass for review.** Toolbar, navigator, canvas with its tool cluster, inspector, timeline panel and status bar in the §12 style with Inter, in light and dark, at the Mac's panel sizes (220, 260, 180, 22). |
+
+Findings that change later phases:
+
+- Sample the clock in `updatePolish()` and request the next frame from `updatePaintNode()`
+  while playing; driving frames from `afterAnimating` did not render.
+- `QGuiApplication` consumes `--style` from the command line, so app options avoid Qt's names.
+- A GUI-subsystem executable has no usable stdout; diagnostics go to `--report FILE`.
+- MP3 encoder delay must be trimmed in W5 (§9).
+- `_FoundationICU.dll` is a third of the install. W6 should check whether a smaller ICU data
+  build is possible.
 
 ### W1 — Shared editor extraction
 

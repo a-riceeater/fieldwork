@@ -1,5 +1,45 @@
 # Progress log
 
+## 2026-12-02: Windows W0 technical validation
+
+The W0 prototypes in [WINDOWS_PLAN.md](WINDOWS_PLAN.md) §18 are built under `apps/windows/` and
+their results recorded there ("W0 results"). Every gate passes except two manual checks: moving a
+window between monitors of different DPI, and a spoken Narrator pass. The canvas exposes
+performers to assistive technology in W4.
+
+### Completed behavior
+
+- Qt 6.12.1 installs by script; CMake presets build the Swift `FieldworkCore` DLL, the C++ interop
+  wrappers, the audio adapter and the Qt Quick app, and copy the Swift runtime.
+- An unstable `fwx_` preview ABI gives the Qt canvas binary frames, set changes, pointer drags with
+  snapping and one undoable commit, and time lookups. ABI v1 is exported with `@c`.
+- A scene-graph field canvas (dots and symbols, paths, atlas labels, all three field styles) and
+  timeline (ruler, set lane, waveform, transform-node playhead) with custom materials.
+- Media Foundation decoding and a WASAPI output whose device clock drives the transport, with a
+  probe that measures drift, pre-roll and seek. A pitch-preserving WSOLA `TimeStretcher` in
+  `DrillMedia`.
+- The visual prototype: Theme tokens, Inter, an original icon set and the component library
+  (buttons, segmented controls, fields, scrubbable numeric fields, sections, splitters,
+  tooltips) composing the editor window in light and dark.
+- `cmake --install` with Qt deployment and a license check; a CPack ZIP.
+
+### Commands actually run
+
+- `scripts/install-qt-windows.ps1`, then `scripts/build-windows.ps1` (configure, build, `ctest`).
+- `swift test` in `packages/DrillBridge` and `packages/DrillDocument` (preview ABI and
+  `TimeStretcher` tests).
+- `Fieldwork.exe --benchmark 10 --report FILE` with 350 × 150 and 1000 performers;
+  `--screenshot` in light and dark on every field style and at `QT_SCALE_FACTOR` 1.25, 1.5 and 2.
+- `fw_audio_probe --seconds 180`.
+- A UI Automation tree dump of the running app (PowerShell `System.Windows.Automation`).
+- `cmake --install`, `cpack`, and the extracted ZIP run with only System32 on PATH.
+
+### Not done
+
+- Per-monitor DPI moves, a spoken Narrator pass and a clean virtual machine run are manual.
+- Inspector controls show layout only; edits arrive with ABI v2 (W2–W4).
+- MP3 encoder delay trimming (W5).
+
 ## 2026-12-02: Windows frontend moves to Qt Quick
 
 Documentation only; no code changed. The Windows app is now planned as a Qt 6 Qt Quick/QML
