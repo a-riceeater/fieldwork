@@ -4,7 +4,7 @@ import QtQuick.Templates as T
 
 // A pop-up menu like the Mac's: rounded raised surface, rows highlighted in the control accent,
 // a checkmark beside the current choice. `entries` are {text, value, checked, enabled, separator,
-// caption}; picking one emits `picked(value)`.
+// caption, shortcut}; picking one emits `picked(value)`.
 T.Popup {
     id: menu
     property var entries: []
@@ -43,7 +43,7 @@ T.Popup {
                 readonly property bool caption: !!modelData.caption
                 readonly property bool enabledEntry: !separator && !caption && modelData.enabled !== false
                 width: Math.max(implicitWidth, column.width)
-                implicitWidth: separator ? 0 : label.implicitWidth + 44
+                implicitWidth: separator ? 0 : label.implicitWidth + 44 + (shortcutLabel.text.length > 0 ? shortcutLabel.implicitWidth + 28 : 0)
                 height: separator ? 9 : caption ? label.implicitHeight + 6 : 24
                 Rectangle {
                     visible: row.separator
@@ -82,6 +82,17 @@ T.Popup {
                     font.features: Theme.tabular
                     color: row.caption || !row.enabledEntry ? Theme.textSecondary
                          : area.containsMouse ? "#FFFFFF" : Theme.textPrimary
+                }
+                Text {
+                    id: shortcutLabel
+                    visible: !row.separator && !row.caption && text.length > 0
+                    anchors.right: parent.right
+                    anchors.rightMargin: 10
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: row.modelData.shortcut || ""
+                    font.family: Theme.family
+                    font.pixelSize: Theme.controlText
+                    color: area.containsMouse && row.enabledEntry ? Qt.rgba(1, 1, 1, 0.8) : Theme.textTertiary
                 }
                 MouseArea {
                     id: area
