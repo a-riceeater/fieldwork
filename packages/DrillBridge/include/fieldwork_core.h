@@ -1,5 +1,5 @@
 /*
- * fieldwork_core.h — C ABI of the portable Fieldwork core (ABI version 1).
+ * fieldwork_core.h — C ABI of the portable Fieldwork core (ABI version 2).
  *
  * Exported by FieldworkCore.dll (Windows) built from packages/DrillBridge.
  *
@@ -14,7 +14,9 @@
  *    (when requested) holds {"ok":false,"status":N,"error":"..."}. Swift errors
  *    never unwind across the boundary.
  *  - Threading: calls on one session are serialized internally by a lock and
- *    may come from any thread. There are no callbacks in ABI version 1.
+ *    may come from any thread. An editor (ABI v2) belongs to one thread, the
+ *    frontend's GUI thread; only fw_job_run and fw_job_cancel run elsewhere.
+ *    The core never calls back into the frontend.
  *  - A failed command leaves the session (and any document) unchanged.
  */
 #ifndef FIELDWORK_CORE_H
@@ -76,21 +78,60 @@ FW_API int32_t fw_encode_document(uint64_t handle, uint8_t **out_data, int64_t *
 
 FW_API void fw_buffer_free(uint8_t *data, int64_t length);
 
-/*
- * W0 PREVIEW — UNSTABLE. Experimental functions for the Qt prototypes (docs/WINDOWS_PLAN.md
- * §5, §18). They measure binary frames, cached evaluation and dragging through the bridge, and
- * will be replaced by the ABI v2 editor surface. Do not build product code on them.
- */
-#define FWX_ERR_BUFFER_TOO_SMALL 6
-#define FWX_FRAME_MAGIC 0x31465746u /* "FWF1" little-endian */
+/* ===================================================================================== *
+ * ABI v2 — the editor (docs/WINDOWS_PLAN.md §5). One editor is the shared FieldworkEditor
+ * controller, the same editing code the Mac app runs. The frontend sends intents, applies
+ * the returned change masks by re-reading only the state parts they name, and draws frames.
+ * ===================================================================================== */
 
-enum { FWX_POINTER_DOWN = 0, FWX_POINTER_MOVE = 1, FWX_POINTER_UP = 2, FWX_POINTER_CANCEL = 3 };
-enum { FWX_MOD_EXTEND_SELECTION = 1, FWX_MOD_BYPASS_SNAP = 2 };
-enum { FWX_CHANGED_DOCUMENT = 1, FWX_CHANGED_SELECTION = 2, FWX_CHANGED_PREVIEW = 4 };
-enum { FWX_PERFORMER_PLACED = 1, FWX_PERFORMER_MOVING = 2, FWX_PERFORMER_SELECTED = 4 };
+#define FW_ERR_BUFFER_TOO_SMALL 6
 
-typedef struct fwx_frame_header {
-    uint32_t magic;           /* FWX_FRAME_MAGIC */
+/* Change bits returned by intents, ticks, pointer events and job commits. */
+enum {
+    FW_CHANGED_DOCUMENT = 1 << 0,
+    FW_CHANGED_SELECTION = 1 << 1,
+    FW_CHANGED_CURRENT_SET = 1 << 2,
+    FW_CHANGED_TOOL = 1 << 3,
+    FW_CHANGED_PLAYBACK = 1 << 4,
+    FW_CHANGED_PLAYHEAD = 1 << 5,
+    FW_CHANGED_AUDIO = 1 << 6,
+    FW_CHANGED_VIEW = 1 << 7,
+    FW_CHANGED_DRAFT = 1 << 8,
+    FW_CHANGED_NOTES = 1 << 9,
+    FW_CHANGED_STATUS = 1 << 10,
+    FW_CHANGED_ALERT = 1 << 11,
+    FW_CHANGED_CONFLICT = 1 << 12,
+    FW_CHANGED_TOUR = 1 << 13,
+    FW_CHANGED_JOB = 1 << 14,          /* an arrangement job started or ended: call fw_job_take */
+    FW_CHANGED_CANVAS_REQUEST = 1 << 15,
+    FW_CHANGED_PRESENTATION = 1 << 16,
+    FW_CHANGED_DRAG = 1 << 24          /* transient drag preview; redraw only */
+};
+
+/* State parts for fw_editor_state; the JSON object has one key per requested part. */
+enum {
+    FW_PART_DOCUMENT = 1,     /* "document": field, roster, sets (with "detail"), timing marks, audio, warnings */
+    FW_PART_INSPECTOR = 2,    /* "inspector": current set, selection indices, editable, unplaced, draft */
+    FW_PART_STATUS = 4,       /* "status": message, audio status, arranging, dirty */
+    FW_PART_TOOLBAR = 8,      /* "toolbar": tool, snap, axis lock, view preferences, undo/redo names */
+    FW_PART_ALERTS = 16,      /* "alerts": alert, timing conflict with option labels, draft exit */
+    FW_PART_TOUR = 32,        /* "tour": active step */
+    FW_PART_PLAYBACK = 64,    /* "playback": playing, seconds, pulse, rate */
+    FW_PART_PREFERENCES = 128 /* "preferences": per-user values for the frontend to persist */
+};
+
+/* Frame time modes for fw_canvas_frame. */
+enum { FW_FRAME_EDITOR = 0, FW_FRAME_PULSE = 1, FW_FRAME_SECONDS = 2 };
+
+/* Pointer phases and semantic modifiers for fw_canvas_pointer. */
+enum { FW_POINTER_DOWN = 0, FW_POINTER_MOVE = 1, FW_POINTER_UP = 2, FW_POINTER_CANCEL = 3 };
+enum { FW_MOD_EXTEND_SELECTION = 1, FW_MOD_BYPASS_SNAP = 2 };
+
+#define FW_FRAME_MAGIC 0x31465746u /* "FWF1" little-endian */
+enum { FW_PERFORMER_PLACED = 1, FW_PERFORMER_MOVING = 2, FW_PERFORMER_SELECTED = 4 };
+
+typedef struct fw_frame_header {
+    uint32_t magic;           /* FW_FRAME_MAGIC */
     uint32_t size;            /* bytes written, header included */
     uint32_t performer_count; /* rows that follow, in roster order */
     uint32_t set_index;       /* last set at or before the pulse */
@@ -98,15 +139,85 @@ typedef struct fwx_frame_header {
     double pulse;
     double progress;          /* through the current move, 0...1 */
     float drag_dx, drag_dy;   /* preview offset of selected performers while dragging, meters */
-} fwx_frame_header;           /* 48 bytes */
+} fw_frame_header;            /* 48 bytes */
 
-typedef struct fwx_frame_performer {
+typedef struct fw_frame_performer {
     float x, y;               /* meters from field center; NaN unless placed */
     uint16_t color_index;     /* section palette index */
     uint8_t symbol;           /* 0 circle, 1 cross, 2 square, 3 triangle, 4 diamond, 5 slash */
-    uint8_t flags;            /* FWX_PERFORMER_* */
-} fwx_frame_performer;        /* 12 bytes */
+    uint8_t flags;            /* FW_PERFORMER_* */
+} fw_frame_performer;         /* 12 bytes */
 
+/*
+ * Opens `document` (.fieldwork bytes; length 0 creates a new show). `options` is optional JSON:
+ *   {"title":"New Show","preferences":{...values from FW_PART_PREFERENCES...}}
+ * The result buffer holds {"ok":true,"readOnly":null|"reason"}.
+ */
+FW_API int32_t fw_editor_create(const uint8_t *document, int64_t length, const uint8_t *options, int64_t options_length,
+                                uint64_t *out_editor, uint8_t **out_data, int64_t *out_length);
+FW_API void fw_editor_destroy(uint64_t editor);
+
+/*
+ * Applies one JSON intent, for example
+ *   {"type":"selectSet","index":3}   {"type":"addSet","counts":16}   {"type":"undo"}
+ *   {"type":"select","performers":[0,4],"additive":false}   {"type":"nudge","dx":1,"dy":0}
+ *   {"type":"tool","tool":"line"}   {"type":"preference","key":"alwaysShowLabels","value":true}
+ *   {"type":"play"}   {"type":"seek","seconds":12.5}   {"type":"placeSelection","shape":"arc"}
+ * Sets, performers and sections are indices. Refusals the editor reports itself (read-only,
+ * timing conflicts) arrive through FW_PART_STATUS and FW_PART_ALERTS with FW_OK; malformed
+ * intents return FW_ERR_INVALID_ARGUMENT. `out_changes` receives FW_CHANGED_* bits either way.
+ */
+FW_API int32_t fw_editor_intent(uint64_t editor, const uint8_t *json, int64_t length, uint32_t *out_changes,
+                                uint8_t **out_data, int64_t *out_length);
+/* JSON of the FW_PART_* parts in `parts`. */
+FW_API int32_t fw_editor_state(uint64_t editor, uint32_t parts, uint8_t **out_data, int64_t *out_length);
+/* Samples the playback clock; call once per displayed frame while playing. */
+FW_API int32_t fw_editor_tick(uint64_t editor, double *out_seconds, uint32_t *out_changes);
+/* .fieldwork bytes of the show; a non-zero `mark_saved` marks the editor clean. */
+FW_API int32_t fw_editor_encode(uint64_t editor, int32_t mark_saved, uint8_t **out_data, int64_t *out_length);
+/* Embeds audio in the current movement (WAV in this build). */
+FW_API int32_t fw_editor_import_audio(uint64_t editor, const uint8_t *audio, int64_t length, const uint8_t *name_utf8,
+                                      int64_t name_length, uint32_t *out_changes, uint8_t **out_data, int64_t *out_length);
+/* `buckets` min/max pairs of the movement audio's waveform; `out_count` receives the pairs written. */
+FW_API int32_t fw_editor_waveform(uint64_t editor, int32_t buckets, float *out, int32_t *out_count);
+
+/* Writes a frame into a caller-owned buffer; FW_ERR_BUFFER_TOO_SMALL reports the size needed. */
+FW_API int32_t fw_canvas_frame(uint64_t editor, uint32_t time_mode, double time, void *buffer, int64_t capacity,
+                               int64_t *out_size);
+/* Pointer at world coordinates (meters) on the current set: selection and dragging. */
+FW_API int32_t fw_canvas_pointer(uint64_t editor, uint32_t phase, double x, double y, uint32_t modifiers,
+                                 double pick_radius, uint32_t *out_changes);
+
+/*
+ * Arrangement jobs. After FW_CHANGED_JOB, fw_job_take returns the next job (0 when none).
+ * Run it with fw_job_run on a worker thread, then pass it to fw_job_commit on the editor's
+ * thread; the result applies only if the editor has not moved on. Destroy every taken job.
+ */
+FW_API int32_t fw_job_take(uint64_t editor, uint64_t *out_job);
+FW_API int32_t fw_job_run(uint64_t job);
+FW_API int32_t fw_job_cancel(uint64_t job);
+FW_API int32_t fw_job_commit(uint64_t editor, uint64_t job, uint32_t *out_changes);
+FW_API void fw_job_destroy(uint64_t job);
+
+/*
+ * W0 PREVIEW — UNSTABLE. Experimental functions for the Qt prototypes (docs/WINDOWS_PLAN.md
+ * §5, §18). They measure binary frames, cached evaluation and dragging through the bridge, and
+ * will be replaced by the ABI v2 editor surface. Do not build product code on them.
+ */
+#define FWX_ERR_BUFFER_TOO_SMALL FW_ERR_BUFFER_TOO_SMALL
+#define FWX_FRAME_MAGIC FW_FRAME_MAGIC
+
+enum { FWX_POINTER_DOWN = 0, FWX_POINTER_MOVE = 1, FWX_POINTER_UP = 2, FWX_POINTER_CANCEL = 3 };
+enum { FWX_MOD_EXTEND_SELECTION = 1, FWX_MOD_BYPASS_SNAP = 2 };
+enum { FWX_CHANGED_DOCUMENT = 1, FWX_CHANGED_SELECTION = 2, FWX_CHANGED_PREVIEW = 4 };
+enum { FWX_PERFORMER_PLACED = 1, FWX_PERFORMER_MOVING = 2, FWX_PERFORMER_SELECTED = 4 };
+
+typedef fw_frame_header fwx_frame_header;
+
+typedef fw_frame_performer fwx_frame_performer;
+
+/* An ABI v2 editor on the profiling show (SampleShow.makeLarge). */
+FW_API int32_t fwx_editor_create_fixture(int32_t performers, int32_t sets, uint64_t *out_editor);
 /* Creates the profiling show (SampleShow.makeLarge). */
 FW_API int32_t fwx_session_create_fixture(int32_t performers, int32_t sets, uint64_t *out_handle);
 /* JSON: field checkpoints, sections, performer labels/colors/symbols, sets with pulse and seconds. */

@@ -1,18 +1,159 @@
 #include "EditorBridge.hpp"
 
+#include <QCoreApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
+#include <QSaveFile>
+#include <QSettings>
+#include <QThreadPool>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 
 namespace fw::models {
 
-EditorBridge::EditorBridge(fw::Session session, QObject *parent) : QObject(parent), session_(std::move(session)) {
-    reloadInfo();
-    setCurrentSet(0);
+namespace {
+
+constexpr uint32_t kStateParts = FW_PART_INSPECTOR | FW_PART_STATUS | FW_PART_TOOLBAR | FW_PART_ALERTS;
+
+QJsonObject parse(const std::string &json) { return QJsonDocument::fromJson(QByteArray::fromStdString(json)).object(); }
+
+QString preferencesKey() { return QStringLiteral("editor/preferences"); }
+
+} // namespace
+
+EditorBridge::EditorBridge(fw::Editor editor, QString documentPath, QObject *parent)
+    : QObject(parent), editor_(std::move(editor)), documentPath_(std::move(documentPath)) {
+    const auto all = parse(editor_.state(FW_PART_DOCUMENT | FW_PART_PLAYBACK | kStateParts));
+    reloadInfo(all.value("document").toObject());
+    reloadEditorState(all);
+    const auto playback = all.value("playback").toObject();
+    setPulse(playback.value("pulse").toDouble(), playback.value("seconds").toDouble());
+}
+
+void EditorBridge::apply(uint32_t changes) {
+    if (!changes) return;
+    uint32_t parts = 0;
+    if (changes & (FW_CHANGED_DOCUMENT | FW_CHANGED_AUDIO)) parts |= FW_PART_DOCUMENT;
+    if (changes & ~uint32_t(FW_CHANGED_PLAYHEAD | FW_CHANGED_DRAG)) parts |= kStateParts;
+    if (changes & (FW_CHANGED_PLAYBACK | FW_CHANGED_PLAYHEAD | FW_CHANGED_CURRENT_SET | FW_CHANGED_DOCUMENT)) parts |= FW_PART_PLAYBACK;
+    if (changes & (FW_CHANGED_TOOL | FW_CHANGED_VIEW | FW_CHANGED_TOUR)) parts |= FW_PART_PREFERENCES;
+    if (parts) {
+        QJsonObject state;
+        try {
+            state = parse(editor_.state(parts));
+        } catch (const fw::Error &) {
+            return;
+        }
+        if (changes & FW_CHANGED_AUDIO) {
+            waveformLoaded_ = false;
+            waveform_.clear();
+        }
+        if (state.contains("document")) reloadInfo(state.value("document").toObject());
+        if (state.contains("toolbar")) reloadEditorState(state);
+        if (state.contains("playback")) {
+            const auto playback = state.value("playback").toObject();
+            const bool playing = playback.value("playing").toBool();
+            const double rate = playback.value("rate").toDouble(1);
+            setPulse(playback.value("pulse").toDouble(), playback.value("seconds").toDouble());
+            if (playing != playing_) {
+                playing_ = playing;
+                emit playingChanged();
+            }
+            if (rate != rate_) {
+                rate_ = rate;
+                emit rateChanged();
+            }
+        }
+        if (state.contains("preferences")) {
+            QSettings settings;
+            settings.setValue(preferencesKey(), QString::fromUtf8(QJsonDocument(state.value("preferences").toObject()).toJson(QJsonDocument::Compact)));
+        }
+    }
+    if (changes & ~uint32_t(FW_CHANGED_STATUS | FW_CHANGED_ALERT | FW_CHANGED_TOUR)) invalidateFrame();
+    if (changes & FW_CHANGED_JOB) runJobs();
+}
+
+void EditorBridge::reloadEditorState(const QJsonObject &state) {
+    toolbar_ = state.value("toolbar").toObject().toVariantMap();
+    inspector_ = state.value("inspector").toObject().toVariantMap();
+    alerts_ = state.value("alerts").toObject().toVariantMap();
+    const auto status = state.value("status").toObject();
+    selection_ = inspector_.value("selection").toList();
+    editable_ = inspector_.value("editable").toBool();
+    statusMessage_ = status.value("message").toString();
+    arranging_ = status.value("arranging").toBool();
+    dirty_ = status.value("dirty").toBool();
+    audioStatus_ = status.value("audio").toString();
+    const int current = inspector_.value("currentSet").toInt();
+    if (current != currentSet_) {
+        currentSet_ = current;
+        emit currentSetChanged();
+    }
+    emit editorStateChanged();
+}
+
+void EditorBridge::runJobs() {
+    while (true) {
+        fw::Job taken;
+        try {
+            taken = editor_.takeJob();
+        } catch (const fw::Error &) {
+            return;
+        }
+        if (!taken) return;
+        auto job = std::make_shared<fw::Job>(std::move(taken));
+        QPointer<EditorBridge> self(this);
+        QThreadPool::globalInstance()->start([job, self] {
+            try {
+                job->run();
+            } catch (const fw::Error &) {
+            }
+            QMetaObject::invokeMethod(qApp, [job, self] {
+                if (!self) return;
+                try {
+                    self->apply(self->editor_.commit(*job));
+                } catch (const fw::Error &) {
+                }
+            }, Qt::QueuedConnection);
+        });
+    }
+}
+
+bool EditorBridge::intent(const QVariantMap &intent) {
+    const auto json = QJsonDocument(QJsonObject::fromVariantMap(intent)).toJson(QJsonDocument::Compact).toStdString();
+    uint32_t changes = 0;
+    bool ok = true;
+    try {
+        editor_.intent(json, &changes);
+    } catch (const fw::Error &) {
+        ok = false;
+    }
+    apply(changes);
+    return ok;
+}
+
+bool EditorBridge::save() {
+    if (documentPath_.isEmpty()) return false;
+    try {
+        const auto bytes = editor_.encode(false);
+        QSaveFile file(documentPath_);
+        if (!file.open(QIODevice::WriteOnly) || file.write(reinterpret_cast<const char *>(bytes.data()), qint64(bytes.size())) != qint64(bytes.size()) ||
+            !file.commit()) {
+            statusMessage_ = QStringLiteral("Could not save %1").arg(documentPath_);
+            emit editorStateChanged();
+            return false;
+        }
+        editor_.encode(true);
+    } catch (const fw::Error &) {
+        return false;
+    }
+    apply(FW_CHANGED_STATUS);
+    return true;
 }
 
 QColor EditorBridge::sectionColor(int index) {
@@ -23,8 +164,7 @@ QColor EditorBridge::sectionColor(int index) {
     return palette[size_t(((index % 10) + 10) % 10)];
 }
 
-void EditorBridge::reloadInfo() {
-    const auto json = QJsonDocument::fromJson(QByteArray::fromStdString(session_.info())).object();
+void EditorBridge::reloadInfo(const QJsonObject &json) {
     title_ = json.value("title").toString();
     revision_ = qulonglong(json.value("revision").toDouble());
     undo_ = json.value("undo").toString();
@@ -72,16 +212,7 @@ void EditorBridge::reloadInfo() {
     warnings_ = json.value("warnings").toInt();
     const auto audio = json.value("audio");
     hasAudio_ = audio.isObject();
-    if (hasAudio_) {
-        const auto a = audio.toObject();
-        audioSeconds_ = a.value("seconds").toDouble();
-        audioStatus_ = a.value("embedded").toBool()
-            ? QStringLiteral("%1 · %2 · %3 Hz").arg(a.value("name").toString(), clockLabel(audioSeconds_)).arg(qint64(a.value("sampleRate").toDouble()))
-            : QStringLiteral("Audio missing");
-    } else {
-        audioSeconds_ = 0;
-        audioStatus_ = QStringLiteral("No audio");
-    }
+    audioSeconds_ = hasAudio_ ? audio.toObject().value("seconds").toDouble() : 0;
     rulerMarks_.clear();
     for (const auto &value : json.value("rulerMarks").toArray()) {
         const auto pair = value.toArray();
@@ -102,9 +233,6 @@ void EditorBridge::reloadInfo() {
     setSeconds_.clear();
     setLabels_.clear();
     sets_.clear();
-    const auto number = [](double v) {
-        return std::abs(v - std::round(v)) < 1e-9 ? QString::number(qint64(std::llround(v))) : QString::number(v, 'f', 2);
-    };
     for (const auto &value : json.value("sets").toArray()) {
         const auto o = value.toObject();
         const bool preset = setPulses_.empty();
@@ -113,19 +241,7 @@ void EditorBridge::reloadInfo() {
         setLabels_.push_back(o.value("label").toString());
         const QString music = o.value("music").toString();
         const double moveCounts = o.value("moveCounts").toDouble();
-        // The Mac navigator's detail line (SetRow.detail).
-        QString detail;
-        const QString move = number(moveCounts) + QStringLiteral(" counts");
-        if (countsMode_) {
-            QStringList parts = preset ? QStringList{QStringLiteral("Preset"), music}
-                                       : QStringList{QStringLiteral("Count ") + number(o.value("arrivalCount").toDouble()), move, music};
-            parts.removeAll(QString());
-            detail = parts.join(QStringLiteral(" · "));
-        } else if (preset) {
-            detail = music.isEmpty() ? QStringLiteral("Preset · count 0") : QStringLiteral("Preset · count 0 · ") + music;
-        } else {
-            detail = music.isEmpty() ? QStringLiteral("Move ") + move : QStringLiteral("Arrival %1 · move %2").arg(music, move);
-        }
+        const QString detail = o.value("detail").toString(); // the Mac navigator's SetRow.detail, from Swift
         QVariantMap row{{"label", setLabels_.back()}, {"pulse", setPulses_.back()}, {"seconds", setSeconds_.back()},
                         {"rehearsalMark", o.value("rehearsalMark").toString()}, {"measureMarker", o.value("measureMarker").toString()},
                         {"music", music}, {"moveCounts", moveCounts}, {"arrivalCount", o.value("arrivalCount").toDouble()},
@@ -142,11 +258,7 @@ void EditorBridge::reloadInfo() {
 
 void EditorBridge::setCurrentSet(int index) {
     if (index < 0 || index >= int(setPulses_.size())) return;
-    const double pulse = session_.setCurrent(index);
-    const bool changed = index != currentSet_;
-    currentSet_ = index;
-    setPulse(pulse, setSeconds_[size_t(index)]);
-    if (changed) emit currentSetChanged();
+    intent({{"type", "selectSet"}, {"index", index}});
 }
 
 void EditorBridge::setPulse(double pulse, double seconds) {
@@ -165,56 +277,30 @@ void EditorBridge::invalidateFrame() {
 
 const fw::FrameView &EditorBridge::frame() {
     if (!frame_) {
-        frame_ = session_.frame(pulse_, storage_);
+        frame_ = editor_.frame(FW_FRAME_EDITOR, 0, storage_);
         int selected = 0;
-        for (const auto &p : frame_->performers) selected += (p.flags & FWX_PERFORMER_SELECTED) ? 1 : 0;
+        for (const auto &p : frame_->performers) selected += (p.flags & FW_PERFORMER_SELECTED) ? 1 : 0;
         selectionCount_ = selected;
     }
     return *frame_;
 }
 
-fw::FrameView EditorBridge::frameAt(double pulse, int slot) { return session_.frame(pulse, slots_[slot & 1]); }
+fw::FrameView EditorBridge::frameAt(double pulse, int slot) { return editor_.frame(FW_FRAME_PULSE, pulse, slots_[slot & 1]); }
 
 void EditorBridge::setPlaying(bool playing) {
     if (playing == playing_) return;
-    playing_ = playing;
-    if (playing_) {
-        if (seconds_ >= duration_ - 1e-6) seconds_ = 0;
-        playStartSeconds_ = seconds_;
-        clock_.start();
-    } else {
-        // Pointer edits apply to the set at or before the playhead.
-        const auto it = std::upper_bound(setPulses_.begin(), setPulses_.end(), pulse_ + 1e-9);
-        const int index = int(std::max<ptrdiff_t>(0, (it - setPulses_.begin()) - 1));
-        if (index != currentSet_) {
-            currentSet_ = index;
-            session_.setCurrent(index);
-            emit currentSetChanged();
-        }
-    }
-    emit playingChanged();
+    intent({{"type", playing ? "play" : "pause"}});
 }
 
 void EditorBridge::tick() {
     if (!playing_) return;
-    double seconds = playStartSeconds_ + rate_ * clock_.nsecsElapsed() / 1e9;
-    if (seconds >= duration_) {
-        seconds = duration_;
-        setPulse(session_.locate(seconds), seconds);
-        setPlaying(false);
-        return;
+    try {
+        apply(editor_.tick());
+    } catch (const fw::Error &) {
     }
-    setPulse(session_.locate(seconds), seconds);
 }
 
-void EditorBridge::seekSeconds(double seconds) {
-    seconds = std::clamp(seconds, 0.0, duration_);
-    if (playing_) {
-        playStartSeconds_ = seconds;
-        clock_.restart();
-    }
-    setPulse(session_.locate(seconds), seconds);
-}
+void EditorBridge::seekSeconds(double seconds) { intent({{"type", "seek"}, {"seconds", std::clamp(seconds, 0.0, duration_)}}); }
 
 QString EditorBridge::clockLabel(double seconds) const {
     const qint64 millis = std::llround(std::abs(seconds) * 1000);
@@ -249,26 +335,18 @@ QString EditorBridge::moveCountLabel(double pulse, int places) const {
                                                      setLabels_[index + 1]);
 }
 
-void EditorBridge::stepSet(int delta) {
-    if (playing_) setPlaying(false);
-    setCurrentSet(std::clamp(currentSet_ + delta, 0, int(setPulses_.size()) - 1));
-}
+void EditorBridge::stepSet(int delta) { intent({{"type", "stepSet"}, {"delta", delta}}); }
 
 void EditorBridge::setRate(double rate) {
     if (rate == rate_ || rate <= 0) return;
-    if (playing_) {
-        playStartSeconds_ = seconds_;
-        clock_.restart();
-    }
-    rate_ = rate;
-    emit rateChanged();
+    intent({{"type", "rate"}, {"rate", rate}});
 }
 
 const std::vector<float> &EditorBridge::waveform() {
     if (!waveformLoaded_) {
         waveformLoaded_ = true;
         try {
-            waveform_ = session_.waveform(8192);
+            waveform_ = editor_.waveform(8192);
         } catch (const fw::Error &) {
             waveform_.clear();
         }
@@ -285,33 +363,16 @@ uint32_t EditorBridge::pointer(uint32_t phase, QPointF world, uint32_t modifiers
     if (playing_) return 0;
     uint32_t changes = 0;
     try {
-        changes = session_.pointer(phase, world.x(), world.y(), modifiers, pickRadius);
+        changes = editor_.pointer(phase, world.x(), world.y(), modifiers, pickRadius);
     } catch (const fw::Error &) {
         return 0;
     }
-    if (changes & FWX_CHANGED_DOCUMENT) reloadInfo();
-    if (changes) invalidateFrame();
+    apply(changes);
     return changes;
 }
 
-void EditorBridge::undo() {
-    try {
-        session_.dispatch(R"({"type":"undo"})");
-    } catch (const fw::Error &) {
-        return;
-    }
-    reloadInfo();
-    invalidateFrame();
-}
+void EditorBridge::undo() { intent({{"type", "undo"}}); }
 
-void EditorBridge::redo() {
-    try {
-        session_.dispatch(R"({"type":"redo"})");
-    } catch (const fw::Error &) {
-        return;
-    }
-    reloadInfo();
-    invalidateFrame();
-}
+void EditorBridge::redo() { intent({{"type", "redo"}}); }
 
 } // namespace fw::models

@@ -49,8 +49,8 @@ private:
 
 /// Rows of one binary scene frame, valid until the next frame is written into the same storage.
 struct FrameView {
-    const fwx_frame_header *header = nullptr;
-    std::span<const fwx_frame_performer> performers;
+    const fw_frame_header *header = nullptr;
+    std::span<const fw_frame_performer> performers;
 };
 
 /// One core session. Move-only; destroying it destroys the session.
@@ -89,7 +89,72 @@ private:
     uint64_t handle_ = 0;
 };
 
-/// Throws when the loaded DLL does not speak ABI version 1.
+/// What an intent, tick, pointer event or job commit changed (FW_CHANGED_* bits) and its JSON result.
+struct IntentResult {
+    uint32_t changes = 0;
+    std::string json;
+};
+
+/// An arrangement calculation taken from an editor. `run` blocks and may be called on any thread;
+/// commit it back with Editor::commit on the editor's thread. Move-only; destroying it releases it.
+class Job {
+public:
+    Job() = default;
+    explicit Job(uint64_t handle) noexcept : handle_(handle) {}
+    Job(const Job &) = delete;
+    Job &operator=(const Job &) = delete;
+    Job(Job &&other) noexcept;
+    Job &operator=(Job &&other) noexcept;
+    ~Job();
+
+    explicit operator bool() const noexcept { return handle_ != 0; }
+    uint64_t handle() const noexcept { return handle_; }
+    void run() const;
+    void cancel() const noexcept;
+
+private:
+    uint64_t handle_ = 0;
+};
+
+/// One ABI v2 editor: the shared editor controller behind a handle. Owned by the GUI thread.
+class Editor {
+public:
+    /// Opens .fieldwork bytes, or a new show when `document` is empty. `optionsJson` may carry
+    /// {"title":...,"preferences":{...}}; `openResultJson` receives {"ok":true,"readOnly":...}.
+    static Editor open(std::span<const std::byte> document, std::string_view optionsJson = {}, std::string *openResultJson = nullptr);
+    /// W0 profiling show (performers × sets).
+    static Editor fixture(int32_t performers, int32_t sets);
+
+    Editor(const Editor &) = delete;
+    Editor &operator=(const Editor &) = delete;
+    Editor(Editor &&other) noexcept;
+    Editor &operator=(Editor &&other) noexcept;
+    ~Editor();
+
+    uint64_t handle() const noexcept { return handle_; }
+
+    /// Throws fw::Error for malformed intents; the changes are still reported through `changes`.
+    IntentResult intent(std::string_view json, uint32_t *changes = nullptr);
+    std::string state(uint32_t parts);
+    uint32_t tick(double *seconds = nullptr);
+    std::vector<std::byte> encode(bool markSaved);
+    IntentResult importAudio(std::span<const std::byte> audio, std::string_view filename);
+    std::vector<float> waveform(int32_t buckets);
+
+    /// Writes a frame into `storage`, growing it when needed, and returns a view of it.
+    FrameView frame(uint32_t timeMode, double time, std::vector<std::byte> &storage);
+    uint32_t pointer(uint32_t phase, double x, double y, uint32_t modifiers, double pickRadius);
+
+    /// The next arrangement job the editor started, or an empty Job.
+    Job takeJob();
+    uint32_t commit(const Job &job);
+
+private:
+    explicit Editor(uint64_t handle) noexcept : handle_(handle) {}
+    uint64_t handle_ = 0;
+};
+
+/// Throws when the loaded DLL does not speak ABI version 2.
 void requireAbi();
 
 } // namespace fw

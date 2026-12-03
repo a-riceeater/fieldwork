@@ -1,16 +1,16 @@
 #pragma once
-// W0 adapter between QML and the core session: exposes infrequent data as properties and frames
-// to the renderers. It holds no editing rules; selection, drag and commands live in Swift. In W2
-// it is replaced by the generated adapters over ABI v2 (docs/WINDOWS_PLAN.md §6).
+// Adapter between QML and one ABI v2 editor (docs/WINDOWS_PLAN.md §6). It holds no editing rules:
+// QML sends intents, the shared Swift editor applies them, and the returned change masks say which
+// state parts to re-read. Frames go to the renderers; arrangement jobs run on the thread pool.
 
 #include "fw/core.hpp"
 
 #include <QColor>
-#include <QElapsedTimer>
 #include <QObject>
 #include <QPointF>
 #include <QString>
 #include <QVariantList>
+#include <QJsonObject>
 #include <QtQml/qqmlregistration.h>
 
 #include <optional>
@@ -71,13 +71,24 @@ class EditorBridge : public QObject {
     Q_PROPERTY(QString movementName READ movementName NOTIFY documentChanged)
     Q_PROPERTY(bool countsMode READ countsMode NOTIFY documentChanged)
     Q_PROPERTY(bool hasAudio READ hasAudio NOTIFY documentChanged)
-    Q_PROPERTY(QString audioStatus READ audioStatus NOTIFY documentChanged)
+    Q_PROPERTY(QString audioStatus READ audioStatus NOTIFY editorStateChanged)
     Q_PROPERTY(int audioPins READ audioPins NOTIFY documentChanged)
     Q_PROPERTY(int warningCount READ warningCount NOTIFY documentChanged)
     Q_PROPERTY(double rate READ rate WRITE setRate NOTIFY rateChanged)
+    // Editor state (toolbar, inspector, status and alert parts).
+    Q_PROPERTY(QVariantMap toolbar READ toolbar NOTIFY editorStateChanged)
+    Q_PROPERTY(QVariantMap inspector READ inspector NOTIFY editorStateChanged)
+    Q_PROPERTY(QVariantList selection READ selection NOTIFY editorStateChanged)
+    Q_PROPERTY(bool editable READ editable NOTIFY editorStateChanged)
+    Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY editorStateChanged)
+    Q_PROPERTY(bool arranging READ arranging NOTIFY editorStateChanged)
+    Q_PROPERTY(bool dirty READ dirty NOTIFY editorStateChanged)
+    Q_PROPERTY(QVariantMap alerts READ alerts NOTIFY editorStateChanged)
+    Q_PROPERTY(QString documentPath READ documentPath NOTIFY documentChanged)
 
 public:
-    explicit EditorBridge(fw::Session session, QObject *parent = nullptr);
+    /// `documentPath` is where save() writes; empty for an unsaved show.
+    explicit EditorBridge(fw::Editor editor, QString documentPath = {}, QObject *parent = nullptr);
 
     QString title() const { return title_; }
     int performerCount() const { return int(performers_.size()); }
@@ -104,6 +115,15 @@ public:
     int warningCount() const { return warnings_; }
     double rate() const { return rate_; }
     void setRate(double rate);
+    QVariantMap toolbar() const { return toolbar_; }
+    QVariantMap inspector() const { return inspector_; }
+    QVariantList selection() const { return selection_; }
+    bool editable() const { return editable_; }
+    QString statusMessage() const { return statusMessage_; }
+    bool arranging() const { return arranging_; }
+    bool dirty() const { return dirty_; }
+    QVariantMap alerts() const { return alerts_; }
+    QString documentPath() const { return documentPath_; }
 
     const std::vector<RulerMark> &rulerMarks() const { return rulerMarks_; }
     const std::vector<BeatMark> &beats() const { return beats_; }
@@ -118,7 +138,8 @@ public:
     const std::vector<double> &setPulses() const { return setPulses_; }
     static QColor sectionColor(int index);
 
-    /// Evaluated scene at the current pulse; re-evaluated only when something changed.
+    /// Evaluated scene the canvas shows (current set, or the playhead while playing); re-evaluated
+    /// only when something changed.
     const fw::FrameView &frame();
     /// Scene at an arbitrary pulse in separate storage (paths, ghosts). Valid until the next call
     /// with the same slot.
@@ -128,9 +149,14 @@ public:
     /// Samples the playback clock; called once per rendered frame while playing.
     void tick();
 
-    /// Pointer at world coordinates on the current set (FWX_POINTER_*); returns change bits.
+    /// Pointer at world coordinates on the current set (FW_POINTER_*); returns change bits.
     uint32_t pointer(uint32_t phase, QPointF world, uint32_t modifiers, double pickRadius);
 
+    /// Sends one intent to the editor, e.g. {"type": "addSet", "counts": 16}; see fieldwork_core.h.
+    /// Returns false when the core rejected it as malformed.
+    Q_INVOKABLE bool intent(const QVariantMap &intent);
+    /// Writes the show to documentPath; returns false (with a status message) on failure.
+    Q_INVOKABLE bool save();
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
     Q_INVOKABLE void seekSeconds(double seconds);
@@ -150,13 +176,19 @@ signals:
     void playingChanged();
     void frameChanged();
     void rateChanged();
+    void editorStateChanged();
 
 private:
-    void reloadInfo();
+    /// Re-reads the state parts `changes` names and emits the matching signals.
+    void apply(uint32_t changes);
+    void reloadInfo(const QJsonObject &json);
+    void reloadEditorState(const QJsonObject &state);
     void setPulse(double pulse, double seconds);
     void invalidateFrame();
+    void runJobs();
 
-    fw::Session session_;
+    fw::Editor editor_;
+    QString documentPath_;
     QString title_, undo_, redo_;
     qulonglong revision_ = 0;
     double duration_ = 0, totalPulses_ = 0;
@@ -178,8 +210,10 @@ private:
     int selectionCount_ = 0;
 
     bool playing_ = false;
-    QElapsedTimer clock_; // W0 stand-in; the audio clock prototype replaces it
-    double playStartSeconds_ = 0;
+    QVariantMap toolbar_, inspector_, alerts_;
+    QVariantList selection_;
+    bool editable_ = true, arranging_ = false, dirty_ = false;
+    QString statusMessage_;
 
     std::vector<std::byte> storage_;
     std::vector<std::byte> slots_[2];

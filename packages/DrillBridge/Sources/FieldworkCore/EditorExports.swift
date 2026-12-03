@@ -422,3 +422,18 @@ public func fw_job_commit(_ handle: UInt64, _ jobHandle: UInt64, _ outChanges: U
 public func fw_job_destroy(_ job: UInt64) {
     EditorRegistry.shared.removeJob(job)
 }
+
+// MARK: Preview
+
+/// An editor on the profiling show (SampleShow.makeLarge), for benchmarks. Unstable.
+@c(fwx_editor_create_fixture)
+public func fwx_editor_create_fixture(_ performers: Int32, _ sets: Int32, _ outHandle: UnsafeMutablePointer<UInt64>?) -> Int32 {
+    guard let outHandle, performers > 0, sets > 1 else { return FWStatus.invalidArgument }
+    do {
+        let show = try SampleShow.makeLarge(performers: Int(performers), sets: Int(sets))
+        outHandle.pointee = EditorRegistry.shared.insert(try BridgeEditor(document: ShowDocument(show: show), preferences: [:]))
+        return FWStatus.ok
+    } catch {
+        return FWStatus.internalError
+    }
+}

@@ -59,7 +59,7 @@ std::string_view Buffer::text() const noexcept {
 }
 
 void requireAbi() {
-    if (fw_abi_version() != 1) throw Error(FW_ERR_INTERNAL, "FieldworkCore.dll speaks ABI " + std::to_string(fw_abi_version()) + ", expected 1");
+    if (fw_abi_version() != 2) throw Error(FW_ERR_INTERNAL, "FieldworkCore.dll speaks ABI " + std::to_string(fw_abi_version()) + ", expected 2");
 }
 
 Session Session::create(std::string_view title) {
@@ -170,7 +170,149 @@ std::vector<float> Session::waveform(int32_t buckets) {
     return values;
 }
 
-static_assert(sizeof(fwx_frame_header) == 48, "fwx_frame_header must match the Swift layout");
-static_assert(sizeof(fwx_frame_performer) == 12, "fwx_frame_performer must match the Swift layout");
+// MARK: ABI v2
+
+namespace {
+
+FrameView frameView(const std::vector<std::byte> &storage) {
+    FrameView view;
+    view.header = reinterpret_cast<const fw_frame_header *>(storage.data());
+    if (view.header->magic != FW_FRAME_MAGIC) throw Error(FW_ERR_INTERNAL, "Malformed scene frame");
+    view.performers = {reinterpret_cast<const fw_frame_performer *>(storage.data() + sizeof(fw_frame_header)), view.header->performer_count};
+    return view;
+}
+
+const uint8_t *raw(std::span<const std::byte> bytes) { return reinterpret_cast<const uint8_t *>(bytes.data()); }
+
+} // namespace
+
+Job::Job(Job &&other) noexcept : handle_(std::exchange(other.handle_, 0)) {}
+
+Job &Job::operator=(Job &&other) noexcept {
+    if (this != &other) {
+        if (handle_) fw_job_destroy(handle_);
+        handle_ = std::exchange(other.handle_, 0);
+    }
+    return *this;
+}
+
+Job::~Job() {
+    if (handle_) fw_job_destroy(handle_);
+}
+
+void Job::run() const { check(fw_job_run(handle_)); }
+
+void Job::cancel() const noexcept { fw_job_cancel(handle_); }
+
+Editor Editor::open(std::span<const std::byte> document, std::string_view optionsJson, std::string *openResultJson) {
+    uint64_t handle = 0;
+    Buffer result;
+    check(fw_editor_create(raw(document), static_cast<int64_t>(document.size()), utf8(optionsJson), static_cast<int64_t>(optionsJson.size()),
+                           &handle, result.data_out(), result.length_out()),
+          &result);
+    if (openResultJson) *openResultJson = result.str();
+    return Editor(handle);
+}
+
+Editor Editor::fixture(int32_t performers, int32_t sets) {
+    uint64_t handle = 0;
+    check(fwx_editor_create_fixture(performers, sets, &handle));
+    return Editor(handle);
+}
+
+Editor::Editor(Editor &&other) noexcept : handle_(std::exchange(other.handle_, 0)) {}
+
+Editor &Editor::operator=(Editor &&other) noexcept {
+    if (this != &other) {
+        if (handle_) fw_editor_destroy(handle_);
+        handle_ = std::exchange(other.handle_, 0);
+    }
+    return *this;
+}
+
+Editor::~Editor() {
+    if (handle_) fw_editor_destroy(handle_);
+}
+
+IntentResult Editor::intent(std::string_view json, uint32_t *changes) {
+    IntentResult out;
+    Buffer result;
+    const auto status = fw_editor_intent(handle_, utf8(json), static_cast<int64_t>(json.size()), &out.changes, result.data_out(), result.length_out());
+    if (changes) *changes = out.changes;
+    check(status, &result);
+    out.json = result.str();
+    return out;
+}
+
+std::string Editor::state(uint32_t parts) {
+    Buffer result;
+    check(fw_editor_state(handle_, parts, result.data_out(), result.length_out()), &result);
+    return result.str();
+}
+
+uint32_t Editor::tick(double *seconds) {
+    uint32_t changes = 0;
+    double now = 0;
+    check(fw_editor_tick(handle_, &now, &changes));
+    if (seconds) *seconds = now;
+    return changes;
+}
+
+std::vector<std::byte> Editor::encode(bool markSaved) {
+    Buffer result;
+    check(fw_editor_encode(handle_, markSaved ? 1 : 0, result.data_out(), result.length_out()), &result);
+    const auto bytes = result.bytes();
+    return {bytes.begin(), bytes.end()};
+}
+
+IntentResult Editor::importAudio(std::span<const std::byte> audio, std::string_view filename) {
+    IntentResult out;
+    Buffer result;
+    check(fw_editor_import_audio(handle_, raw(audio), static_cast<int64_t>(audio.size()), utf8(filename), static_cast<int64_t>(filename.size()),
+                                 &out.changes, result.data_out(), result.length_out()),
+          &result);
+    out.json = result.str();
+    return out;
+}
+
+std::vector<float> Editor::waveform(int32_t buckets) {
+    std::vector<float> values(static_cast<size_t>(buckets) * 2);
+    int32_t pairs = 0;
+    check(fw_editor_waveform(handle_, buckets, values.data(), &pairs));
+    values.resize(static_cast<size_t>(pairs) * 2);
+    return values;
+}
+
+FrameView Editor::frame(uint32_t timeMode, double time, std::vector<std::byte> &storage) {
+    int64_t size = 0;
+    auto status = fw_canvas_frame(handle_, timeMode, time, storage.data(), static_cast<int64_t>(storage.size()), &size);
+    if (status == FW_ERR_BUFFER_TOO_SMALL) {
+        storage.resize(static_cast<size_t>(size));
+        status = fw_canvas_frame(handle_, timeMode, time, storage.data(), static_cast<int64_t>(storage.size()), &size);
+    }
+    check(status);
+    return frameView(storage);
+}
+
+uint32_t Editor::pointer(uint32_t phase, double x, double y, uint32_t modifiers, double pickRadius) {
+    uint32_t changes = 0;
+    check(fw_canvas_pointer(handle_, phase, x, y, modifiers, pickRadius, &changes));
+    return changes;
+}
+
+Job Editor::takeJob() {
+    uint64_t job = 0;
+    check(fw_job_take(handle_, &job));
+    return Job(job);
+}
+
+uint32_t Editor::commit(const Job &job) {
+    uint32_t changes = 0;
+    check(fw_job_commit(handle_, job.handle(), &changes));
+    return changes;
+}
+
+static_assert(sizeof(fw_frame_header) == 48, "fw_frame_header must match the Swift layout");
+static_assert(sizeof(fw_frame_performer) == 12, "fw_frame_performer must match the Swift layout");
 
 } // namespace fw

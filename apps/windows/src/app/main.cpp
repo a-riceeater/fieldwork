@@ -24,6 +24,8 @@
 
 #include <QDirIterator>
 #include <QFile>
+#include <QFileInfo>
+#include <QSettings>
 #include <QFontDatabase>
 #include <QTextStream>
 
@@ -78,19 +80,24 @@ int main(int argc, char *argv[]) {
     QGuiApplication::setFont(font);
 
     fw::requireAbi();
-    fw::Session session = [&] {
+    // Per-user editor preferences (labels, field style, ...) round-trip through the core as JSON.
+    const QString preferences = QSettings().value(QStringLiteral("editor/preferences"), QStringLiteral("{}")).toString();
+    const std::string options = "{\"preferences\":" + preferences.toStdString() + "}";
+    QString documentPath;
+    fw::Editor editor = [&] {
         if (parser.isSet(openFile)) {
             QFile file(parser.value(openFile));
             if (!file.open(QIODevice::ReadOnly)) {
                 report(QStringLiteral("cannot read %1").arg(file.fileName()));
                 std::exit(1);
             }
+            documentPath = QFileInfo(file).absoluteFilePath();
             const QByteArray bytes = file.readAll();
-            return fw::Session::open(std::as_bytes(std::span(bytes.constData(), size_t(bytes.size()))));
+            return fw::Editor::open(std::as_bytes(std::span(bytes.constData(), size_t(bytes.size()))), options);
         }
-        return fw::Session::fixture(parser.value(performers).toInt(), parser.value(sets).toInt());
+        return fw::Editor::fixture(parser.value(performers).toInt(), parser.value(sets).toInt());
     }();
-    auto *bridge = new fw::models::EditorBridge(std::move(session), &app);
+    auto *bridge = new fw::models::EditorBridge(std::move(editor), documentPath, &app);
 
     QQmlApplicationEngine engine;
     engine.setInitialProperties({{"bridge", QVariant::fromValue(bridge)},

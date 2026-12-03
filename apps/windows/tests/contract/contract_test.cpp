@@ -77,6 +77,64 @@ void dragThroughTheBridge() {
     expect(std::abs(frame.performers[0].x - x) < 1e-4, "undo restores the position");
 }
 
+void editorIntentsAndState() {
+    std::string opened;
+    auto editor = fw::Editor::open({}, R"({"title":"Editor Contract"})", &opened);
+    expect(contains(opened, "\"readOnly\":null"), "a new show is editable");
+    expect(contains(editor.state(FW_PART_DOCUMENT), "\"title\":\"Editor Contract\""), "document part has the title");
+
+    uint32_t changes = 0;
+    editor.intent(R"({"type":"addSection","name":"Trumpet","prefix":"T","count":4,"symbol":"circle"})", &changes);
+    expect(changes & FW_CHANGED_DOCUMENT, "adding a section changes the document");
+    editor.intent(R"({"type":"addSet","counts":8})", &changes);
+    expect((changes & FW_CHANGED_DOCUMENT) && (changes & FW_CHANGED_CURRENT_SET), "add set changes the document and the current set");
+    expect(contains(editor.state(FW_PART_INSPECTOR), "\"currentSet\":1"), "the new set is current");
+    expect(contains(editor.state(FW_PART_TOOLBAR), "\"canUndo\":true"), "the edit can be undone");
+
+    editor.intent(R"({"type":"preference","key":"alwaysShowLabels","value":true})", &changes);
+    expect(contains(editor.state(FW_PART_PREFERENCES), "\"FieldworkAlwaysShowLabels\":true"), "preferences reach the frontend to persist");
+
+    try {
+        editor.intent(R"({"type":"nonsense"})", &changes);
+        expect(false, "unknown intent throws");
+    } catch (const fw::Error &error) {
+        expect(error.status() == FW_ERR_INVALID_ARGUMENT, "unknown intent is an invalid argument");
+    }
+
+    const auto bytes = editor.encode(true);
+    expect(contains(editor.state(FW_PART_STATUS), "\"dirty\":false"), "encoding for save marks the editor clean");
+    auto reopened = fw::Editor::open(bytes);
+    expect(contains(reopened.state(FW_PART_DOCUMENT), "\"Trumpet\""), "reopened editor keeps the roster");
+    expect(!reopened.takeJob(), "no job is pending");
+}
+
+void editorDragAndFrames() {
+    auto editor = fw::Editor::fixture(10, 3);
+    editor.intent(R"({"type":"selectSet","index":1})");
+    std::vector<std::byte> storage;
+    auto frame = editor.frame(FW_FRAME_EDITOR, 0, storage);
+    expect(frame.header->set_index == 1 && frame.header->performer_count == 10, "frame shows the current set");
+    const double x = frame.performers[0].x, y = frame.performers[0].y;
+    const auto revision = frame.header->revision;
+
+    expect(editor.pointer(FW_POINTER_DOWN, x, y, 0, 0.5) & FW_CHANGED_SELECTION, "pointer down selects");
+    expect(editor.pointer(FW_POINTER_MOVE, x + 3, y, 0, 0.5) & FW_CHANGED_DRAG, "pointer move previews");
+    frame = editor.frame(FW_FRAME_EDITOR, 0, storage);
+    expect(frame.header->drag_dx > 2 && frame.header->revision == revision, "drag previews without committing");
+    expect(editor.pointer(FW_POINTER_UP, x + 3, y, 0, 0.5) & FW_CHANGED_DOCUMENT, "pointer up commits");
+    frame = editor.frame(FW_FRAME_EDITOR, 0, storage);
+    expect(std::abs(frame.performers[0].x - (x + 5 * 0.5715)) < 1e-3, "drag snaps to whole steps");
+    editor.intent(R"({"type":"undo"})");
+    frame = editor.frame(FW_FRAME_EDITOR, 0, storage);
+    expect(std::abs(frame.performers[0].x - x) < 1e-4, "undo restores the position");
+
+    editor.intent(R"({"type":"play"})");
+    double seconds = -1;
+    editor.tick(&seconds);
+    expect(seconds >= 0, "ticks report the playhead");
+    editor.intent(R"({"type":"pause"})");
+}
+
 void frameTimings() {
     auto session = fw::Session::fixture(350, 150);
     std::vector<std::byte> storage;
@@ -101,6 +159,8 @@ int main() {
     try {
         abiAndCommands();
         dragThroughTheBridge();
+        editorIntentsAndState();
+        editorDragAndFrames();
         frameTimings();
     } catch (const std::exception &error) {
         std::fprintf(stderr, "FAIL: unexpected exception: %s\n", error.what());
