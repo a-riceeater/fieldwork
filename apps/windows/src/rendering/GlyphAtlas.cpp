@@ -26,7 +26,7 @@ bool GlyphAtlas::ensure(const QFont &font, qreal outlineWidth, qreal dpr) {
     const int columns = 16, rows = (glyphCount + columns - 1) / columns;
     const auto character = [](int i) { return i < 95 ? QChar(32 + i) : QChar(extras[i - 95]); };
     int cellW = 0;
-    for (int i = 0; i < glyphCount; ++i) cellW = qMax(cellW, int(std::ceil(metrics.horizontalAdvance(character(i)) + 2 * pad)));
+    for (int i = 0; i < glyphCount; ++i) cellW = qMax(cellW, int(std::ceil(metrics.horizontalAdvance(QString(character(i))) + 2 * pad)));
 
     image_ = QImage(columns * cellW, rows * cellH, QImage::Format_ARGB32_Premultiplied);
     image_.fill(Qt::transparent);
@@ -49,7 +49,7 @@ bool GlyphAtlas::ensure(const QFont &font, qreal outlineWidth, qreal dpr) {
         Glyph &g = glyphs_[size_t(i)];
         g.uv = QRectF(x / image_.width(), y / image_.height(), qreal(cellW) / image_.width(), qreal(cellH) / image_.height());
         g.quad = QRectF(-pad / dpr, (-pad - metrics.ascent()) / dpr, cellW / dpr, cellH / dpr);
-        g.advance = metrics.horizontalAdvance(c) / dpr;
+        g.advance = metrics.horizontalAdvance(QString(c)) / dpr; // shaped with the font's features, as the path is
     }
     ascent_ = metrics.ascent() / dpr;
     descent_ = metrics.descent() / dpr;
