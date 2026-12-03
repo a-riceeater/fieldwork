@@ -5,7 +5,8 @@ import QtQuick
 // Windows window matches the Mac one: same colors, radii, spacing and type scale. Generated
 // from the JSON in W3; hand-written for the prototype.
 QtObject {
-    property bool dark: true
+    // The app-wide appearance (System, Light or Dark), shared by every window.
+    readonly property bool dark: App.dark
 
     // Surfaces.
     readonly property color window: dark ? "#13151B" : "#F5F6FA"
