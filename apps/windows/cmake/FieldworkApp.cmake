@@ -91,3 +91,12 @@ install(CODE "execute_process(COMMAND \"${CMAKE_COMMAND}\"
     -D \"PREFIX=\${CMAKE_INSTALL_PREFIX}\"
     -D \"ALLOWED=${FW_QT_ALLOWED}\"
     -P \"${CMAKE_CURRENT_LIST_DIR}/CheckDeployedLicenses.cmake\" COMMAND_ERROR_IS_FATAL ANY)")
+
+# Portable ZIP for W0 clean-machine tests; the signed installer comes in W6 (docs/WINDOWS_PLAN.md §15).
+set(CPACK_PACKAGE_NAME Fieldwork)
+set(CPACK_PACKAGE_VENDOR Fieldwork)
+set(CPACK_PACKAGE_FILE_NAME "Fieldwork-${PROJECT_VERSION}-windows-x64")
+set(CPACK_GENERATOR ZIP)
+set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY ON)
+set(CPACK_PACKAGE_DIRECTORY "${CMAKE_BINARY_DIR}/package")
+include(CPack)
