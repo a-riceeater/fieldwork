@@ -28,22 +28,37 @@ final class EditorExportTests: XCTestCase, EditorCalls {
         XCTAssertEqual(intent(editor, #"{"type":"nonsense"}"#).status, FWStatus.invalidArgument)
     }
 
-    func testPointerSelectsAndDragsThroughTheEditor() throws {
+    func testCanvasInputSelectsAndDragsThroughTheEditor() throws {
         let editor = makeEditor(try sampleDocument())
         defer { fw_editor_destroy(editor) }
         guard let bridge = EditorRegistry.shared.editor(editor) else { return XCTFail() }
         let performer = bridge.editor.show.performers[0]
         let start = try XCTUnwrap(bridge.editor.show.formation(bridge.editor.currentSetID)[performer.id].position)
         var changes: UInt32 = 0
-        XCTAssertEqual(fw_canvas_pointer(editor, 0, start.x, start.y, 0, 0.5, &changes), 0)
-        XCTAssertTrue(EditorChanges(rawValue: changes).contains(.selection))
+        XCTAssertEqual(fw_canvas_resize(editor, 1200, 700, &changes), 0)
+        XCTAssertEqual(changes & fwChangedView, fwChangedView, "The first size fits the field")
+        // View points with +y down, as Qt delivers them.
+        func viewPoint(_ p: Point2) -> (Double, Double) { let v = bridge.canvas.view(p); return (Double(v.x), 700 - Double(v.y)) }
+        func send(_ kind: UInt32, _ p: Point2, modifiers: UInt32 = 0, key: UInt32 = 0) -> (UInt32, Int32) {
+            let (x, y) = viewPoint(p)
+            var event = FWCanvasEventRecord(kind: kind, modifiers: modifiers, x: x, y: y, dx: 0, dy: 0, clicks: 1, key: key)
+            var changes: UInt32 = 0, handled: Int32 = 0
+            XCTAssertEqual(fw_canvas_input(editor, &event, &changes, &handled), 0)
+            return (changes, handled)
+        }
+        let origin = Point2(start.x, start.y)
+        XCTAssertTrue(EditorChanges(rawValue: send(0, origin).0).contains(.selection))
         let step = bridge.editor.show.field.stepSize
-        XCTAssertEqual(fw_canvas_pointer(editor, 1, start.x + 2.2 * step, start.y, 0, 0, &changes), 0)
-        XCTAssertEqual(changes & fwChangedDrag, fwChangedDrag)
-        XCTAssertEqual(fw_canvas_pointer(editor, 2, start.x + 2.2 * step, start.y, 0, 0, &changes), 0)
-        XCTAssertTrue(EditorChanges(rawValue: changes).contains(.document))
+        let target = origin + Point2(2 * step, 0)
+        XCTAssertEqual(send(1, target, modifiers: 4).0 & fwChangedDrag, fwChangedDrag, "Dragging previews")
+        XCTAssertTrue(EditorChanges(rawValue: send(2, target, modifiers: 4).0).contains(.document))
         let moved = try XCTUnwrap(bridge.editor.show.formation(bridge.editor.currentSetID)[performer.id].position)
-        XCTAssertEqual(moved.x - start.x, 2 * step, accuracy: 1e-9)
+        XCTAssertEqual(moved.x - start.x, 2 * step, accuracy: 1e-6)
+        XCTAssertEqual(send(7, origin, key: 6).1, 0, "Return is left to the window")
+
+        var view = [UInt8](repeating: 0, count: 40)
+        XCTAssertEqual(view.withUnsafeMutableBytes { fw_canvas_view(editor, $0.baseAddress) }, 0)
+        XCTAssertGreaterThan(view.withUnsafeBytes { $0.load(as: Double.self) }, 0, "Scale")
 
         // The frame marks the selection and has one row per performer.
         var size: Int64 = 0
@@ -57,6 +72,38 @@ final class EditorExportTests: XCTestCase, EditorCalls {
         XCTAssertEqual(rows.count, bridge.editor.show.performers.count)
         XCTAssertEqual(rows[0].flags & FWPreview.selected, FWPreview.selected)
         XCTAssertEqual(Double(rows[0].x), moved.x, accuracy: 1e-4)
+    }
+
+    func testOverlayDescribesTheBoxSelectionInViewPoints() throws {
+        let editor = makeEditor(try sampleDocument())
+        defer { fw_editor_destroy(editor) }
+        var changes: UInt32 = 0, handled: Int32 = 0
+        XCTAssertEqual(fw_canvas_resize(editor, 800, 600, &changes), 0)
+        // A press far outside the field starts a selection box.
+        var down = FWCanvasEventRecord(kind: 0, modifiers: 0, x: 4, y: 4, dx: 0, dy: 0, clicks: 1, key: 0)
+        var drag = FWCanvasEventRecord(kind: 1, modifiers: 0, x: 40, y: 30, dx: 0, dy: 0, clicks: 1, key: 0)
+        XCTAssertEqual(fw_canvas_input(editor, &down, &changes, &handled), 0)
+        XCTAssertEqual(fw_canvas_input(editor, &drag, &changes, &handled), 0)
+        XCTAssertEqual(changes & fwChangedOverlay, fwChangedOverlay)
+        var size: Int64 = 0
+        XCTAssertEqual(fw_canvas_overlay(editor, nil, 0, &size), FWPreview.bufferTooSmall)
+        var buffer = [UInt8](repeating: 0, count: Int(size))
+        XCTAssertEqual(buffer.withUnsafeMutableBytes { fw_canvas_overlay(editor, $0.baseAddress, size, &size) }, 0)
+        let (magic, total, under, over) = buffer.withUnsafeBytes {
+            ($0.load(as: UInt32.self), $0.load(fromByteOffset: 4, as: UInt32.self), $0.load(fromByteOffset: 8, as: UInt32.self), $0.load(fromByteOffset: 12, as: UInt32.self))
+        }
+        XCTAssertEqual(magic, FWPreview.overlayMagic)
+        XCTAssertEqual(Int(total), buffer.count)
+        XCTAssertGreaterThan(over, 0)
+        // The box is the last item: a rect from the press to the pointer, +y down.
+        let offset = 16 + Int(under + over - 1) * MemoryLayout<FWOverlayItem>.stride
+        let box = buffer.withUnsafeBytes { $0.load(fromByteOffset: offset, as: FWOverlayItem.self) }
+        XCTAssertEqual(MemoryLayout<FWOverlayItem>.stride, 48)
+        XCTAssertEqual(box.kind, 3)
+        XCTAssertEqual(box.x, 4, accuracy: 1e-3)
+        XCTAssertEqual(box.y, 4, accuracy: 1e-3)
+        XCTAssertEqual(box.w, 36, accuracy: 1e-3)
+        XCTAssertEqual(box.h, 26, accuracy: 1e-3)
     }
 
     func testJobsRunOnAWorkerAndCommitOnTheEditorThread() throws {

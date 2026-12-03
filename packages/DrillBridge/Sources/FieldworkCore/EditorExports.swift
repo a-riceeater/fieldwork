@@ -40,7 +40,9 @@ final class BridgeEditor: EditorDocumentHost, @unchecked Sendable {
     let extensions: [ManifestExtension]
     /// Jobs the editor started, waiting for the frontend to take and run them.
     var queuedJobs: [ArrangementJob] = []
-    var drag: (start: Point2, delta: Point2, moved: Bool)?
+    /// The shared canvas gestures; its snapshot is rebuilt lazily after the editor changes.
+    let canvas = CanvasInteraction()
+    var canvasStale = true
     /// Crash recovery: every commit is appended here until a clean close discards it.
     private(set) var journal: RecoveryJournal?
     private(set) var documentFile = ""
@@ -58,6 +60,7 @@ final class BridgeEditor: EditorDocumentHost, @unchecked Sendable {
         editor.jobRunner = { [unowned self] job in queuedJobs.append(job) }
         editor.audioLoader = { [unowned self] asset, data, generation in loadAudio(asset, data: data, generation: generation) }
         editor.host = self
+        canvas.host = editor
         documentFile = file
         if let recovery, !recovery.isEmpty { startJournal(URL(fileURLWithPath: recovery, isDirectory: true), encoded: encoded) }
         editor.loadAudioForCurrentMovement()
@@ -143,8 +146,9 @@ final class BridgeEditor: EditorDocumentHost, @unchecked Sendable {
         core.assets = editor.assets
         core.circlesOnly = editor.circlesOnly
         core.preview.selection = editor.selection
-        core.preview.dragging = drag?.moved ?? false
-        core.preview.dragDelta = drag?.moved == true ? drag!.delta : Point2(0, 0)
+        let preview = canvas.dragPreview
+        core.preview.dragging = preview != nil
+        core.preview.dragDelta = preview?.delta ?? Point2(0, 0)
     }
 
     func setIndex(_ id: SetID) -> Int { editor.setsInMovement.firstIndex { $0.id == id } ?? 0 }
@@ -218,12 +222,12 @@ func withEditor(_ handle: UInt64, _ outChanges: UnsafeMutablePointer<UInt32>?,
     defer { bridge.lock.unlock() }
     do {
         var result = try body(bridge)
-        outChanges?.pointee |= UInt32(truncatingIfNeeded: bridge.editor.takeChanges().rawValue)
+        outChanges?.pointee |= bridge.drain()
         result["ok"] = true
         emitJSON(result, outData, outLength)
         return FWStatus.ok
     } catch {
-        outChanges?.pointee |= UInt32(truncatingIfNeeded: bridge.editor.takeChanges().rawValue)
+        outChanges?.pointee |= bridge.drain()
         if let error = error as? BridgeFailure { return failure(error.status, error.message, outData, outLength) }
         if let error = error as? DrillError { return failure(FWStatus.commandFailed, error.message, outData, outLength) }
         return failure(FWStatus.commandFailed, "\(error)", outData, outLength)
@@ -350,7 +354,7 @@ public func fw_editor_tick(_ handle: UInt64, _ outSeconds: UnsafeMutablePointer<
     bridge.lock.lock(); defer { bridge.lock.unlock() }
     bridge.editor.tick()
     outSeconds?.pointee = bridge.editor.playheadSeconds
-    outChanges?.pointee = UInt32(truncatingIfNeeded: bridge.editor.takeChanges().rawValue)
+    outChanges?.pointee = bridge.drain()
     return FWStatus.ok
 }
 
@@ -362,7 +366,7 @@ public func fw_editor_encode(_ handle: UInt64, _ markSaved: Int32, _ outData: Un
     bridge.lock.lock(); defer { bridge.lock.unlock() }
     do {
         emit(try bridge.encodeForSave(markSaved: markSaved != 0), outData, outLength)
-        _ = bridge.editor.takeChanges()
+        _ = bridge.drain()
         return FWStatus.ok
     } catch let error as BridgeFailure {
         return failure(error.status, error.message, outData, outLength)
@@ -429,73 +433,6 @@ public func fw_canvas_frame(_ handle: UInt64, _ timeMode: UInt32, _ time: Double
     }
 }
 
-/// Pointer at world coordinates (meters) on the current set: click selection and dragging the selection.
-@c(fw_canvas_pointer)
-public func fw_canvas_pointer(_ handle: UInt64, _ phase: UInt32, _ x: Double, _ y: Double, _ modifiers: UInt32, _ pickRadius: Double,
-                              _ outChanges: UnsafeMutablePointer<UInt32>?) -> Int32 {
-    outChanges?.pointee = 0
-    guard let phase = FWPreview.Phase(rawValue: phase), x.isFinite, y.isFinite, pickRadius >= 0 else { return FWStatus.invalidArgument }
-    guard let bridge = EditorRegistry.shared.editor(handle) else { return FWStatus.invalidHandle }
-    bridge.lock.lock(); defer { bridge.lock.unlock() }
-    let extra = bridge.pointer(phase, at: Point2(x, y), modifiers: modifiers, pickRadius: pickRadius)
-    outChanges?.pointee = extra | UInt32(truncatingIfNeeded: bridge.editor.takeChanges().rawValue)
-    return FWStatus.ok
-}
-
-extension BridgeEditor {
-    func pointer(_ phase: FWPreview.Phase, at point: Point2, modifiers: UInt32, pickRadius: Double) -> UInt32 {
-        switch phase {
-        case .down:
-            drag = nil
-            let formation = editor.show.formation(editor.currentSetID)
-            var hit: PerformerID?
-            var best = pickRadius
-            for performer in editor.show.performers {
-                guard let position = formation[performer.id].position else { continue }
-                let d = (Point2(position.x, position.y) - point).length
-                if d <= best { best = d; hit = performer.id }
-            }
-            let additive = modifiers & FWPreview.extendSelection != 0
-            if let hit {
-                if additive || !editor.selection.contains(hit) { editor.canvasSelect([hit], additive: additive) }
-                if editor.selection.contains(hit), editor.isEditable { drag = (point, Point2(0, 0), false) }
-            } else if !additive {
-                editor.canvasClearSelection()
-            }
-            editor.focusesCanvas = true
-            return 0
-        case .move:
-            guard var current = drag else { return 0 }
-            var delta = point - current.start
-            switch editor.axisLock {
-            case .horizontal: delta = Point2(delta.x, 0)
-            case .vertical: delta = Point2(0, delta.y)
-            case .none: break
-            }
-            if editor.snapEnabled, modifiers & FWPreview.bypassSnap == 0 {
-                let step = editor.show.field.stepSize * max(editor.snapSteps, 1e-6)
-                delta = Point2((delta.x / step).rounded() * step, (delta.y / step).rounded() * step)
-            }
-            guard delta != current.delta || !current.moved else { return 0 }
-            current.delta = delta
-            current.moved = true
-            drag = current
-            return fwChangedDrag
-        case .up:
-            guard let finished = drag else { return 0 }
-            drag = nil
-            guard finished.moved else { return 0 }
-            let ids = editor.show.performers.map(\.id).filter(editor.selection.contains)
-            editor.commitMove(ids, by: finished.delta)
-            return fwChangedDrag
-        case .cancel:
-            let moved = drag?.moved ?? false
-            drag = nil
-            return moved ? fwChangedDrag : 0
-        }
-    }
-}
-
 // MARK: Arrangement jobs
 
 /// Takes the next job the editor started (0 when none). Run it with fw_job_run on a worker thread,
@@ -536,7 +473,7 @@ public func fw_job_commit(_ handle: UInt64, _ jobHandle: UInt64, _ outChanges: U
     guard job.isFinished else { return FWStatus.invalidArgument }
     bridge.lock.lock(); defer { bridge.lock.unlock() }
     bridge.editor.finish(job)
-    outChanges?.pointee = UInt32(truncatingIfNeeded: bridge.editor.takeChanges().rawValue)
+    outChanges?.pointee = bridge.drain()
     return FWStatus.ok
 }
 

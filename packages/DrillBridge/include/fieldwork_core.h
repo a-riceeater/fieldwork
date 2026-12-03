@@ -105,7 +105,10 @@ enum {
     FW_CHANGED_JOB = 1 << 14,          /* an arrangement job started or ended: call fw_job_take */
     FW_CHANGED_CANVAS_REQUEST = 1 << 15,
     FW_CHANGED_PRESENTATION = 1 << 16,
-    FW_CHANGED_DRAG = 1 << 24          /* transient drag preview; redraw only */
+    FW_CHANGED_DRAG = 1 << 24,         /* transient drag preview; redraw only */
+    FW_CHANGED_CANVAS_VIEW = 1 << 25,  /* the transform moved: re-read fw_canvas_view */
+    FW_CHANGED_OVERLAY = 1 << 26,      /* re-read fw_canvas_overlay */
+    FW_CHANGED_CURSOR = 1 << 27        /* re-read the cursor from fw_canvas_view */
 };
 
 /* State parts for fw_editor_state; the JSON object has one key per requested part. */
@@ -123,9 +126,70 @@ enum {
 /* Frame time modes for fw_canvas_frame. */
 enum { FW_FRAME_EDITOR = 0, FW_FRAME_PULSE = 1, FW_FRAME_SECONDS = 2 };
 
-/* Pointer phases and semantic modifiers for fw_canvas_pointer. */
-enum { FW_POINTER_DOWN = 0, FW_POINTER_MOVE = 1, FW_POINTER_UP = 2, FW_POINTER_CANCEL = 3 };
-enum { FW_MOD_EXTEND_SELECTION = 1, FW_MOD_BYPASS_SNAP = 2 };
+/*
+ * Canvas input (the shared CanvasInteraction): events in view points, +y down, origin top left.
+ * Modifiers are semantic: SHIFT and COMMAND (Ctrl) extend the selection, OPTION (Alt) bypasses
+ * snapping and nudges finely, PAN makes a press pan (the middle button). REPEAT marks an
+ * auto-repeated key; PRECISE a pixel-precise scroll (a touchpad) that pans instead of zooming.
+ */
+enum {
+    FW_CANVAS_POINTER_DOWN = 0, FW_CANVAS_POINTER_DRAG = 1, FW_CANVAS_POINTER_UP = 2, FW_CANVAS_POINTER_HOVER = 3,
+    FW_CANVAS_POINTER_EXIT = 4, FW_CANVAS_WHEEL = 5, FW_CANVAS_MAGNIFY = 6, FW_CANVAS_KEY_DOWN = 7, FW_CANVAS_KEY_UP = 8,
+    FW_CANVAS_CANCEL = 9
+};
+enum { FW_MOD_SHIFT = 1, FW_MOD_COMMAND = 2, FW_MOD_OPTION = 4, FW_MOD_PAN = 8, FW_MOD_REPEAT = 16, FW_MOD_PRECISE = 32 };
+enum {
+    FW_KEY_LEFT = 0, FW_KEY_RIGHT = 1, FW_KEY_UP = 2, FW_KEY_DOWN = 3, FW_KEY_ESCAPE = 4, FW_KEY_DELETE = 5,
+    FW_KEY_RETURN = 6, FW_KEY_SPACE = 7
+};
+enum {
+    FW_CANVAS_FIT_FIELD = 0, FW_CANVAS_FIT_SELECTION = 1, FW_CANVAS_ZOOM_IN = 2, FW_CANVAS_ZOOM_OUT = 3,
+    FW_CANVAS_FINISH_CURVE = 4, FW_CANVAS_CANCEL_CURVE = 5
+};
+enum { FW_CURSOR_ARROW = 0, FW_CURSOR_CROSSHAIR = 1, FW_CURSOR_POINTING_HAND = 2, FW_CURSOR_OPEN_HAND = 3, FW_CURSOR_CLOSED_HAND = 4 };
+enum { FW_VIEW_FOLLOWS_FIT = 1, FW_VIEW_CURVE_CONTROLS = 2, FW_VIEW_DRAGGING = 4 };
+
+typedef struct fw_canvas_event {
+    uint32_t kind;      /* FW_CANVAS_* */
+    uint32_t modifiers; /* FW_MOD_* */
+    double x, y;        /* view points */
+    double dx, dy;      /* wheel: points (precise) or notches, +dy away from the user; magnify: dx */
+    int32_t clicks;     /* 1 for a single click, 2 for a double click */
+    uint32_t key;       /* FW_KEY_* for key events */
+} fw_canvas_event;
+
+typedef struct fw_canvas_view {
+    double scale;              /* view points per meter */
+    double center_x, center_y; /* field point at the view's center, meters, +y toward the back sideline */
+    uint32_t cursor;           /* FW_CURSOR_* */
+    uint32_t flags;            /* FW_VIEW_* */
+    uint32_t curve_points;     /* points placed with the curve tool */
+    uint32_t reserved;
+} fw_canvas_view;
+
+/*
+ * The overlay: everything drawn besides the field and the dots, in view points (+y down).
+ * Header {magic, size, under_count, over_count}, then items; `under_count` items draw beneath the
+ * dots, the rest above. Polylines are followed by `count` x,y float pairs; text by `count` UTF-8
+ * bytes padded to 4. Colors pack role << 24 | section << 8 | alpha (0 = none); text flags hold
+ * the style; a polyline's 0x100 flag closes it. Circle and symbol radius is `w`; text size `width`.
+ */
+#define FW_OVERLAY_MAGIC 0x314F5746u /* "FWO1" little-endian */
+enum { FW_OVERLAY_POLYLINE = 1, FW_OVERLAY_CIRCLE = 2, FW_OVERLAY_RECT = 3, FW_OVERLAY_TEXT = 4, FW_OVERLAY_SYMBOL = 5 };
+enum { FW_COLOR_ACCENT = 1, FW_COLOR_INK = 2, FW_COLOR_WARNING = 3, FW_COLOR_WHITE = 4, FW_COLOR_BLACK = 5, FW_COLOR_SECTION = 6, FW_COLOR_GRAY = 7 };
+enum { FW_TEXT_REGULAR = 0, FW_TEXT_MONO = 1, FW_TEXT_ITALIC = 2, FW_TEXT_CAPTION = 3 };
+
+typedef struct fw_overlay_header {
+    uint32_t magic, size, under_count, over_count;
+} fw_overlay_header;
+
+typedef struct fw_overlay_item {
+    uint16_t kind, flags;
+    uint32_t stroke, fill;
+    float width, dash_on, dash_off;
+    float x, y, w, h;
+    uint32_t count, reserved;
+} fw_overlay_item;
 
 #define FW_FRAME_MAGIC 0x31465746u /* "FWF1" little-endian */
 enum { FW_PERFORMER_PLACED = 1, FW_PERFORMER_MOVING = 2, FW_PERFORMER_SELECTED = 4 };
@@ -184,9 +248,15 @@ FW_API int32_t fw_editor_waveform(uint64_t editor, int32_t buckets, float *out, 
 /* Writes a frame into a caller-owned buffer; FW_ERR_BUFFER_TOO_SMALL reports the size needed. */
 FW_API int32_t fw_canvas_frame(uint64_t editor, uint32_t time_mode, double time, void *buffer, int64_t capacity,
                                int64_t *out_size);
-/* Pointer at world coordinates (meters) on the current set: selection and dragging. */
-FW_API int32_t fw_canvas_pointer(uint64_t editor, uint32_t phase, double x, double y, uint32_t modifiers,
-                                 double pick_radius, uint32_t *out_changes);
+/* The canvas size in view points; the field refits while it follows the layout. */
+FW_API int32_t fw_canvas_resize(uint64_t editor, double width, double height, uint32_t *out_changes);
+/* One input event. `out_handled` is 0 for a key the canvas leaves to the window. */
+FW_API int32_t fw_canvas_input(uint64_t editor, const fw_canvas_event *event, uint32_t *out_changes, int32_t *out_handled);
+/* FW_CANVAS_FIT_FIELD ... FW_CANVAS_CANCEL_CURVE. */
+FW_API int32_t fw_canvas_command(uint64_t editor, uint32_t command, uint32_t *out_changes);
+FW_API int32_t fw_canvas_view(uint64_t editor, fw_canvas_view *out_view);
+/* Writes the overlay into a caller-owned buffer; FW_ERR_BUFFER_TOO_SMALL reports the size needed. */
+FW_API int32_t fw_canvas_overlay(uint64_t editor, void *buffer, int64_t capacity, int64_t *out_size);
 
 /*
  * Arrangement jobs. After FW_CHANGED_JOB, fw_job_take returns the next job (0 when none).
