@@ -162,6 +162,14 @@ double Session::locate(double seconds) {
     return pulse;
 }
 
+std::vector<float> Session::waveform(int32_t buckets) {
+    std::vector<float> values(static_cast<size_t>(buckets) * 2);
+    int32_t pairs = 0;
+    check(fwx_waveform(handle_, buckets, values.data(), &pairs));
+    values.resize(static_cast<size_t>(pairs) * 2);
+    return values;
+}
+
 static_assert(sizeof(fwx_frame_header) == 48, "fwx_frame_header must match the Swift layout");
 static_assert(sizeof(fwx_frame_performer) == 12, "fwx_frame_performer must match the Swift layout");
 

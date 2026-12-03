@@ -36,6 +36,17 @@ struct PerformerInfo {
     QString label;
     int colorIndex = 0;
     int symbol = 0;
+    int section = 0;
+};
+
+struct RulerMark {
+    double seconds;
+    QString label;
+};
+
+struct BeatMark {
+    double seconds;
+    int measure, beat;
 };
 
 class EditorBridge : public QObject {
@@ -56,6 +67,14 @@ class EditorBridge : public QObject {
     Q_PROPERTY(double seconds READ seconds NOTIFY pulseChanged)
     Q_PROPERTY(int selectionCount READ selectionCount NOTIFY frameChanged)
     Q_PROPERTY(bool playing READ playing WRITE setPlaying NOTIFY playingChanged)
+    Q_PROPERTY(QVariantList performers READ performerList NOTIFY documentChanged)
+    Q_PROPERTY(QString movementName READ movementName NOTIFY documentChanged)
+    Q_PROPERTY(bool countsMode READ countsMode NOTIFY documentChanged)
+    Q_PROPERTY(bool hasAudio READ hasAudio NOTIFY documentChanged)
+    Q_PROPERTY(QString audioStatus READ audioStatus NOTIFY documentChanged)
+    Q_PROPERTY(int audioPins READ audioPins NOTIFY documentChanged)
+    Q_PROPERTY(int warningCount READ warningCount NOTIFY documentChanged)
+    Q_PROPERTY(double rate READ rate WRITE setRate NOTIFY rateChanged)
 
 public:
     explicit EditorBridge(fw::Session session, QObject *parent = nullptr);
@@ -76,6 +95,21 @@ public:
     int selectionCount() { frame(); return selectionCount_; }
     bool playing() const { return playing_; }
     void setPlaying(bool playing);
+    QVariantList performerList() const { return performerList_; }
+    QString movementName() const { return movement_; }
+    bool countsMode() const { return countsMode_; }
+    bool hasAudio() const { return hasAudio_; }
+    QString audioStatus() const { return audioStatus_; }
+    int audioPins() const { return audioPins_; }
+    int warningCount() const { return warnings_; }
+    double rate() const { return rate_; }
+    void setRate(double rate);
+
+    const std::vector<RulerMark> &rulerMarks() const { return rulerMarks_; }
+    const std::vector<BeatMark> &beats() const { return beats_; }
+    /// Min/max pairs over the audio's length (decoded once), and that length in seconds.
+    const std::vector<float> &waveform();
+    double audioSeconds() const { return audioSeconds_; }
 
     const FieldInfo &field() const { return field_; }
     const std::vector<PerformerInfo> &performers() const { return performers_; }
@@ -99,6 +133,13 @@ public:
     Q_INVOKABLE void redo();
     Q_INVOKABLE void seekSeconds(double seconds);
     Q_INVOKABLE QString secondsLabel(double seconds) const;
+    /// "02:12.445", as the Mac's TimeFormat.clock.
+    Q_INVOKABLE QString clockLabel(double seconds) const;
+    /// "m178 b1" at a time, or "pre-roll" before the first beat.
+    Q_INVOKABLE QString musicLabel(double seconds) const;
+    /// "Set 61", or "6 counts · Set 80 → 81" partway through a move.
+    Q_INVOKABLE QString moveCountLabel(double pulse, int places) const;
+    Q_INVOKABLE void stepSet(int delta);
 
 signals:
     void documentChanged();
@@ -106,6 +147,7 @@ signals:
     void pulseChanged();
     void playingChanged();
     void frameChanged();
+    void rateChanged();
 
 private:
     void reloadInfo();
@@ -119,7 +161,15 @@ private:
     FieldInfo field_;
     std::vector<PerformerInfo> performers_;
     std::vector<double> setPulses_, setSeconds_;
-    QVariantList sets_, sections_;
+    QVariantList sets_, sections_, performerList_;
+    std::vector<QString> setLabels_;
+    QString movement_, audioStatus_;
+    bool countsMode_ = false, hasAudio_ = false, waveformLoaded_ = false;
+    int audioPins_ = 0, warnings_ = 0;
+    double rate_ = 1, audioSeconds_ = 0;
+    std::vector<RulerMark> rulerMarks_;
+    std::vector<BeatMark> beats_;
+    std::vector<float> waveform_;
     int currentSet_ = 0;
     double pulse_ = 0, seconds_ = 0;
     int selectionCount_ = 0;

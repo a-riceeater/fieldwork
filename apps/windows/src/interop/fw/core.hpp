@@ -81,6 +81,8 @@ public:
     double setCurrent(int32_t index);
     uint32_t pointer(uint32_t phase, double x, double y, uint32_t modifiers, double pickRadius);
     double locate(double seconds);
+    /// Min/max pairs of the movement audio's waveform over its whole length; empty without audio.
+    std::vector<float> waveform(int32_t buckets);
 
 private:
     explicit Session(uint64_t handle) noexcept : handle_(handle) {}

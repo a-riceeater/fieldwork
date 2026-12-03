@@ -1,4 +1,6 @@
 // W0 prototype entry point. Command line:
+//   --open FILE               open a .fieldwork show instead of the fixture
+//   --size WxH                initial window size in device-independent pixels
 //   --performers N --sets M   profiling fixture size (default 350 × 150)
 //   --screenshot FILE         save the window after it settles, then quit
 //   --crop X,Y,W,H            crop the screenshot (device pixels), to inspect high-DPI output 1:1
@@ -26,6 +28,8 @@
 #include <QTextStream>
 
 #include <cstdio>
+#include <cstdlib>
+#include <span>
 #include <memory>
 
 namespace {
@@ -60,7 +64,9 @@ int main(int argc, char *argv[]) {
     QCommandLineOption style("field", "Field style: 0 standard, 1 grass, 2 paper.", "N", "0");
     QCommandLineOption labels("labels", "Always show performer labels.");
     QCommandLineOption crop("crop", "Crop the screenshot to X,Y,W,H device pixels.", "RECT");
-    parser.addOptions({performers, sets, screenshot, benchmark, light, reportFile, style, labels, crop});
+    QCommandLineOption openFile("open", "Open a .fieldwork show.", "FILE");
+    QCommandLineOption size("size", "Initial window size, WxH.", "SIZE");
+    parser.addOptions({performers, sets, screenshot, benchmark, light, reportFile, style, labels, crop, openFile, size});
     parser.process(app);
     reportPath = parser.value(reportFile);
 
@@ -72,8 +78,19 @@ int main(int argc, char *argv[]) {
     QGuiApplication::setFont(font);
 
     fw::requireAbi();
-    auto *bridge = new fw::models::EditorBridge(
-        fw::Session::fixture(parser.value(performers).toInt(), parser.value(sets).toInt()), &app);
+    fw::Session session = [&] {
+        if (parser.isSet(openFile)) {
+            QFile file(parser.value(openFile));
+            if (!file.open(QIODevice::ReadOnly)) {
+                report(QStringLiteral("cannot read %1").arg(file.fileName()));
+                std::exit(1);
+            }
+            const QByteArray bytes = file.readAll();
+            return fw::Session::open(std::as_bytes(std::span(bytes.constData(), size_t(bytes.size()))));
+        }
+        return fw::Session::fixture(parser.value(performers).toInt(), parser.value(sets).toInt());
+    }();
+    auto *bridge = new fw::models::EditorBridge(std::move(session), &app);
 
     QQmlApplicationEngine engine;
     engine.setInitialProperties({{"bridge", QVariant::fromValue(bridge)},
@@ -84,6 +101,7 @@ int main(int argc, char *argv[]) {
     engine.loadFromModule("Fieldwork", "Main");
     if (engine.rootObjects().isEmpty()) return 1;
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+    if (const QStringList wh = parser.value(size).split(QLatin1Char('x')); wh.size() == 2) window->resize(wh[0].toInt(), wh[1].toInt());
 
     QObject::connect(window, &QQuickWindow::frameSwapped, window, [&startup, window] {
         static bool first = true;
