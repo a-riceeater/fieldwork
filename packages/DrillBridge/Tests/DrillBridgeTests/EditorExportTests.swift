@@ -5,44 +5,7 @@ import FieldworkEditor
 @testable import FieldworkCore
 
 /// ABI v2 editor surface, called through raw pointers as the C++ frontend calls it.
-final class EditorExportTests: XCTestCase {
-    func json(_ body: (UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>, UnsafeMutablePointer<Int64>) -> Int32) -> (Int32, [String: Any]) {
-        var data: UnsafeMutablePointer<UInt8>?
-        var length: Int64 = 0
-        let status = body(&data, &length)
-        defer { fw_buffer_free(data, length) }
-        guard let data else { return (status, [:]) }
-        return (status, (try? JSONSerialization.jsonObject(with: Data(bytes: data, count: Int(length)))) as? [String: Any] ?? [:])
-    }
-
-    func makeEditor(_ document: Data = Data(), options: String = "{}") -> UInt64 {
-        var handle: UInt64 = 0
-        let opts = Array(options.utf8)
-        let result = document.withUnsafeBytes { raw in
-            json { fw_editor_create(raw.bindMemory(to: UInt8.self).baseAddress, Int64(document.count), opts, Int64(opts.count), &handle, $0, $1) }
-        }
-        XCTAssertEqual(result.0, 0, "\(result.1)")
-        return handle
-    }
-
-    @discardableResult
-    func intent(_ handle: UInt64, _ text: String) -> (status: Int32, changes: EditorChanges, result: [String: Any]) {
-        let bytes = Array(text.utf8)
-        var changes: UInt32 = 0
-        let (status, result) = json { fw_editor_intent(handle, bytes, Int64(bytes.count), &changes, $0, $1) }
-        return (status, EditorChanges(rawValue: changes), result)
-    }
-
-    func state(_ handle: UInt64, _ parts: UInt32) -> [String: Any] {
-        let (status, result) = json { fw_editor_state(handle, parts, $0, $1) }
-        XCTAssertEqual(status, 0)
-        return result
-    }
-
-    func sampleDocument() throws -> Data {
-        try DocumentCodec.encode(ShowDocument(show: try SampleShow.make()))
-    }
-
+final class EditorExportTests: XCTestCase, EditorCalls {
     func testSetIntentsReportChangesAndUpdateState() throws {
         let editor = makeEditor(try sampleDocument())
         defer { fw_editor_destroy(editor) }
@@ -149,5 +112,47 @@ final class EditorExportTests: XCTestCase {
         XCTAssertEqual((state(editor, FWPart.status)["status"] as! [String: Any])["dirty"] as? Bool, false)
         XCTAssertEqual(try DocumentCodec.decode(bytes).show.title, "Saved Show")
         XCTAssertEqual(fw_editor_intent(9_999, nil, 0, nil, nil, nil), FWStatus.invalidArgument)
+    }
+}
+
+/// Raw-pointer calls shared by the ABI v2 tests.
+protocol EditorCalls {}
+
+extension EditorCalls {
+    func json(_ body: (UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>, UnsafeMutablePointer<Int64>) -> Int32) -> (Int32, [String: Any]) {
+        var data: UnsafeMutablePointer<UInt8>?
+        var length: Int64 = 0
+        let status = body(&data, &length)
+        defer { fw_buffer_free(data, length) }
+        guard let data else { return (status, [:]) }
+        return (status, (try? JSONSerialization.jsonObject(with: Data(bytes: data, count: Int(length)))) as? [String: Any] ?? [:])
+    }
+
+    func makeEditor(_ document: Data = Data(), options: String = "{}") -> UInt64 {
+        var handle: UInt64 = 0
+        let opts = Array(options.utf8)
+        let result = document.withUnsafeBytes { raw in
+            json { fw_editor_create(raw.bindMemory(to: UInt8.self).baseAddress, Int64(document.count), opts, Int64(opts.count), &handle, $0, $1) }
+        }
+        XCTAssertEqual(result.0, 0, "\(result.1)")
+        return handle
+    }
+
+    @discardableResult
+    func intent(_ handle: UInt64, _ text: String) -> (status: Int32, changes: EditorChanges, result: [String: Any]) {
+        let bytes = Array(text.utf8)
+        var changes: UInt32 = 0
+        let (status, result) = json { fw_editor_intent(handle, bytes, Int64(bytes.count), &changes, $0, $1) }
+        return (status, EditorChanges(rawValue: changes), result)
+    }
+
+    func state(_ handle: UInt64, _ parts: UInt32) -> [String: Any] {
+        let (status, result) = json { fw_editor_state(handle, parts, $0, $1) }
+        XCTAssertEqual(status, 0)
+        return result
+    }
+
+    func sampleDocument() throws -> Data {
+        try DocumentCodec.encode(ShowDocument(show: try SampleShow.make()))
     }
 }

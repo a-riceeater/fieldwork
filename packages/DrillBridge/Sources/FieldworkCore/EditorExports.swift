@@ -30,7 +30,7 @@ enum FWFrameTime: UInt32 {
 /// The transient drag preview bit, beside the `EditorChanges` bits.
 let fwChangedDrag: UInt32 = 1 << 24
 
-final class BridgeEditor: @unchecked Sendable {
+final class BridgeEditor: EditorDocumentHost, @unchecked Sendable {
     let lock = NSLock()
     let editor: EditorController
     let preferences: MemoryPreferences
@@ -41,8 +41,12 @@ final class BridgeEditor: @unchecked Sendable {
     /// Jobs the editor started, waiting for the frontend to take and run them.
     var queuedJobs: [ArrangementJob] = []
     var drag: (start: Point2, delta: Point2, moved: Bool)?
+    /// Crash recovery: every commit is appended here until a clean close discards it.
+    private(set) var journal: RecoveryJournal?
+    private(set) var documentFile = ""
 
-    init(document: ShowDocument, preferences: [String: Any]) throws {
+    /// `encoded` is the document's bytes when it was just read, so the journal need not encode it again.
+    init(document: ShowDocument, preferences: [String: Any], recovery: String? = nil, file: String = "", encoded: Data? = nil) throws {
         self.preferences = MemoryPreferences(values: preferences)
         extensionMembers = document.extensionMembers
         extensions = document.extensions
@@ -52,8 +56,64 @@ final class BridgeEditor: @unchecked Sendable {
         core = BridgeSession(sharing: session, assets: document.assets)
         editor.jobRunner = { [unowned self] job in queuedJobs.append(job) }
         editor.audioLoader = { [unowned self] asset, data, generation in loadAudio(asset, data: data, generation: generation) }
+        editor.host = self
+        documentFile = file
+        if let recovery, !recovery.isEmpty { startJournal(URL(fileURLWithPath: recovery, isDirectory: true), encoded: encoded) }
         editor.loadAudioForCurrentMovement()
         _ = editor.takeChanges()
+    }
+
+    func startJournal(_ directory: URL, encoded: Data?) {
+        let journal = RecoveryJournal(directory: directory)
+        do {
+            if let encoded {
+                try journal.begin(encodedBase: encoded)
+            } else {
+                try journal.begin(base: ShowDocument(show: editor.show, assets: editor.assets, extensionMembers: extensionMembers, extensions: extensions))
+            }
+            RecoveryStore.writeOrigin(file: documentFile, title: editor.show.title, in: directory)
+            self.journal = journal
+        } catch {
+            self.journal = nil
+            editor.statusMessage = "Crash recovery is unavailable: \(error.localizedDescription)"
+        }
+    }
+
+    func setDocumentFile(_ path: String) {
+        documentFile = path
+        if let journal { RecoveryStore.writeOrigin(file: path, title: editor.show.title, in: journal.directory) }
+    }
+
+    /// Ends crash recovery on a clean close.
+    func discardJournal() {
+        journal?.discard()
+        journal = nil
+    }
+
+    func didCommit(_ event: CommitEvent) {
+        do { try journal?.append(event) } catch {
+            editor.statusMessage = "Recovery journal unavailable: \(error.localizedDescription)"
+        }
+    }
+
+    func recordAsset(path: String, data: Data) {
+        try? journal?.recordAsset(path: path, data: data)
+    }
+
+    /// Bytes for saving, checked by decoding them again; with `markSaved` the editor becomes clean
+    /// and the journal restarts from these bytes.
+    func encodeForSave(markSaved: Bool) throws -> Data {
+        if let reason = editor.readOnlyReason { throw BridgeFailure(status: FWStatus.commandFailed, message: "This show is read-only. \(reason)") }
+        let document = ShowDocument(show: editor.show, assets: editor.assets, extensionMembers: extensionMembers, extensions: extensions)
+        let data = try DocumentCodec.encode(document)
+        // Never hand the frontend bytes that cannot be read back.
+        _ = try DocumentCodec.decode(data)
+        if markSaved {
+            editor.session.markSaved()
+            editor.recoveredBanner = nil
+            if let directory = journal?.directory { startJournal(directory, encoded: data) }
+        }
+        return data
     }
 
     /// Decodes WAV here; MP3 waits for the Windows Media Foundation adapter.
@@ -170,25 +230,74 @@ public func fw_editor_create(_ document: UnsafePointer<UInt8>?, _ length: Int64,
     }
     outHandle.pointee = 0
     let settings = (optionBytes.isEmpty ? nil : try? JSONSerialization.jsonObject(with: optionBytes)) as? [String: Any] ?? [:]
-    let showDocument: ShowDocument
     do {
-        if data.isEmpty {
-            let title = settings["title"] as? String ?? ""
-            showDocument = ShowDocument(show: try Show.makeNew(title: title.isEmpty ? "Untitled Show" : title))
-        } else {
-            showDocument = try DocumentCodec.decode(data)
-        }
-    } catch {
-        return failure(FWStatus.decodeFailed, (error as? DrillError)?.message ?? "\(error)", outData, outLength)
-    }
-    do {
-        let editor = try BridgeEditor(document: showDocument, preferences: settings["preferences"] as? [String: Any] ?? [:])
+        let (editor, readOnly) = try makeBridgeEditor(data, settings, progress: nil)
         outHandle.pointee = EditorRegistry.shared.insert(editor)
-        emitJSON(["ok": true, "readOnly": showDocument.readOnlyReason ?? NSNull()], outData, outLength)
+        emitJSON(["ok": true, "readOnly": readOnly ?? NSNull()], outData, outLength)
         return FWStatus.ok
+    } catch let error as BridgeFailure {
+        return failure(error.status, error.message, outData, outLength)
     } catch {
         return failure(FWStatus.internalError, "\(error)", outData, outLength)
     }
+}
+
+/// Opens document bytes, or builds a new show from `options` ("newShow", "sample" or "title").
+/// `progress` receives FWOpenStage values and the fraction through each.
+func makeBridgeEditor(_ data: Data, _ options: [String: Any], progress: ((FWOpenStage, Double) -> Void)?) throws -> (BridgeEditor, String?) {
+    let showDocument: ShowDocument
+    var encoded: Data?
+    do {
+        if !data.isEmpty {
+            showDocument = try DocumentCodec.decode(data) { stage, fraction in
+                switch stage {
+                case .unpacking: progress?(.verifying, 0)
+                case .verifying: progress?(.verifying, fraction)
+                case .loadingShow: progress?(.loadingDrill, fraction)
+                }
+            }
+            encoded = data
+        } else if let template = options["newShow"] as? [String: Any] {
+            showDocument = ShowDocument(show: try showTemplate(template).build())
+        } else if options["sample"] as? Bool == true {
+            showDocument = ShowDocument(show: try SampleShow.make())
+        } else {
+            let title = options["title"] as? String ?? ""
+            showDocument = ShowDocument(show: try Show.makeNew(title: title.isEmpty ? "Untitled Show" : title))
+        }
+    } catch let error as BridgeFailure {
+        throw error
+    } catch {
+        throw BridgeFailure(status: FWStatus.decodeFailed, message: (error as? DrillError)?.message ?? "\(error)")
+    }
+    progress?(.recovery, 0)
+    let editor = try BridgeEditor(document: showDocument, preferences: options["preferences"] as? [String: Any] ?? [:],
+                                  recovery: options["recoveryDirectory"] as? String, file: options["file"] as? String ?? "", encoded: encoded)
+    progress?(.preparing, 1)
+    return (editor, showDocument.readOnlyReason)
+}
+
+/// The New Show flow's choices as JSON: {"title","field","sections":[{"name","prefix","count"}],
+/// "numerator","denominator","bpm","measures","countingMode","setCount","countsPerSet"}.
+func showTemplate(_ json: [String: Any]) throws -> ShowTemplate {
+    var template = ShowTemplate()
+    if let title = json["title"] as? String { template.title = title }
+    if let raw = json["field"] as? String {
+        guard let field = Field.Preset(rawValue: raw) else { throw BridgeFailure(status: FWStatus.invalidArgument, message: "Unknown field \(raw).") }
+        template.field = field
+    }
+    if let sections = json["sections"] as? [[String: Any]] {
+        template.sections = sections.map { ShowTemplate.Section(name: $0["name"] as? String ?? "", prefix: $0["prefix"] as? String ?? "",
+                                                                count: ($0["count"] as? NSNumber)?.intValue ?? 0) }
+    }
+    if let v = json["numerator"] as? NSNumber { template.numerator = min(max(v.intValue, 1), 15) }
+    if let v = json["denominator"] as? NSNumber, [2, 4, 8].contains(v.intValue) { template.denominator = v.intValue }
+    if let v = json["bpm"] as? NSNumber, v.doubleValue.isFinite, v.doubleValue > 0 { template.bpm = min(max(v.doubleValue, 20), 400) }
+    if let v = json["measures"] as? NSNumber { template.measures = min(max(v.intValue, 1), 999) }
+    if let raw = json["countingMode"] as? String, let mode = CountingMode(rawValue: raw) { template.countingMode = mode }
+    if let v = json["setCount"] as? NSNumber { template.setCount = min(max(v.intValue, 1), 40) }
+    if let v = json["countsPerSet"] as? NSNumber { template.countsPerSet = min(max(v.intValue, 1), 64) }
+    return template
 }
 
 @c(fw_editor_destroy)
@@ -198,6 +307,7 @@ public func fw_editor_destroy(_ handle: UInt64) {
     bridge.editor.cancelArrangement()
     bridge.queuedJobs.forEach { $0.cancel() }
     bridge.queuedJobs = []
+    bridge.discardJournal()
     bridge.lock.unlock()
     EditorRegistry.shared.removeEditor(handle)
 }
@@ -240,13 +350,13 @@ public func fw_editor_encode(_ handle: UInt64, _ markSaved: Int32, _ outData: Un
     guard let bridge = EditorRegistry.shared.editor(handle) else { return failure(FWStatus.invalidHandle, "Unknown editor handle.", outData, outLength) }
     bridge.lock.lock(); defer { bridge.lock.unlock() }
     do {
-        let document = ShowDocument(show: bridge.editor.show, assets: bridge.editor.assets,
-                                    extensionMembers: bridge.extensionMembers, extensions: bridge.extensions)
-        emit(try DocumentCodec.encode(document), outData, outLength)
-        if markSaved != 0 { bridge.editor.session.markSaved() }
+        emit(try bridge.encodeForSave(markSaved: markSaved != 0), outData, outLength)
+        _ = bridge.editor.takeChanges()
         return FWStatus.ok
+    } catch let error as BridgeFailure {
+        return failure(error.status, error.message, outData, outLength)
     } catch {
-        return failure(FWStatus.internalError, "\(error)", outData, outLength)
+        return failure(FWStatus.internalError, "The show could not be saved: \(error)", outData, outLength)
     }
 }
 

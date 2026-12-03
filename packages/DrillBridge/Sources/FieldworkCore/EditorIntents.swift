@@ -33,6 +33,8 @@ extension BridgeEditor {
         case "undo": e.undo()
         case "redo": e.redo()
         case "renameShow": e.perform(.renameShow(try value(intent, "title", as: String.self)))
+        case "documentFile": setDocumentFile(try value(intent, "path", as: String.self))
+        case "dismissRecovered": e.recoveredBanner = nil
 
         // Sets
         case "selectSet": e.selectSet(try setID(try value(intent, "index", as: Int.self)))
@@ -196,7 +198,8 @@ extension BridgeEditor {
         }
         if parts & FWPart.status != 0 {
             out["status"] = ["message": null(e.statusMessage), "audio": e.audioStatus, "arranging": e.isArranging,
-                             "revision": e.revision, "dirty": e.session.isDirty] as [String: Any]
+                             "revision": e.revision, "dirty": e.session.isDirty, "recovered": null(e.recoveredBanner),
+                             "readOnly": null(e.readOnlyReason), "title": e.show.title, "journal": journal != nil] as [String: Any]
         }
         if parts & FWPart.toolbar != 0 {
             out["toolbar"] = [
