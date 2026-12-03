@@ -19,10 +19,11 @@ Window {
 
     Connections {
         target: App
-        function onNewShowRequested() { root.startNewShow() }
+        function onNewShowRequested(step) { root.startNewShow(step) }
     }
-    function startNewShow() {
+    function startNewShow(step) {
         newShow.reset()
+        newShow.step = step || 0
         creating = true
     }
 
@@ -65,7 +66,9 @@ Window {
             ColumnLayout {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: 34
+                Layout.fillWidth: false
                 Layout.preferredWidth: 340
+                Layout.maximumWidth: 340
                 spacing: 8
                 Tile { iconName: "plus"; heading: "Create Show"; detail: "Pick a field, your ensemble and music"; shortcut: "Ctrl+N"; onClicked: root.startNewShow() }
                 Tile { iconName: "folder"; heading: "Open Show…"; detail: "Continue a .fieldwork show"; shortcut: "Ctrl+O"; onClicked: openDialog.open() }

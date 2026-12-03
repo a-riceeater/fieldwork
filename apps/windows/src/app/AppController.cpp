@@ -29,7 +29,9 @@ AppController::AppController(QQmlEngine *engine, QObject *parent) : QObject(pare
     const QString mode = settings_.value(QStringLiteral("FieldworkAppearance"), QStringLiteral("system")).toString();
     for (int i = 0; i < 3; ++i)
         if (mode == QLatin1String(kAppearance[i])) appearance_ = i;
-    recoveryRoot_ = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)).filePath(QStringLiteral("Recovery"));
+    const QString profile = qEnvironmentVariable("FIELDWORK_PROFILE");
+    const QString data = profile.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) : profile;
+    recoveryRoot_ = QDir(data).filePath(QStringLiteral("Recovery"));
     try {
         catalog_ = QJsonDocument::fromJson(QByteArray::fromStdString(fw::catalog())).object().toVariantMap();
     } catch (const fw::Error &) {
@@ -103,7 +105,12 @@ void AppController::showWelcome(bool newShow) {
     welcome_->show();
     welcome_->raise();
     welcome_->requestActivate();
-    if (newShow) emit newShowRequested();
+    if (newShow) emit newShowRequested(0);
+}
+
+void AppController::showNewShow(int step) {
+    showWelcome();
+    emit newShowRequested(step);
 }
 
 DocumentController *AppController::makeDocument() {
@@ -263,7 +270,10 @@ void AppController::recover(const QString &directory) {
     auto *document = makeDocument();
     try {
         const std::string options = document->editorOptions(preferencesJson());
-        document->adopt(fw::restoreRecovery(directory.toStdString(), options));
+        std::string result;
+        auto editor = fw::restoreRecovery(directory.toStdString(), options, &result);
+        document->setSuggestedPath(QJsonDocument::fromJson(QByteArray::fromStdString(result)).object().value("file").toString());
+        document->adopt(std::move(editor));
     } catch (const fw::Error &e) {
         std::erase(documents_, QPointer<DocumentController>(document));
         delete document;

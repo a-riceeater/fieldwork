@@ -55,6 +55,8 @@ public:
     void scanRecovery();
 
     Q_INVOKABLE void showWelcome(bool newShow = false);
+    /// Shows the New Show flow at `step` (screenshots).
+    void showNewShow(int step);
     /// Builds a show from the New Show flow's choices; `audio` is imported once it opens.
     Q_INVOKABLE void createShow(const QVariantMap &choices, const QUrl &audio);
     Q_INVOKABLE void openSample();
@@ -85,7 +87,7 @@ signals:
     void appearanceChanged();
     void recoveriesChanged();
     void documentsChanged();
-    void newShowRequested();
+    void newShowRequested(int step);
 
 private:
     DocumentController *makeDocument();

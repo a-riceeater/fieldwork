@@ -1,5 +1,6 @@
 // Fieldwork for Windows. With no arguments it offers crash recovery and shows the Welcome window;
-// a file argument (Explorer's Open) opens that show. Development options:
+// a file argument (Explorer's Open) opens that show. FIELDWORK_PROFILE=DIR keeps settings and
+// crash recovery in DIR instead of %APPDATA%. Development options:
 //   --open FILE               open a .fieldwork show (screenshots and benchmarks use it)
 //   --size WxH                initial window size in device-independent pixels
 //   --performers N --sets M   profiling fixture size (default 350 × 150), used without --open
@@ -10,6 +11,7 @@
 //   --field 0|1|2|3           default, grass, paper or textured grass field (Qt reserves --style)
 //   --labels                  always show performer labels
 //   --welcome                 screenshot the Welcome window instead of an editor
+//   --new-show STEP           screenshot the New Show flow at step 0–3
 //   --report FILE             append startup and benchmark lines to FILE (a GUI-subsystem
 //                             process has no reliable stdout)
 
@@ -29,6 +31,7 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFontDatabase>
+#include <QSettings>
 #include <QTextStream>
 
 #include <algorithm>
@@ -56,6 +59,11 @@ int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("Fieldwork"));
     QGuiApplication::setOrganizationName(QStringLiteral("Fieldwork"));
+    // Settings live in %APPDATA%\Fieldwork\Fieldwork.ini (docs/WINDOWS_PLAN.md §10). FIELDWORK_PROFILE
+    // points settings and crash recovery elsewhere, for automated runs.
+    QSettings::setDefaultFormat(QSettings::IniFormat);
+    if (const QString profile = qEnvironmentVariable("FIELDWORK_PROFILE"); !profile.isEmpty())
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, profile);
 
     QCommandLineParser parser;
     parser.addHelpOption();
@@ -71,7 +79,8 @@ int main(int argc, char *argv[]) {
     QCommandLineOption openFile("open", "Open a .fieldwork show.", "FILE");
     QCommandLineOption size("size", "Initial window size, WxH.", "SIZE");
     QCommandLineOption welcome("welcome", "Screenshot the Welcome window.");
-    parser.addOptions({performers, sets, screenshot, benchmark, light, reportFile, style, labels, crop, openFile, size, welcome});
+    QCommandLineOption newShow("new-show", "Screenshot the New Show flow at STEP.", "STEP");
+    parser.addOptions({performers, sets, screenshot, benchmark, light, reportFile, style, labels, crop, openFile, size, welcome, newShow});
     parser.addPositionalArgument("file", "A .fieldwork show to open.", "[file]");
     parser.process(app);
     reportPath = parser.value(reportFile);
@@ -92,7 +101,7 @@ int main(int argc, char *argv[]) {
     if (parser.isSet(light)) controller.setSessionAppearance(1);
 
     const bool scripted = parser.isSet(screenshot) || parser.isSet(benchmark) || parser.isSet(openFile);
-    if (!scripted || parser.isSet(welcome)) {
+    if (!scripted || parser.isSet(welcome) || parser.isSet(newShow)) {
         controller.scanRecovery();
         if (!parser.positionalArguments().isEmpty()) controller.openPath(parser.positionalArguments().first());
         else controller.showWelcome();
@@ -100,7 +109,10 @@ int main(int argc, char *argv[]) {
 
     QQuickWindow *window = nullptr;
     fw::models::EditorBridge *bridge = nullptr;
-    if (parser.isSet(welcome)) {
+    if (parser.isSet(newShow)) {
+        controller.showNewShow(parser.value(newShow).toInt());
+        window = controller.welcomeWindow();
+    } else if (parser.isSet(welcome)) {
         window = controller.welcomeWindow();
     } else if (scripted) {
         fw::app::DocumentController *document = parser.isSet(openFile)

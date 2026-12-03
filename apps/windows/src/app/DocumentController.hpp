@@ -72,6 +72,8 @@ public:
     Q_INVOKABLE bool saveAs(const QUrl &file);
     /// Where Save As starts: beside the file, or in Documents under the show's name.
     Q_INVOKABLE QUrl suggestedSaveUrl() const;
+    /// Where a recovered show came from, offered by Save As.
+    void setSuggestedPath(const QString &path) { suggestedPath_ = path; }
     /// Discards unsaved changes by reading the file again.
     Q_INVOKABLE void revert();
 
@@ -92,7 +94,7 @@ private:
     void finishOpen();
     void setBridge(fw::Editor editor);
 
-    QString recoveryRoot_, path_, preferences_;
+    QString recoveryRoot_, path_, preferences_, suggestedPath_;
     ExclusiveFile file_;
     QPointer<models::EditorBridge> bridge_;
     QPointer<QQuickWindow> window_;

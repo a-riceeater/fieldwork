@@ -292,7 +292,9 @@ Rectangle {
                           : "Sets line up with measures of the music, so tempo and meter changes carry through."
                 }
                 ColumnLayout {
+                    Layout.fillWidth: false
                     Layout.preferredWidth: 340
+                    Layout.maximumWidth: 340
                     spacing: 8
                     FwNumberField {
                         visible: flow.countingMode === "measures"
@@ -351,7 +353,9 @@ Rectangle {
                 spacing: 12
                 Heading { text: "Start with some sets" }
                 ColumnLayout {
+                    Layout.fillWidth: false
                     Layout.preferredWidth: 340
+                    Layout.maximumWidth: 340
                     spacing: 8
                     FwNumberField {
                         label: "Sets"

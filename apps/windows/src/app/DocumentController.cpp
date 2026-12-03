@@ -227,6 +227,7 @@ bool DocumentController::saveAs(const QUrl &file) {
 
 QUrl DocumentController::suggestedSaveUrl() const {
     if (!path_.isEmpty()) return QUrl::fromLocalFile(path_);
+    if (!suggestedPath_.isEmpty()) return QUrl::fromLocalFile(suggestedPath_);
     QString name = displayName();
     for (const QChar c : QStringLiteral("<>:\"/\\|?*")) name.replace(c, QLatin1Char('-'));
     const QDir documents(QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation));
