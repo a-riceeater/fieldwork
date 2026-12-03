@@ -218,7 +218,7 @@ extension BridgeEditor {
                 "wholeCountsOnly": e.wholeCountsOnly, "circlesOnly": e.circlesOnly, "alwaysShowLabels": e.alwaysShowLabels,
                 "showsAllPaths": e.showsAllPaths, "fieldStyle": e.fieldStyle.rawValue, "labelPlacement": e.labelPlacement.rawValue,
                 "canUndo": e.canUndo, "canRedo": e.canRedo, "undoName": null(e.undoName), "redoName": null(e.redoName),
-                "editable": e.isEditable, "drafting": e.draft != nil,
+                "editable": e.isEditable, "drafting": e.draft != nil, "focusesCanvas": e.focusesCanvas,
             ] as [String: Any]
         }
         if parts & FWPart.alerts != 0 {
@@ -230,7 +230,7 @@ extension BridgeEditor {
                      switch option {
                      case .replaceAnchor(let id): return "Replace pin \(pending.anchorLabels[id] ?? "")".trimmingCharacters(in: .whitespaces)
                      case .releaseAnchor(let id): return "Release pin \(pending.anchorLabels[id] ?? "")".trimmingCharacters(in: .whitespaces)
-                     case .fitBetweenAnchors: return "Fit between pins"
+                     case .fitBetweenAnchors: return "Fit the interval between pins (keep both pins)"
                      case .cancel: return "Cancel"
                      }
                  }]
@@ -240,7 +240,7 @@ extension BridgeEditor {
         if parts & FWPart.tour != 0 {
             let tour = e.tour
             out["tour"] = ["active": tour.isActive, "canGoBack": tour.canGoBack, "index": tour.progress.stepIndex, "count": tour.steps.count,
-                           "step": tour.currentStep.map { ["id": $0.id, "target": $0.targetID, "title": $0.title, "body": $0.body] } ?? NSNull()] as [String: Any]
+                           "step": tour.currentStep.map { ["id": $0.id, "target": $0.targetID, "title": $0.title, "body": $0.body, "fallback": $0.fallback] } ?? NSNull()] as [String: Any]
         }
         if parts & FWPart.context != 0 { out["context"] = contextState() }
         if parts & FWPart.playback != 0 {
