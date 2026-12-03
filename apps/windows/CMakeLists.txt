@@ -26,5 +26,5 @@ add_test(NAME contract COMMAND fw_contract_test)
 
 option(FW_BUILD_APP "Build the Qt application" ON)
 if(FW_BUILD_APP)
-    add_subdirectory(src)
+    include(cmake/FieldworkApp.cmake)
 endif()
