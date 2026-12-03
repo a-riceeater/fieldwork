@@ -1,5 +1,23 @@
 # Progress log
 
+## 2026-12-02: Windows frontend moves to Qt Quick
+
+Documentation only; no code changed. The Windows app is now planned as a Qt 6 Qt Quick/QML
+frontend with a thin C++ adapter over a new shared Swift package, `FieldworkEditor`, through an
+editor-level C ABI v2. This replaces the WinUI 3/C# plan. Entries below that mention WinUI or C#
+describe the plan at the time they were written.
+
+- [WINDOWS_PLAN.md](WINDOWS_PLAN.md): decisions, architecture, Qt version and LGPLv3 module
+  allowlist, the `FieldworkEditor` extraction, ABI v2, scene-graph field and timeline renderers,
+  audio (Media Foundation + WASAPI), design system, packaging and phases W0–W6.
+- [PARITY.md](PARITY.md): every Mac feature with its layer and acceptance criterion, the keyboard
+  shortcut mapping and the planned features both platforms will share.
+- ARCHITECTURE, DESIGN, RESEARCH, AGENT_PROMPT, README and THIRD_PARTY_NOTICES now describe one
+  direction. Also corrected: the DESIGN accent token (`#5DD2D4`, as shipped) and the
+  ARCHITECTURE license recommendation (the project is Apache-2.0).
+
+Next: the W0 technical validation prototypes listed in WINDOWS_PLAN.md §18.
+
 ## 2026-10-21: Import `.3du` drills with the bundled 3du-converter
 
 Environment: Windows 11 Home (10.0.26200), Swift 6.4 (`swift-6.4-RELEASE`), Rust 1.98.0. **No Mac
