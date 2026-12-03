@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import Fieldwork
 
 // The editor window laid out like the Mac's: toolbar; navigator | field | inspector over the
@@ -8,8 +9,10 @@ Window {
     id: root
     required property EditorBridge bridge
     property bool dark: true
-    property int fieldStyle: 0
-    property bool showLabels: false
+    // View preferences live in the shared editor (persisted per user); the canvas follows them.
+    readonly property var fieldStyles: ["dark", "grass", "paper", "texturedGrass"]
+    readonly property int fieldStyle: Math.max(0, fieldStyles.indexOf(bridge.toolbar.fieldStyle || "dark"))
+    readonly property bool showLabels: !!bridge.toolbar.alwaysShowLabels
     property bool focusMode: false
     // 0 follows Windows, 1 light, 2 dark.
     property int appearance: dark ? 2 : 1
@@ -159,6 +162,7 @@ Window {
             Layout.fillWidth: true
             Layout.preferredHeight: root.fittedTimeline
             bridge: root.bridge
+            onImportAudio: audioDialog.open()
         }
         StatusBarView {
             visible: !root.focusMode
@@ -168,7 +172,15 @@ Window {
         }
     }
 
+    FileDialog {
+        id: audioDialog
+        title: "Import Audio"
+        nameFilters: ["WAV audio (*.wav)"]
+        onAccepted: root.bridge.importAudio(selectedFile)
+    }
+
     Shortcut { sequence: "Space"; onActivated: root.bridge.playing = !root.bridge.playing }
+    Shortcut { sequences: [StandardKey.Save]; enabled: root.bridge.documentPath.length > 0; onActivated: root.bridge.save() }
     Shortcut { sequences: [StandardKey.Undo]; onActivated: root.bridge.undo() }
     Shortcut { sequences: [StandardKey.Redo, "Ctrl+Shift+Z"]; onActivated: root.bridge.redo() }
     Shortcut { sequence: "Right"; onActivated: root.bridge.stepSet(1) }

@@ -70,6 +70,7 @@ final class BridgeEditor: @unchecked Sendable {
 
     func syncCore() {
         core.assets = editor.assets
+        core.circlesOnly = editor.circlesOnly
         core.preview.selection = editor.selection
         core.preview.dragging = drag?.moved ?? false
         core.preview.dragDelta = drag?.moved == true ? drag!.delta : Point2(0, 0)

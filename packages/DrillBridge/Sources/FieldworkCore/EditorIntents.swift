@@ -41,6 +41,8 @@ extension BridgeEditor {
         case "deleteSet": e.deleteCurrentSet()
         case "setMoveCounts": e.setMoveCounts(try value(intent, "counts", as: Int.self))
         case "splitMoveAtPlayhead": e.splitMoveAtPlayhead()
+        case "splitMove": e.splitMove(into: e.currentSetID, atCount: try value(intent, "count", as: Int.self))
+        case "addNote": e.addNote()
         case "renameSet": e.renameCurrentSet(try value(intent, "label", as: String.self))
         case "setMarkers":
             e.setCurrentSetMarkers(rehearsalMark: intent["rehearsalMark"] as? String ?? e.currentSet?.rehearsalMark ?? "",
@@ -103,6 +105,7 @@ extension BridgeEditor {
         // Timing
         case "countingMode": e.setCountingMode(try choice(intent, "mode", CountingMode.self))
         case "countsOnly": e.countsOnly()
+        case "fitMode": e.setFitMode(try choice(intent, "mode", FitMode.self))
         case "configureTimeline":
             e.configureTimeline(numerator: try value(intent, "numerator", as: Int.self), denominator: try value(intent, "denominator", as: Int.self),
                                 bpm: try value(intent, "bpm", as: Double.self), pulse: nil, measures: try value(intent, "measures", as: Int.self))
@@ -163,6 +166,7 @@ extension BridgeEditor {
                 document["sets"] = sets
             }
             document["dirty"] = e.session.isDirty
+            document["fitMode"] = e.movement.timing.fitMode.rawValue
             out["document"] = document
         }
         if parts & FWPart.inspector != 0 {

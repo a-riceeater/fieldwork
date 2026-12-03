@@ -58,6 +58,6 @@ Item {
                 color: Theme.warning
             }
         }
-        StatusText { text: status.bridge.revision > 0 ? "Edited" : "Saved"; color: Theme.textSecondary }
+        StatusText { text: status.bridge.dirty ? "Edited" : "Saved"; color: Theme.textSecondary }
     }
 }

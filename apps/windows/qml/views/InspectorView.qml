@@ -3,7 +3,7 @@ import QtQuick.Layouts
 
 // Context inspector on a floating panel (the Mac's InspectorView): the set, tempo and warnings
 // with nothing selected; the selection otherwise. Sections collapse from their titles.
-// Edits are wired through ABI v2 in W4; the prototype shows the layout and current values.
+// Every edit is an intent to the shared editor (ABI v2); values come back through the bridge.
 FwPanel {
     id: inspector
     required property var bridge
@@ -46,16 +46,34 @@ FwPanel {
                 visible: inspector.bridge.selectionCount === 0
                 title: "Set"
                 iconName: "flag"
-                FwRow { label: "Label"; FwTextField { width: 96; text: inspector.set.label; Accessible.name: "Set label" } }
+                FwRow {
+                    label: "Label"
+                    FwTextField {
+                        width: 96
+                        text: inspector.set.label
+                        enabled: inspector.bridge.editable
+                        Accessible.name: "Set label"
+                        onEditingFinished: if (text !== inspector.set.label) inspector.bridge.intent({ type: "renameSet", label: text })
+                    }
+                }
                 FwRow {
                     label: "Rehearsal mark"
-                    FwTextField { width: 96; text: inspector.set.rehearsalMark; placeholderText: "None"; Accessible.name: "Rehearsal mark" }
+                    FwTextField {
+                        width: 96
+                        text: inspector.set.rehearsalMark
+                        placeholderText: "None"
+                        enabled: inspector.bridge.editable
+                        Accessible.name: "Rehearsal mark"
+                        onEditingFinished: if (text !== inspector.set.rehearsalMark) inspector.bridge.intent({ type: "setMarkers", rehearsalMark: text })
+                    }
                 }
                 FwRow {
                     label: "Measures"
                     FwTextField {
                         width: 96
                         text: inspector.set.measureMarker
+                        enabled: inspector.bridge.editable
+                        onEditingFinished: if (text !== inspector.set.measureMarker) inspector.bridge.intent({ type: "setMarkers", measureMarker: text })
                         placeholderText: inspector.bridge.countsMode ? "e.g. 222-223" : inspector.bridge.musicLabel(inspector.set.seconds)
                         Accessible.name: "Measures"
                     }
@@ -68,6 +86,12 @@ FwPanel {
                     places: 0
                     minimum: 1
                     value: inspector.set.moveCounts
+                    enabled: inspector.bridge.editable
+                    // Committing assigns `value`; bind it back to the set so the editor's answer shows.
+                    onCommitted: v => {
+                        inspector.bridge.intent({ type: "setMoveCounts", counts: Math.round(v) })
+                        value = Qt.binding(() => inspector.set.moveCounts)
+                    }
                 }
                 FwCaption { visible: !inspector.preset; text: "Later sets shift so their moves keep their lengths." }
                 RowLayout {
@@ -93,6 +117,8 @@ FwPanel {
                     Item { Layout.fillWidth: true }
                     FwMenuButton {
                         text: "Split"
+                        enabled: inspector.bridge.editable
+                        onPicked: value => inspector.bridge.intent({ type: "splitMove", count: value })
                         tip: "Add a subset partway through this move. Its positions come from the move itself."
                         entries: {
                             const total = Math.round(inspector.set.moveCounts)
@@ -104,7 +130,14 @@ FwPanel {
                         }
                     }
                 }
-                FwButton { Layout.fillWidth: true; text: "Add Note"; iconName: "noteAdd"; tip: "Add a text box on the field at this set" }
+                FwButton {
+                    Layout.fillWidth: true
+                    text: "Add Note"
+                    iconName: "noteAdd"
+                    tip: "Add a text box on the field at this set"
+                    enabled: inspector.bridge.editable
+                    onClicked: inspector.bridge.intent({ type: "addNote" })
+                }
             }
 
             FwSection {
@@ -114,6 +147,9 @@ FwPanel {
                 FwCaption { text: inspector.number(inspector.bridge.totalPulses) + " counts · " + inspector.bridge.audioPins + " audio pin" + (inspector.bridge.audioPins === 1 ? "" : "s") }
                 FwFact { visible: text.length > 0; iconName: "metronome"; text: inspector.tempoFact() }
                 FwNumberField {
+                    id: tempoField
+                    function rebind() { value = Qt.binding(() => inspector.set.tempoLow !== undefined ? inspector.set.tempoLow : 120) }
+                    Connections { target: inspector.bridge; function onCurrentSetChanged() { tempoField.rebind() } }
                     label: "Tempo (BPM)"
                     places: 1
                     minimum: 20
@@ -124,7 +160,12 @@ FwPanel {
                     Layout.fillWidth: true
                     text: inspector.bridge.countsMode ? "Set Tempo for This Move" : "Change Tempo"
                     iconName: "metronome"
-                    enabled: !inspector.preset || !inspector.bridge.countsMode
+                    // The measures-mode tempo sheet (a measure range) arrives with the dialogs in W4.
+                    enabled: inspector.bridge.editable && inspector.bridge.countsMode && !inspector.preset
+                    onClicked: {
+                        inspector.bridge.intent({ type: "setMoveTempo", bpm: tempoField.value })
+                        tempoField.rebind()
+                    }
                 }
                 FwCaption {
                     visible: inspector.bridge.countsMode
@@ -138,6 +179,8 @@ FwPanel {
                         Layout.fillWidth: true
                         title: "When tempo changes, preserve"
                         tabs: ["Audio pins", "Notated tempo"]
+                        currentIndex: inspector.bridge.fitMode === "preserveNotatedTempo" ? 1 : 0
+                        onActivated: index => inspector.bridge.intent({ type: "fitMode", mode: index === 1 ? "preserveNotatedTempo" : "preserveAudioPins" })
                     }
                 }
             }

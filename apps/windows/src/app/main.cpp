@@ -29,6 +29,7 @@
 #include <QFontDatabase>
 #include <QTextStream>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <span>
@@ -100,10 +101,13 @@ int main(int argc, char *argv[]) {
     auto *bridge = new fw::models::EditorBridge(std::move(editor), documentPath, &app);
 
     QQmlApplicationEngine engine;
-    engine.setInitialProperties({{"bridge", QVariant::fromValue(bridge)},
-                                 {"dark", !parser.isSet(light)},
-                                 {"fieldStyle", parser.value(style).toInt()},
-                                 {"showLabels", parser.isSet(labels)}});
+    // Explicit view flags (screenshots, benchmarks) set the editor's preferences.
+    if (parser.isSet(style)) {
+        static const char *const styles[] = {"dark", "grass", "paper", "texturedGrass"};
+        bridge->intent({{"type", "fieldStyle"}, {"style", styles[std::clamp(parser.value(style).toInt(), 0, 3)]}});
+    }
+    if (parser.isSet(labels)) bridge->intent({{"type", "preference"}, {"key", "alwaysShowLabels"}, {"value", true}});
+    engine.setInitialProperties({{"bridge", QVariant::fromValue(bridge)}, {"dark", !parser.isSet(light)}});
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, [] { QCoreApplication::exit(1); }, Qt::QueuedConnection);
     engine.loadFromModule("Fieldwork", "Main");
     if (engine.rootObjects().isEmpty()) return 1;

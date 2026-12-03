@@ -9,6 +9,7 @@
 #include <QObject>
 #include <QPointF>
 #include <QString>
+#include <QUrl>
 #include <QVariantList>
 #include <QJsonObject>
 #include <QtQml/qqmlregistration.h>
@@ -85,6 +86,7 @@ class EditorBridge : public QObject {
     Q_PROPERTY(bool dirty READ dirty NOTIFY editorStateChanged)
     Q_PROPERTY(QVariantMap alerts READ alerts NOTIFY editorStateChanged)
     Q_PROPERTY(QString documentPath READ documentPath NOTIFY documentChanged)
+    Q_PROPERTY(QString fitMode READ fitMode NOTIFY documentChanged)
 
 public:
     /// `documentPath` is where save() writes; empty for an unsaved show.
@@ -124,6 +126,7 @@ public:
     bool dirty() const { return dirty_; }
     QVariantMap alerts() const { return alerts_; }
     QString documentPath() const { return documentPath_; }
+    QString fitMode() const { return fitMode_; }
 
     const std::vector<RulerMark> &rulerMarks() const { return rulerMarks_; }
     const std::vector<BeatMark> &beats() const { return beats_; }
@@ -157,6 +160,8 @@ public:
     Q_INVOKABLE bool intent(const QVariantMap &intent);
     /// Writes the show to documentPath; returns false (with a status message) on failure.
     Q_INVOKABLE bool save();
+    /// Reads an audio file and embeds it in the current movement.
+    Q_INVOKABLE void importAudio(const QUrl &file);
     Q_INVOKABLE void undo();
     Q_INVOKABLE void redo();
     Q_INVOKABLE void seekSeconds(double seconds);
@@ -197,7 +202,7 @@ private:
     std::vector<double> setPulses_, setSeconds_;
     QVariantList sets_, sections_, performerList_;
     std::vector<QString> setLabels_;
-    QString movement_, audioStatus_;
+    QString movement_, audioStatus_, fitMode_;
     bool countsMode_ = false, hasAudio_ = false, waveformLoaded_ = false;
     int audioPins_ = 0, warnings_ = 0;
     double rate_ = 1, audioSeconds_ = 0;

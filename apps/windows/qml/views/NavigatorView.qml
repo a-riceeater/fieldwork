@@ -145,9 +145,11 @@ FwPanel {
                 iconName: "plus"
                 tip: "Add a set after the current one, copying its formation"
                 entries: [4, 8, 12, 16, 24, 32].map(c => ({ text: c + " counts", value: c }))
+                onPicked: value => navigator.bridge.intent({ type: "addSet", counts: value })
             }
             FwMenuButtonSmall {
                 iconName: "pencil"
+                onPicked: value => navigator.bridge.intent({ type: "drawNextSet", counts: value })
                 tip: "Draw Next Set: add a set after the current one, draw its shapes over the previous set, then let Auto Route choose who goes where"
                 entries: [4, 8, 12, 16, 24, 32].map(c => ({ text: c + " counts", value: c }))
             }
@@ -157,7 +159,8 @@ FwPanel {
                 iconName: "trash"
                 tip: "Delete the current set"
                 Accessible.name: "Delete set"
-                enabled: navigator.bridge.currentSet > 0
+                enabled: navigator.bridge.currentSet > 0 && navigator.bridge.editable
+                onClicked: navigator.bridge.intent({ type: "deleteSet" })
             }
         }
 
@@ -246,7 +249,8 @@ FwPanel {
                     width: parent.width - 20
                     height: parent.height
                     radius: 6
-                    color: performerArea.containsMouse ? Theme.hover : "transparent"
+                    color: !rosterRow.modelData.header && navigator.bridge.selection.indexOf(rosterRow.modelData.performer.index) >= 0
+                           ? Qt.rgba(Theme.selectionFill.r, Theme.selectionFill.g, Theme.selectionFill.b, 0.35) : performerArea.containsMouse ? Theme.hover : "transparent"
                     Row {
                         x: 9
                         anchors.verticalCenter: parent.verticalCenter
@@ -265,7 +269,13 @@ FwPanel {
                             color: Theme.textPrimary
                         }
                     }
-                    MouseArea { id: performerArea; anchors.fill: parent; hoverEnabled: true }
+                    MouseArea {
+                        id: performerArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        onClicked: mouse => navigator.bridge.intent({ type: "select", performers: [rosterRow.modelData.performer.index],
+                                                                      additive: (mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier)) !== 0 })
+                    }
                 }
             }
         }

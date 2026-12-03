@@ -7,12 +7,15 @@ Rectangle {
     id: toolbar
     required property var bridge
     required property var canvas
-    property int tool: 0
-    property bool snap: true
-    property bool circles: false
     property int appearance: 2
-    property int axisLock: 0
     signal appearancePicked(int value)
+    // Tool, snap and view state come from the shared editor; controls send intents.
+    readonly property var state: bridge.toolbar
+    readonly property var toolNames: ["select", "line", "arc", "text", "curve"]
+    readonly property var axisValues: ["none", "horizontal", "vertical"]
+    readonly property var styleValues: ["dark", "grass", "paper", "texturedGrass"]
+    readonly property int axisLock: Math.max(0, axisValues.indexOf(state.axisLock || "none"))
+    function preference(key, value) { bridge.intent({ type: "preference", key: key, value: value }) }
 
     implicitHeight: Theme.toolbarHeight
     color: Theme.window
@@ -33,16 +36,16 @@ Rectangle {
                 round: true
                 size: 28
                 iconName: "undo"
-                enabled: toolbar.bridge.undoName.length > 0
-                tip: enabled ? "Undo " + toolbar.bridge.undoName + " (Ctrl+Z)" : "Nothing to undo"
+                enabled: !!toolbar.state.canUndo
+                tip: enabled ? "Undo " + (toolbar.state.undoName || "") + " (Ctrl+Z)" : "Nothing to undo"
                 onClicked: toolbar.bridge.undo()
             }
             FwIconButton {
                 round: true
                 size: 28
                 iconName: "redo"
-                enabled: toolbar.bridge.redoName.length > 0
-                tip: enabled ? "Redo " + toolbar.bridge.redoName + " (Ctrl+Y)" : "Nothing to redo"
+                enabled: !!toolbar.state.canRedo
+                tip: enabled ? "Redo " + (toolbar.state.redoName || "") + " (Ctrl+Y)" : "Nothing to redo"
                 onClicked: toolbar.bridge.redo()
             }
         }
@@ -61,8 +64,8 @@ Rectangle {
     FwToolPicker {
         id: toolPicker
         anchors.centerIn: parent
-        currentIndex: toolbar.tool
-        onActivated: index => toolbar.tool = index
+        currentIndex: Math.max(0, toolbar.toolNames.indexOf(toolbar.state.tool || "select"))
+        onActivated: index => toolbar.bridge.intent({ type: "tool", tool: toolbar.toolNames[index] })
         tools: [
             { icon: "select", tip: "Select (Ctrl+Alt+1)" },
             { icon: "line", tip: "Line (Ctrl+Alt+2): select performers, then drag on the field" },
@@ -80,14 +83,14 @@ Rectangle {
         FwGlass {
             padding: 4
             spacing: 4
-            FwIconButton { size: 28; iconName: "snap"; checkable: true; checked: toolbar.snap; onToggled: toolbar.snap = checked; tip: "Snap to the step grid. Hold Alt while dragging to bypass." }
-            FwIconButton { size: 28; iconName: "dotsGrid"; checkable: true; checked: toolbar.circles; onToggled: toolbar.circles = checked; tip: "Draw everyone as a circle in their section color" }
+            FwIconButton { size: 28; iconName: "snap"; checkable: true; checked: !!toolbar.state.snapEnabled; onToggled: toolbar.bridge.intent({ type: "snap", enabled: checked }); tip: "Snap to the step grid. Hold Alt while dragging to bypass." }
+            FwIconButton { size: 28; iconName: "dotsGrid"; checkable: true; checked: !!toolbar.state.circlesOnly; onToggled: toolbar.preference("circlesOnly", checked); tip: "Draw everyone as a circle in their section color" }
             FwIconButton {
                 size: 28
                 iconName: "tag"
                 checkable: true
-                checked: toolbar.canvas.showLabels
-                onToggled: toolbar.canvas.showLabels = checked
+                checked: !!toolbar.state.alwaysShowLabels
+                onToggled: toolbar.preference("alwaysShowLabels", checked)
                 tip: "Always show small performer labels, even when zoomed out"
             }
         }
@@ -97,7 +100,7 @@ Rectangle {
             text: toolbar.styleNames[toolbar.canvas.fieldStyle]
             tip: "Draw the field plain, as mowed grass or as graph paper"
             entries: [0, 1, 3, 2].map(v => ({ text: toolbar.styleNames[v], value: v, checked: toolbar.canvas.fieldStyle === v }))
-            onPicked: value => toolbar.canvas.fieldStyle = value
+            onPicked: value => toolbar.bridge.intent({ type: "fieldStyle", style: toolbar.styleValues[value] })
         }
         FwMenuButton {
             glass: true
@@ -113,7 +116,7 @@ Rectangle {
             text: toolbar.axisNames[toolbar.axisLock]
             tip: "Axis lock for drags"
             entries: toolbar.axisNames.map((t, i) => ({ text: t, value: i, checked: toolbar.axisLock === i }))
-            onPicked: value => toolbar.axisLock = value
+            onPicked: value => toolbar.bridge.intent({ type: "axisLock", axis: toolbar.axisValues[value] })
         }
         FwGlass {
             padding: 4

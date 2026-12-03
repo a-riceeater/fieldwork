@@ -1,6 +1,7 @@
 #include "EditorBridge.hpp"
 
 #include <QCoreApplication>
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -13,6 +14,7 @@
 #include <array>
 #include <cmath>
 #include <memory>
+#include <span>
 
 namespace fw::models {
 
@@ -137,6 +139,23 @@ bool EditorBridge::intent(const QVariantMap &intent) {
     return ok;
 }
 
+void EditorBridge::importAudio(const QUrl &url) {
+    QFile file(url.toLocalFile());
+    if (!file.open(QIODevice::ReadOnly)) {
+        statusMessage_ = QStringLiteral("Could not read %1").arg(url.fileName());
+        emit editorStateChanged();
+        return;
+    }
+    const QByteArray bytes = file.readAll();
+    const QByteArray name = url.fileName().toUtf8();
+    try {
+        apply(editor_.importAudio(std::as_bytes(std::span(bytes.constData(), size_t(bytes.size()))), std::string_view(name.constData(), size_t(name.size())))
+                  .changes);
+    } catch (const fw::Error &) {
+        apply(FW_CHANGED_STATUS | FW_CHANGED_ALERT);
+    }
+}
+
 bool EditorBridge::save() {
     if (documentPath_.isEmpty()) return false;
     try {
@@ -203,10 +222,13 @@ void EditorBridge::reloadInfo(const QJsonObject &json) {
     }
 
     performerList_.clear();
-    for (const auto &p : performers_)
-        performerList_.append(QVariantMap{{"label", p.label}, {"colorIndex", p.colorIndex}, {"symbol", p.symbol}, {"section", p.section}});
+    for (size_t i = 0; i < performers_.size(); ++i) {
+        const auto &p = performers_[i];
+        performerList_.append(QVariantMap{{"index", int(i)}, {"label", p.label}, {"colorIndex", p.colorIndex}, {"symbol", p.symbol}, {"section", p.section}});
+    }
 
     movement_ = json.value("movement").toString();
+    fitMode_ = json.value("fitMode").toString();
     countsMode_ = json.value("countingMode").toString() == QLatin1String("counts");
     audioPins_ = json.value("audioPins").toInt();
     warnings_ = json.value("warnings").toInt();

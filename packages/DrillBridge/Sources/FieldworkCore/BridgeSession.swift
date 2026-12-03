@@ -40,6 +40,8 @@ final class BridgeSession: @unchecked Sendable {
     var preview = PreviewInteraction()
     var warningCache: (revision: Int, count: Int)?
     var peaksCache: (asset: MediaAssetID, peaks: WaveformPeaks)?
+    /// Frames draw everyone as a circle (the editor's Circles Only view preference).
+    var circlesOnly = false
 
     init(show: Show, assets: [String: Data] = [:]) throws {
         session = try DocumentSession(show: show)

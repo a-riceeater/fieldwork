@@ -8,13 +8,14 @@ FwPanel {
     id: panel
     required property var bridge
     property alias timeline: lanes
-    property bool wholeCounts: false
+    readonly property bool wholeCounts: !!bridge.toolbar.wholeCountsOnly
     opaque: true
     Accessible.role: Accessible.Pane
     Accessible.name: "Timeline"
 
+    signal importAudio()
     readonly property var rates: [{ value: 0.5, title: "0.5×" }, { value: 0.75, title: "0.75×" }, { value: 1, title: "1×" }]
-    readonly property var alignSet: bridge.sets[bridge.currentSet] || ({ label: "" })
+    readonly property var alignSet: bridge.sets[bridge.inspector.alignSet || 0] || ({ label: "" })
 
     ColumnLayout {
         anchors.fill: parent
@@ -46,7 +47,7 @@ FwPanel {
                     FwToolTip { text: panel.bridge.playing ? "Pause (Space)" : "Play (Space)"; visible: playArea.containsMouse }
                 }
                 FwIconButton { size: 24; round: true; iconName: "forwardEnd"; iconSize: 13; tip: "Next set"; onClicked: panel.bridge.stepSet(1) }
-                FwIconButton { size: 24; round: true; iconName: "scissors"; iconSize: 14; enabled: false; tip: "Pause between two sets to split the move there" }
+                FwIconButton { size: 24; round: true; iconName: "scissors"; iconSize: 14; enabled: !!panel.bridge.inspector.playheadSplit && panel.bridge.editable; tip: "Pause between two sets to split the move there"; onClicked: panel.bridge.intent({ type: "splitMoveAtPlayhead" }) }
                 FwMenuButton {
                     text: (panel.rates.find(r => Math.abs(r.value - panel.bridge.rate) < 1e-6) || panel.rates[2]).title
                     bold: true
@@ -56,7 +57,7 @@ FwPanel {
                              .concat([{ separator: true }, { text: "Whole Counts Only", value: "whole", checked: panel.wholeCounts },
                                       { caption: true, text: "Hide fractional counts and snap to the nearest count when pausing." }])
                     onPicked: value => {
-                        if (value === "whole") panel.wholeCounts = !panel.wholeCounts
+                        if (value === "whole") panel.bridge.intent({ type: "preference", key: "wholeCountsOnly", value: !panel.wholeCounts })
                         else panel.bridge.rate = value
                     }
                 }
@@ -97,7 +98,9 @@ FwPanel {
             Item { Layout.fillWidth: true }
 
             RowLayout {
+                id: alignPosition
                 spacing: Theme.xs
+                property var inputs: []
                 Repeater {
                     model: ["Measure", "Beat"]
                     delegate: Rectangle {
@@ -116,6 +119,7 @@ FwPanel {
                             TextInput {
                                 width: 30
                                 text: "1"
+                                Component.onCompleted: alignPosition.inputs.push(this)
                                 font.family: Theme.family
                                 font.pixelSize: Theme.controlText
                                 font.features: Theme.tabular
@@ -131,14 +135,17 @@ FwPanel {
                 text: "Align Here"
                 iconName: "pin"
                 prominent: true
-                enabled: panel.bridge.hasAudio
+                enabled: panel.bridge.hasAudio && panel.bridge.editable
                 tip: "Pin the measure and beat to the playhead's exact sample"
+                onClicked: panel.bridge.intent({ type: "alignHere", measure: Number(alignPosition.inputs[0].text) || 1,
+                                                 beat: Number(alignPosition.inputs[1].text) || 1 })
             }
             FwButton {
                 text: "Align Set " + panel.alignSet.label + " Here"
                 iconName: "flagFill"
-                enabled: panel.bridge.hasAudio
+                enabled: panel.bridge.hasAudio && panel.bridge.editable
                 tip: "Pin the arrival of the set you last chose to the playhead, wherever it is in the music"
+                onClicked: panel.bridge.intent({ type: "alignSelectedSetHere" })
             }
         }
         Timeline {
@@ -165,8 +172,14 @@ FwPanel {
                     font.pixelSize: Theme.controlText
                     color: Theme.textSecondary
                 }
-                FwButton { small: true; prominent: true; text: "Import Audio…"; iconName: "waveform" }
-                FwButton { small: true; text: "Continue Without Music"; tip: "Continue without music; playback follows the tempo map" }
+                FwButton { small: true; prominent: true; text: "Import Audio…"; iconName: "waveform"; onClicked: panel.importAudio() }
+                FwButton {
+                    small: true
+                    visible: !panel.bridge.countsMode
+                    text: "Continue Without Music"
+                    tip: "Continue without music; playback follows the tempo map"
+                    onClicked: panel.bridge.intent({ type: "countsOnly" })
+                }
             }
         }
     }

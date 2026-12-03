@@ -227,7 +227,7 @@ extension BridgeSession {
             if evaluated.isMoving { flags |= FWPreview.moving }
             if preview.selection.contains(performer.id) { flags |= FWPreview.selected }
             rows[i] = FWXFramePerformer(x: x, y: y, colorIndex: UInt16(clamping: sections[performer.sectionID] ?? 0),
-                                        symbol: UInt8(symbols.firstIndex(of: show.symbol(for: performer)) ?? 0), flags: flags)
+                                        symbol: circlesOnly ? 0 : UInt8(symbols.firstIndex(of: show.symbol(for: performer)) ?? 0), flags: flags)
         }
         return size
     }
