@@ -103,8 +103,28 @@ final class DocumentExportTests: XCTestCase, EditorCalls {
         let path = Array(journal.path.utf8)
         XCTAssertEqual(json { fw_recovery_inspect(path, Int64(path.count), $0, $1) }.1["empty"] as? Bool, true, "Saved changes need no recovery")
 
+        // Encoding without marking saved leaves the show edited until the frontend confirms the write.
+        intent(editor, #"{"type":"renameShow","title":"Written"}"#)
+        XCTAssertEqual(fw_editor_encode(editor, 0, &data, &length), 0)
+        fw_buffer_free(data, length)
+        XCTAssertEqual((state(editor, FWPart.status)["status"] as! [String: Any])["dirty"] as? Bool, true)
+        intent(editor, #"{"type":"markSaved"}"#)
+        XCTAssertEqual((state(editor, FWPart.status)["status"] as! [String: Any])["dirty"] as? Bool, false)
+        XCTAssertEqual(json { fw_recovery_inspect(path, Int64(path.count), $0, $1) }.1["empty"] as? Bool, true)
+
         let bridge = try XCTUnwrap(EditorRegistry.shared.editor(editor))
         bridge.editor.readOnlyReason = "Made by a newer Fieldwork."
         XCTAssertEqual(json { fw_editor_encode(editor, 1, $0, $1) }.0, FWStatus.commandFailed)
+    }
+
+    func testCatalogListsFieldsInstrumentsAndTheDefaultEnsemble() throws {
+        let catalog = json { fw_catalog($0, $1) }
+        XCTAssertEqual(catalog.0, 0)
+        let fields = catalog.1["fields"] as! [[String: Any]]
+        XCTAssertEqual(fields.first?["id"] as? String, "highSchoolFootball")
+        XCTAssertFalse(fields.contains { $0["id"] as? String == "custom" })
+        XCTAssertGreaterThan((fields.first?["checkpoints"] as! [Any]).count, 10)
+        XCTAssertEqual((catalog.1["families"] as! [Any]).count, InstrumentPreset.Family.allCases.count)
+        XCTAssertEqual((catalog.1["defaultSections"] as! [Any]).count, ShowTemplate.defaultSections.count)
     }
 }
