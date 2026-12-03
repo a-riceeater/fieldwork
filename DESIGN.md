@@ -15,7 +15,7 @@ The primary users are drill writers, directors and student designers. Their core
 | M0 foundations | Domain model, timing conversions, portable core, document skeleton, Mac app opens; Windows core CI | Same deterministic fixtures on Mac and Windows; save schema documented |
 | M1 first complete loop | Roster/field setup, selection/nudge/move, line/arc forms, set duplication, straight paths, WAV/MP3 waveform, anchor sync, save/reopen, undo/redo, coordinate PDF, guided sample | A user can build, play, close, reopen and print a short show without developer intervention |
 | M2 capable Mac alpha | All core shape tools, exact assignment, custom paths, midsets, mixed meter, tempo changes, structural set/count editing, warnings, charts/dot books, CSV, `.dots` import | Realistic 350-performer show remains usable; no silent import loss |
-| M3 native Windows beta | WinUI editor with matched tokens; native dialogs/audio/printing; feature parity matrix; `.dots` target-version export | Open the same native show on both systems; timing and geometry agree |
+| M3 native Windows beta | Qt Quick editor over the shared `FieldworkEditor`, with the Fieldwork Windows design system from shared tokens; native file dialogs and audio; every row of `docs/PARITY.md`; `.dots` target-version export | Open the same native show on both systems; timing and geometry agree |
 | M4 advanced design | Rewrite/cast changes, traditional transitions, production sheet, layered annotations, richer 3D preparation | Every advanced operation is previewable and reversible |
 | M5 3D | Native 3D viewer, simple bodies/props, camera presets and video export | 2D/3D position agreement and long-playback audio tests |
 | Later separate scope | Performer viewers, optional cloud sharing, live collaboration, automatic beat detection | Deliberate new specification; authoring remains available offline |
@@ -28,7 +28,7 @@ Full customization is the product destination. Do not compress the entire table 
 
 Quiet, precise, spacious. A dark blue-gray field, small crisp dots, restrained blue selection, pale floating controls and very little decoration inside the work area. Content has contrast and stability; glass gives the surrounding controls a sense of depth.
 
-Use actual macOS system Liquid Glass in supported toolbars, compact transport controls and floating tool clusters. Group custom effects with `GlassEffectContainer` as appropriate. Avoid applying blur to the field, waveform, every inspector row or every dot. These surfaces need dependable contrast and efficient redraws. On older Macs use system materials or opaque surfaces with the same spacing and structure.
+On the Mac, use actual system Liquid Glass in supported toolbars, compact transport controls and floating tool clusters. Group custom effects with `GlassEffectContainer` as appropriate. Avoid applying blur to the field, waveform, every inspector row or every dot. These surfaces need dependable contrast and efficient redraws. On older Macs use system materials or opaque surfaces with the same spacing and structure. Windows does not imitate glass (see section 9).
 
 | Token | Light | Dark | Usage |
 |---|---|---|---|
@@ -36,7 +36,7 @@ Use actual macOS system Liquid Glass in supported toolbars, compact transport co
 | Surface | `#FFFFFF` | `#20232D` | Inspector/cards |
 | Primary text | `#161820` | `#F1F3F8` | Content |
 | Secondary text | `#626775` | `#ABB3C5` | Supporting labels |
-| Accent | `#2868E8` | `#82A7FF` | Selection and primary actions |
+| Accent | `#5DD2D4` | `#5DD2D4` | Selection, primary actions and the waveform |
 | Field | `#DCE5EB` | `#192A36` | Default field style; a pale version of the navy in light |
 | Grid | `#71848E` | `#5E727C` | Strength varies by hierarchy |
 | Field surround | `#EEF1F5` | `#111C24` | Canvas around every field style but paper |
@@ -46,7 +46,7 @@ Use actual macOS system Liquid Glass in supported toolbars, compact transport co
 
 Spacing steps: 4, 8, 12, 16, 24, 32. Controls 28–32 pt in dense inspector areas and 36 pt for prominent actions. Small panel corners 10–12 pt; floating clusters 18–22 pt. One-pixel separators; a subtle edge highlight on glass. Do not add deep shadows to every nested component.
 
-Mac text uses `.system` with semantic roles. Body 13 pt, small labels 11–12, section titles 13 semibold, window title 13, welcome title 30–36. Numeric coordinates, measures, counts and timecodes use monospaced digits. Windows uses Inter with its license or Segoe UI Variable; website uses installed system fonts. Match hierarchy/line height/spacing, not unlicensed font files. See source T4 in the research report.
+Mac text uses `.system` with semantic roles. Body 13 pt, small labels 11–12, section titles 13 semibold, window title 13, welcome title 30–36. Numeric coordinates, measures, counts and timecodes use monospaced digits. Windows bundles Inter with its SIL OFL notice and uses tabular figures (`tnum`) for every numeric value; its denser sizes are platform overrides in the shared tokens. The website uses installed system fonts. Match hierarchy/line height/spacing, not unlicensed font files. See source T4 in the research report.
 
 ## 4. Main editor layout
 
@@ -154,7 +154,9 @@ Customize field dimensions, hashes/checkpoints, units, step size, background cal
 
 ## 9. Windows and later 3D
 
-Windows matches the layout, control hierarchy, radii, spacing, type scale, tool logic and colors. Keep native window management, shortcuts, menus, file dialogs and accessibility. Do not draw fake macOS traffic-light buttons. Use the Windows compositor for supported material effects with opaque fallbacks. Shared token JSON is the source for both UI styles.
+Windows is a Qt Quick frontend over the same `FieldworkEditor` ([docs/WINDOWS_PLAN.md](docs/WINDOWS_PLAN.md)). Functional parity is mandatory ([docs/PARITY.md](docs/PARITY.md)): the same tools, editing operations, inspector organization, navigator, timeline behavior, document workflows, preferences, accessibility and, where appropriate, shortcuts. The field itself (geometry, colors, labels, paths, handles and editing semantics) matches the Mac exactly, because both draw the same scene. Application chrome need not be pixel-identical.
+
+Windows has its own professional identity, closer to dense creative tools such as DaVinci Resolve, Blender or Krita than to a Windows 11 utility, without copying any of them. It keeps the Mac's organization (navigator, field, inspector, timeline, status bar) with compact, information-dense panels, background-value hierarchy and one-pixel dividers instead of shadows, small radii, tabular numbers, purpose-built numeric fields, consistent icons and clear hover, focus, active, selected and disabled states. It does not use Fluent styling, Mica or Acrylic as design elements, glass imitations, default Qt styling, oversized controls, heavy padding, dashboard cards or decorative animation. Native window decorations, file dialogs and accessibility stay; never draw fake macOS traffic-light buttons. Shared token JSON is the source for both UI styles, with platform overrides where usability, typography or accessibility need them.
 
 3D later uses the same show position evaluator. Initially provide top, stands, end zone and free orbit, selected-performer follow, simple section bodies and dimensioned props. Later add uniforms, equipment, facing/visual tracks and camera keyframes. Future 3D features must not force rewriting stored 2D drill or create a second timeline.
 
