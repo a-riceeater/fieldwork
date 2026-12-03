@@ -200,6 +200,40 @@ FW_API int32_t fw_job_commit(uint64_t editor, uint64_t job, uint32_t *out_change
 FW_API void fw_job_destroy(uint64_t job);
 
 /*
+ * Documents. fw_editor_create and the functions below take JSON options:
+ *   "preferences":        per-user values from FW_PART_PREFERENCES
+ *   "recoveryDirectory":  a directory for this editor's crash-recovery journal (created; every
+ *                         commit is appended; a clean fw_editor_destroy deletes its contents)
+ *   "file":               the document's path, recorded beside the journal
+ * and, with no document bytes, one of
+ *   "newShow": {"title","field":"highSchoolFootball|collegeFootball|proFootball|indoorFloor",
+ *               "sections":[{"name","prefix","count"}],"numerator","denominator","bpm","measures",
+ *               "countingMode":"measures|counts","setCount","countsPerSet"}
+ *   "sample": true
+ *   "title": "..." (an empty new show)
+ * The intent {"type":"documentFile","path":"..."} records a new path after Save As.
+ * fw_editor_encode checks its bytes decode, refuses read-only shows, and with mark_saved restarts
+ * the journal from them.
+ */
+
+/* Opening on a worker with progress: create on the GUI thread, run on a worker, poll progress,
+   then finish on the GUI thread, which owns the editor from then on. Destroy every open job. */
+enum { FW_OPEN_READING = 0, FW_OPEN_VERIFYING = 1, FW_OPEN_LOADING_DRILL = 2, FW_OPEN_RECOVERY = 3, FW_OPEN_PREPARING = 4 };
+FW_API int32_t fw_open_create(const uint8_t *document, int64_t length, const uint8_t *options, int64_t options_length, uint64_t *out_open);
+FW_API int32_t fw_open_run(uint64_t open);
+FW_API int32_t fw_open_progress(uint64_t open, int32_t *out_stage, double *out_fraction, int32_t *out_done);
+FW_API int32_t fw_open_finish(uint64_t open, uint64_t *out_editor, uint8_t **out_data, int64_t *out_length);
+FW_API void fw_open_destroy(uint64_t open);
+
+/* Crash recovery. `directory` is a journal left by a session that did not close cleanly.
+   inspect: {"empty":true} or {"title","file","changes","partial"}. restore: an unsaved editor with
+   the recovered show (options as above, with a new "recoveryDirectory"); delete the old directory
+   once it is restored or discarded. */
+FW_API int32_t fw_recovery_inspect(const uint8_t *directory_utf8, int64_t length, uint8_t **out_data, int64_t *out_length);
+FW_API int32_t fw_recovery_restore(const uint8_t *directory_utf8, int64_t length, const uint8_t *options, int64_t options_length,
+                                   uint64_t *out_editor, uint8_t **out_data, int64_t *out_length);
+
+/*
  * W0 PREVIEW — UNSTABLE. Experimental functions for the Qt prototypes (docs/WINDOWS_PLAN.md
  * §5, §18). They measure binary frames, cached evaluation and dragging through the bridge, and
  * will be replaced by the ABI v2 editor surface. Do not build product code on them.

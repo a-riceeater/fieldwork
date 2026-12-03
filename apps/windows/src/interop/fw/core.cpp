@@ -312,6 +312,58 @@ uint32_t Editor::commit(const Job &job) {
     return changes;
 }
 
+OpenJob::OpenJob(std::span<const std::byte> document, std::string_view optionsJson) {
+    check(fw_open_create(raw(document), static_cast<int64_t>(document.size()), utf8(optionsJson), static_cast<int64_t>(optionsJson.size()), &handle_));
+}
+
+OpenJob::OpenJob(OpenJob &&other) noexcept : handle_(std::exchange(other.handle_, 0)) {}
+
+OpenJob &OpenJob::operator=(OpenJob &&other) noexcept {
+    if (this != &other) {
+        if (handle_) fw_open_destroy(handle_);
+        handle_ = std::exchange(other.handle_, 0);
+    }
+    return *this;
+}
+
+OpenJob::~OpenJob() {
+    if (handle_) fw_open_destroy(handle_);
+}
+
+void OpenJob::run() const { check(fw_open_run(handle_)); }
+
+OpenJob::Progress OpenJob::progress() const {
+    Progress out;
+    int32_t done = 0;
+    check(fw_open_progress(handle_, &out.stage, &out.fraction, &done));
+    out.done = done != 0;
+    return out;
+}
+
+Editor OpenJob::finish(std::string *resultJson) {
+    uint64_t editor = 0;
+    Buffer result;
+    check(fw_open_finish(handle_, &editor, result.data_out(), result.length_out()), &result);
+    if (resultJson) *resultJson = result.str();
+    return Editor(editor);
+}
+
+std::string inspectRecovery(std::string_view directory) {
+    Buffer result;
+    check(fw_recovery_inspect(utf8(directory), static_cast<int64_t>(directory.size()), result.data_out(), result.length_out()), &result);
+    return result.str();
+}
+
+Editor restoreRecovery(std::string_view directory, std::string_view optionsJson, std::string *resultJson) {
+    uint64_t editor = 0;
+    Buffer result;
+    check(fw_recovery_restore(utf8(directory), static_cast<int64_t>(directory.size()), utf8(optionsJson), static_cast<int64_t>(optionsJson.size()),
+                              &editor, result.data_out(), result.length_out()),
+          &result);
+    if (resultJson) *resultJson = result.str();
+    return Editor(editor);
+}
+
 static_assert(sizeof(fw_frame_header) == 48, "fw_frame_header must match the Swift layout");
 static_assert(sizeof(fw_frame_performer) == 12, "fw_frame_performer must match the Swift layout");
 

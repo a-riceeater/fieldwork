@@ -150,9 +150,42 @@ public:
     uint32_t commit(const Job &job);
 
 private:
+    friend class OpenJob;
+    friend Editor restoreRecovery(std::string_view, std::string_view, std::string *);
     explicit Editor(uint64_t handle) noexcept : handle_(handle) {}
     uint64_t handle_ = 0;
 };
+
+/// Opening a show off the GUI thread: construct on the GUI thread, `run` on a worker, poll
+/// `progress` from the GUI thread, then `finish` there. Move-only.
+class OpenJob {
+public:
+    struct Progress {
+        int32_t stage = FW_OPEN_VERIFYING;
+        double fraction = 0;
+        bool done = false;
+    };
+
+    OpenJob(std::span<const std::byte> document, std::string_view optionsJson);
+    OpenJob(const OpenJob &) = delete;
+    OpenJob &operator=(const OpenJob &) = delete;
+    OpenJob(OpenJob &&other) noexcept;
+    OpenJob &operator=(OpenJob &&other) noexcept;
+    ~OpenJob();
+
+    void run() const;
+    Progress progress() const;
+    /// The editor, or fw::Error with the core's message. `resultJson` gets {"ok":true,"readOnly":...}.
+    Editor finish(std::string *resultJson = nullptr);
+
+private:
+    uint64_t handle_ = 0;
+};
+
+/// {"empty":true} or {"title","file","changes","partial"} for a leftover journal directory.
+std::string inspectRecovery(std::string_view directory);
+/// An unsaved editor holding the recovered show.
+Editor restoreRecovery(std::string_view directory, std::string_view optionsJson, std::string *resultJson = nullptr);
 
 /// Throws when the loaded DLL does not speak ABI version 2.
 void requireAbi();

@@ -8,6 +8,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <span>
+#include <thread>
 #include <string>
 #include <vector>
 
@@ -135,6 +138,48 @@ void editorDragAndFrames() {
     editor.intent(R"({"type":"pause"})");
 }
 
+std::string jsonPath(const std::filesystem::path &path) {
+    std::string out;
+    for (char c : path.generic_string()) out += c == '"' ? std::string("\\\"") : std::string(1, c);
+    return out;
+}
+
+void documentsAndRecovery() {
+    // A new show from the New Show flow's choices, opened on a worker with progress.
+    fw::OpenJob job({}, R"({"newShow":{"title":"Opener","sections":[{"name":"Trumpet","prefix":"T","count":4}],"setCount":2}})");
+    std::thread worker([&job] { job.run(); });
+    worker.join();
+    expect(job.progress().done, "the open job finishes");
+    auto created = job.finish();
+    expect(contains(created.state(FW_PART_DOCUMENT), "\"title\":\"Opener\""), "the new show has its title");
+
+    // Unsaved changes survive a crash through the journal.
+    const auto root = std::filesystem::temp_directory_path() / "fw-contract-recovery";
+    std::filesystem::remove_all(root);
+    const auto journal = root / "a";
+    {
+        auto editor = fw::Editor::open(created.encode(false), "{\"recoveryDirectory\":\"" + jsonPath(journal) + "\"}");
+        editor.intent(R"({"type":"renameShow","title":"Unsaved"})");
+        const auto info = fw::inspectRecovery(journal.generic_string());
+        expect(contains(info, "\"changes\":1"), "the journal holds the unsaved change");
+        std::string restored;
+        auto recovered = fw::restoreRecovery(journal.generic_string(), "{\"recoveryDirectory\":\"" + jsonPath(root / "b") + "\"}", &restored);
+        expect(contains(recovered.state(FW_PART_STATUS), "\"title\":\"Unsaved\""), "recovery restores the change");
+        expect(contains(recovered.state(FW_PART_STATUS), "\"dirty\":true"), "a recovered show is unsaved");
+    } // clean close
+    expect(contains(fw::inspectRecovery(journal.generic_string()), "\"empty\":true"), "a clean close discards the journal");
+    std::filesystem::remove_all(root);
+
+    try {
+        auto bad = fw::OpenJob(std::as_bytes(std::span("junk", 4)), {});
+        bad.run();
+        bad.finish();
+        expect(false, "opening junk throws");
+    } catch (const fw::Error &error) {
+        expect(error.status() == FW_ERR_DECODE_FAILED, "junk is a decode failure");
+    }
+}
+
 void frameTimings() {
     auto session = fw::Session::fixture(350, 150);
     std::vector<std::byte> storage;
@@ -161,6 +206,7 @@ int main() {
         dragThroughTheBridge();
         editorIntentsAndState();
         editorDragAndFrames();
+        documentsAndRecovery();
         frameTimings();
     } catch (const std::exception &error) {
         std::fprintf(stderr, "FAIL: unexpected exception: %s\n", error.what());
