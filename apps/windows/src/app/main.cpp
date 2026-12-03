@@ -6,7 +6,7 @@
 //   --crop X,Y,W,H            crop the screenshot (device pixels), to inspect high-DPI output 1:1
 //   --benchmark SECONDS       play from the start, print canvas timings each second, then quit
 //   --light                   light appearance
-//   --field 0|1|2             standard, grass or paper field (Qt reserves --style)
+//   --field 0|1|2|3           default, grass, paper or textured grass field (Qt reserves --style)
 //   --labels                  always show performer labels
 //   --report FILE             append startup and benchmark lines to FILE (a GUI-subsystem
 //                             process has no reliable stdout)
@@ -61,7 +61,7 @@ int main(int argc, char *argv[]) {
     QCommandLineOption benchmark("benchmark", "Play for SECONDS, print timings and quit.", "SECONDS");
     QCommandLineOption light("light", "Light appearance.");
     QCommandLineOption reportFile("report", "Append measurements to FILE.", "FILE");
-    QCommandLineOption style("field", "Field style: 0 standard, 1 grass, 2 paper.", "N", "0");
+    QCommandLineOption style("field", "Field style: 0 default, 1 grass, 2 paper, 3 textured grass.", "N", "0");
     QCommandLineOption labels("labels", "Always show performer labels.");
     QCommandLineOption crop("crop", "Crop the screenshot to X,Y,W,H device pixels.", "RECT");
     QCommandLineOption openFile("open", "Open a .fieldwork show.", "FILE");

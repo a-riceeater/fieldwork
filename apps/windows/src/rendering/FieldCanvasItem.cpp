@@ -6,6 +6,9 @@
 #include <QWheelEvent>
 #include <QSGFlatColorMaterial>
 #include <QSGGeometryNode>
+#include <QSGOpacityNode>
+#include <QSGTextureMaterial>
+#include <QPainter>
 #include <QSGVertexColorMaterial>
 
 #include <algorithm>
@@ -20,7 +23,7 @@ namespace {
 const QColor fieldDark(0x192A36), fieldLight(0xDCE5EB), surroundDark(0x111C24), surroundLight(0xEEF1F5);
 const QColor gridDark(0x5E727C), gridLight(0x71848E), fieldInk(0x192A36);
 const QColor grass(0x338545), stripe(0x3D944F), endZone(0x266B3B), tarp(0x525969);
-const QColor paper(0xFBF4E4), gridMinor(0xF3D9B5), gridMajor(0xE8B27A), paperLine(0x8E8E8E), paperBorder(0x1E1E1E), paperInk(0x2A2A2A);
+const QColor paper(0xFBFAF7), gridMinor(0xEEE6DA), gridMajor(0xDCC3A3), paperLine(0x8E8E93), paperBorder(0x1D1D1F), paperInk(0x1D1D1F);
 const QColor accent(0x5DD2D4);
 constexpr double yard = 0.9144, foot = 0.3048;
 
@@ -29,19 +32,69 @@ QColor withAlpha(QColor c, qreal a) {
     return c;
 }
 
-/// Owns the canvas layers and the atlas textures.
+/// A patch of turf as the Mac draws it: thin light and dark blades, mostly upright, wrapped so the
+/// tile repeats without seams. Drawn once with a fixed seed.
+const QImage &turfTile() {
+    static const QImage tile = [] {
+        constexpr int side = 256;
+        QImage image(side, side, QImage::Format_ARGB32_Premultiplied);
+        image.fill(Qt::transparent);
+        QPainter painter(&image);
+        painter.setRenderHint(QPainter::Antialiasing);
+        uint64_t seed = 0x9E3779B97F4A7C15ull;
+        auto random = [&] {
+            seed = seed * 6364136223846793005ull + 1442695040888963407ull;
+            return double(seed >> 40) / double(1 << 24);
+        };
+        const double size = side;
+        for (int i = 0; i < 5000; ++i) {
+            const double x = random() * size, y = random() * size;
+            const double length = 4 + random() * 8, lean = (random() - 0.5) * 5;
+            const bool light = random() < 0.5;
+            QColor color(light ? 0xB9E39A : 0x123816);
+            color.setAlphaF(0.1 + random() * 0.16);
+            QPen pen(color, 0.8 + random() * 0.8, Qt::SolidLine, Qt::RoundCap);
+            painter.setPen(pen);
+            for (double dx : {-size, 0.0, size}) {
+                if (x + dx <= -12 || x + dx >= size + 12) continue;
+                for (double dy : {-size, 0.0, size}) {
+                    if (y + dy <= -12 || y + dy >= size + 12) continue;
+                    painter.drawLine(QPointF(x + dx, y + dy), QPointF(x + dx + lean, y + dy + length));
+                }
+            }
+        }
+        return image;
+    }();
+    return tile;
+}
+
+/// Owns the canvas layers and the atlas and turf textures.
 class CanvasNode final : public QSGNode {
 public:
-    QSGGeometryNode *fills = nullptr, *fieldStrokes = nullptr, *fieldText = nullptr;
+    QSGGeometryNode *fills = nullptr, *shade = nullptr, *fieldStrokes = nullptr, *fieldText = nullptr;
     QSGGeometryNode *paths = nullptr, *dots = nullptr, *labels = nullptr;
-    QSGTexture *labelTexture = nullptr, *numberTexture = nullptr;
+    std::array<QSGOpacityNode *, 3> turfOpacity{};
+    std::array<QSGGeometryNode *, 3> turf{};
+    QSGTexture *labelTexture = nullptr, *numberTexture = nullptr, *turfTexture = nullptr;
     quint64 labelGeneration = 0, numberGeneration = 0;
 
     ~CanvasNode() override {
         delete labelTexture;
         delete numberTexture;
+        delete turfTexture;
     }
 };
+
+void addGradientRect(std::vector<QSGGeometry::ColoredPoint2D> &out, QRectF r, QColor top, QColor bottom) {
+    auto v = [](qreal x, qreal y, QColor c) {
+        QSGGeometry::ColoredPoint2D p;
+        const qreal a = c.alphaF();
+        p.set(float(x), float(y), uchar(c.red() * a), uchar(c.green() * a), uchar(c.blue() * a), uchar(a * 255 + 0.5));
+        return p;
+    };
+    out.insert(out.end(), {v(r.left(), r.top(), top), v(r.right(), r.top(), top), v(r.right(), r.bottom(), bottom),
+                           v(r.left(), r.top(), top), v(r.right(), r.bottom(), bottom), v(r.left(), r.bottom(), bottom)});
+}
 
 template <typename Material>
 QSGGeometryNode *makeNode(QSGNode *parent, const QSGGeometry::AttributeSet &attributes) {
@@ -221,8 +274,10 @@ void FieldCanvasItem::addRect(QRectF r, QColor color) {
 }
 
 void FieldCanvasItem::addText(std::vector<AtlasVertex> &out, const GlyphAtlas &atlas, const QString &text, QPointF pen, qreal scale,
-                              QColor color, QColor outline) const {
+                              QColor color, QColor outline, bool upsideDown) const {
     const Rgba8 c = Rgba8::from(color), o = Rgba8::from(outline);
+    const size_t first = out.size();
+    const QPointF start = pen;
     for (QChar ch : text) {
         const auto &g = atlas.glyph(ch);
         const QRectF q(pen.x() + g.quad.x() * scale, pen.y() + g.quad.y() * scale, g.quad.width() * scale, g.quad.height() * scale);
@@ -232,12 +287,22 @@ void FieldCanvasItem::addText(std::vector<AtlasVertex> &out, const GlyphAtlas &a
                                v(q.right(), q.bottom(), g.uv.right(), g.uv.bottom()), v(q.left(), q.bottom(), g.uv.left(), g.uv.bottom())});
         pen.rx() += g.advance * scale;
     }
+    if (upsideDown) {
+        // Turn the run half a turn about its center, as read from the other side of the field.
+        const QPointF center((start.x() + pen.x()) / 2, start.y() + (atlas.descent() - atlas.ascent()) * scale / 2);
+        for (size_t i = first; i < out.size(); ++i) {
+            out[i].x = float(2 * center.x() - out[i].x);
+            out[i].y = float(2 * center.y() - out[i].y);
+        }
+    }
 }
 
 void FieldCanvasItem::buildField() {
     fieldFills_.clear();
     fieldStrokes_.clear();
     fieldText_.clear();
+    fieldShade_.clear();
+    for (auto &level : turf_) level.weight = 0;
     ++fieldBuilds_;
     const bool light = style_ == Standard && !dark_;
     ink_ = style_ == Paper ? paperInk : (light ? fieldInk : QColor(Qt::white));
@@ -250,7 +315,8 @@ void FieldCanvasItem::buildField() {
 
     QFont numberFont(QStringLiteral("Inter"));
     numberFont.setPixelSize(48);
-    numberFont.setWeight(QFont::Bold);
+    // Paper numbers are regular like a printed chart; grass numbers are bold like painted ones.
+    numberFont.setWeight(style_ == Paper ? QFont::Normal : QFont::Bold);
     numberAtlas_.ensure(numberFont, 0, dpr_);
 
     auto checkpointLine = [&](const models::Checkpoint &cp, QColor color, float width, float dash = 0) {
@@ -297,10 +363,14 @@ void FieldCanvasItem::buildField() {
             if (!cp.xAxis || cp.label.endsWith(QLatin1String("end line"))) continue;
             const double x = toView(cp.position, 0).x();
             const qreal w = numberAtlas_.width(cp.label) * scale;
+            const qreal h = (numberAtlas_.ascent() + numberAtlas_.descent()) * scale;
+            // Outside both sidelines: upright at the front, upside down along the back as read from there.
             addText(fieldText_, numberAtlas_, cp.label, {x - w / 2, fieldRect.bottom() + 4 + numberAtlas_.ascent() * scale}, scale,
                     withAlpha(paperInk, 0.8), Qt::transparent);
+            addText(fieldText_, numberAtlas_, cp.label, {x - w / 2, fieldRect.top() - 4 - h + numberAtlas_.ascent() * scale}, scale,
+                    withAlpha(paperInk, 0.8), Qt::transparent, true);
         }
-    } else if (style_ == Grass) {
+    } else if (style_ == Grass || style_ == TexturedGrass) {
         addRect(bounds, dark_ ? surroundDark : surroundLight);
         addRect(fieldRect, field.football ? grass : tarp);
         if (field.football) {
@@ -313,6 +383,11 @@ void FieldCanvasItem::buildField() {
             addRect(QRectF(fieldRect.left(), fieldRect.top(), left - fieldRect.left(), fieldRect.height()), endZone);
             addRect(QRectF(right, fieldRect.top(), fieldRect.right() - right, fieldRect.height()), endZone);
         }
+        if (style_ == Grass) {
+            drawPickerLines(fieldRect);
+            return;
+        }
+        drawTurf(fieldRect);
         const float line = float(std::max(1.0, 0.1016 * s));
         for (const auto &cp : field.checkpoints)
             if (cp.prominence != 2) checkpointLine(cp, withAlpha(Qt::white, cp.prominence == 0 ? 0.95 : 0.8), line);
@@ -359,6 +434,87 @@ void FieldCanvasItem::buildField() {
     }
 }
 
+/// Lines and numbers the way the field picker's thumbnails draw them, so the editor matches it.
+void FieldCanvasItem::drawPickerLines(QRectF fieldRect) {
+    const auto &field = bridge_->field();
+    const double s = scale_, goal = 50 * yard;
+    const float thin = float(std::max(1.0, 0.12 * yard * s));
+    for (const auto &cp : field.checkpoints) {
+        if (!cp.xAxis) continue;
+        const bool major = cp.prominence == 0;
+        const double x = toView(cp.position, 0).x();
+        addLine(fieldStrokes_, {x, fieldRect.top()}, {x, fieldRect.bottom()}, withAlpha(Qt::white, major ? 0.92 : 0.6), major ? thin * 1.6f : thin);
+    }
+    for (const auto &cp : field.checkpoints) {
+        if (cp.xAxis) continue;
+        const double y = toView(0, cp.position).y();
+        if (cp.prominence != 2) {
+            addLine(fieldStrokes_, {fieldRect.left(), y}, {fieldRect.right(), y}, withAlpha(Qt::white, 0.92), thin * 1.6f);
+            continue;
+        }
+        // One dash per yard, phased from the goal line so the dashes stay put while panning.
+        const double start = field.football ? toView(-goal, 0).x() : fieldRect.left();
+        const double end = field.football ? toView(goal, 0).x() : fieldRect.right();
+        const double dash = std::max(1.0, 0.4 * yard * s), period = dash + std::max(1.0, yard * s - dash);
+        const float width = std::max(1.0f, thin * 2.2f);
+        const double cap = width / 2; // the stroke's round caps reach this far past each end
+        for (double x = start; x < end - 0.5; x += period) {
+            const double x1 = std::min(x + dash, end);
+            const double a = std::min(x + cap, (x + x1) / 2), b = std::max(x1 - cap, (x + x1) / 2);
+            addLine(fieldStrokes_, {a, y}, {b, y}, withAlpha(Qt::white, 0.85), width);
+        }
+    }
+    const double numberSize = 2 * yard * s;
+    if (field.football && numberSize >= 9) {
+        const qreal scale = numberSize / 48.0;
+        for (const auto &cp : field.checkpoints) {
+            bool ok = false;
+            const int n = cp.label.toInt(&ok);
+            if (!cp.xAxis || !ok || n % 10 != 0 || n <= 0) continue;
+            const qreal w = numberAtlas_.width(cp.label) * scale;
+            const qreal h = (numberAtlas_.ascent() - numberAtlas_.descent()) * scale;
+            for (double wy : {-field.width / 2 + 10 * yard, field.width / 2 - 10 * yard}) {
+                const QPointF c = toView(cp.position, wy);
+                addText(fieldText_, numberAtlas_, cp.label, {c.x() - w / 2, c.y() + h / 2}, scale, withAlpha(Qt::white, 0.85), Qt::transparent);
+            }
+        }
+    } else if (s > 3) {
+        const qreal scale = 10.0 / 48.0;
+        for (const auto &cp : field.checkpoints) {
+            if (!cp.xAxis || cp.label.endsWith(QLatin1String("end line"))) continue;
+            const double x = toView(cp.position, 0).x();
+            const qreal w = numberAtlas_.width(cp.label) * scale;
+            addText(fieldText_, numberAtlas_, cp.label, {x - w / 2, fieldRect.bottom() - 4 - numberAtlas_.descent() * scale}, scale,
+                    withAlpha(Qt::white, 0.85), Qt::transparent);
+        }
+    }
+}
+
+/// A grain of blades pinned to the field, so it moves and scales with it. The same tile is laid at
+/// 1, 4 and 16 yards and crossfaded by zoom, so the grain stays a readable size on screen without
+/// shimmering. A soft falloff toward the sidelines gives the field some depth.
+void FieldCanvasItem::drawTurf(QRectF fieldRect) {
+    const QRectF visible = fieldRect.intersected(QRectF(0, 0, width(), height()));
+    if (visible.isEmpty()) return;
+    constexpr double ideal = 220;
+    const double levels[3] = {1, 4, 16};
+    for (int i = 0; i < 3; ++i) {
+        const double side = levels[i] * yard * scale_;
+        const double offset = std::log(side / ideal) / std::log(4.0);
+        // Tent weights in log space sum to 1 across neighbouring levels; the ends hold full weight.
+        const double weight = (i == 0 && offset > 0) || (i == 2 && offset < 0) ? 1 : std::max(0.0, 1 - std::abs(offset));
+        if (weight <= 0.01 || side < 8) continue;
+        turf_[size_t(i)] = {visible,
+                            QRectF((visible.left() - fieldRect.left()) / side, (visible.top() - fieldRect.top()) / side,
+                                   visible.width() / side, visible.height() / side),
+                            float(weight)};
+    }
+    const QColor edge(0, 0, 0, 31), clear(0, 0, 0, 0);
+    const double h = fieldRect.height();
+    addGradientRect(fieldShade_, QRectF(fieldRect.left(), fieldRect.top(), fieldRect.width(), 0.15 * h), edge, clear);
+    addGradientRect(fieldShade_, QRectF(fieldRect.left(), fieldRect.top() + 0.85 * h, fieldRect.width(), 0.15 * h), clear, edge);
+}
+
 void FieldCanvasItem::buildDynamic() {
     paths_.clear();
     dots_.clear();
@@ -397,7 +553,7 @@ void FieldCanvasItem::buildDynamic() {
     // Halo: soft dark shadow on grass, crisp ink edge on light fields, none on the dark field.
     float halo = 0;
     if (light) halo = -float(std::min(0.8, r * 0.3));
-    else if (style_ == Grass) halo = float(std::max(1.0, r / 3));
+    else if (style_ == Grass || style_ == TexturedGrass) halo = float(std::max(1.0, r / 3));
     dots_.reserve(frame.performers.size() * 6);
     for (size_t i = 0; i < frame.performers.size(); ++i) {
         const auto &p = frame.performers[i];
@@ -461,6 +617,32 @@ QSGNode *FieldCanvasItem::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
         root->fills->setMaterial(new QSGVertexColorMaterial);
         root->fills->setFlag(QSGNode::OwnsMaterial);
         root->appendChildNode(root->fills);
+        for (size_t i = 0; i < 3; ++i) {
+            root->turfOpacity[i] = new QSGOpacityNode;
+            root->appendChildNode(root->turfOpacity[i]);
+            auto *node = new QSGGeometryNode;
+            auto *turfGeometry = new QSGGeometry(QSGGeometry::defaultAttributes_TexturedPoint2D(), 0);
+            turfGeometry->setDrawingMode(QSGGeometry::DrawTriangles);
+            node->setGeometry(turfGeometry);
+            node->setFlag(QSGNode::OwnsGeometry);
+            auto *material = new QSGTextureMaterial;
+            material->setHorizontalWrapMode(QSGTexture::Repeat);
+            material->setVerticalWrapMode(QSGTexture::Repeat);
+            material->setFiltering(QSGTexture::Linear);
+            material->setMipmapFiltering(QSGTexture::Linear);
+            node->setMaterial(material);
+            node->setFlag(QSGNode::OwnsMaterial);
+            root->turfOpacity[i]->appendChildNode(node);
+            root->turf[i] = node;
+        }
+        root->shade = new QSGGeometryNode;
+        auto *shadeGeometry = new QSGGeometry(QSGGeometry::defaultAttributes_ColoredPoint2D(), 0);
+        shadeGeometry->setDrawingMode(QSGGeometry::DrawTriangles);
+        root->shade->setGeometry(shadeGeometry);
+        root->shade->setFlag(QSGNode::OwnsGeometry);
+        root->shade->setMaterial(new QSGVertexColorMaterial);
+        root->shade->setFlag(QSGNode::OwnsMaterial);
+        root->appendChildNode(root->shade);
         root->fieldStrokes = makeNode<StrokeMaterial>(root, strokeAttributes());
         root->fieldText = makeNode<AtlasMaterial>(root, atlasAttributes());
         root->paths = makeNode<StrokeMaterial>(root, strokeAttributes());
@@ -482,6 +664,32 @@ QSGNode *FieldCanvasItem::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
 
     if (!fieldUploaded_) {
         upload(root->fills, fieldFills_);
+        upload(root->shade, fieldShade_);
+        for (size_t i = 0; i < 3; ++i) {
+            const TurfLevel &level = turf_[i];
+            std::vector<QSGGeometry::TexturedPoint2D> quad;
+            if (level.weight > 0) {
+                if (!root->turfTexture) {
+                    // Mipmapped so the grain minifies smoothly between the crossfaded levels.
+                    root->turfTexture = window()->createTextureFromImage(turfTile(), QQuickWindow::TextureHasMipmaps);
+                    for (auto *node : root->turf) {
+                        static_cast<QSGTextureMaterial *>(node->material())->setTexture(root->turfTexture);
+                        node->markDirty(QSGNode::DirtyMaterial);
+                    }
+                }
+                const QRectF r = level.rect, t = level.uv;
+                auto v = [](qreal x, qreal y, qreal u, qreal w) {
+                    QSGGeometry::TexturedPoint2D p;
+                    p.set(float(x), float(y), float(u), float(w));
+                    return p;
+                };
+                quad = {v(r.left(), r.top(), t.left(), t.top()), v(r.right(), r.top(), t.right(), t.top()),
+                        v(r.right(), r.bottom(), t.right(), t.bottom()), v(r.left(), r.top(), t.left(), t.top()),
+                        v(r.right(), r.bottom(), t.right(), t.bottom()), v(r.left(), r.bottom(), t.left(), t.bottom())};
+            }
+            upload(root->turf[i], quad);
+            if (root->turfOpacity[i]->opacity() != level.weight) root->turfOpacity[i]->setOpacity(std::max(level.weight, 0.0f));
+        }
         upload(root->fieldStrokes, fieldStrokes_);
         ensureTexture(root->numberTexture, root->numberGeneration, numberAtlas_, root->fieldText);
         upload(root->fieldText, fieldText_);

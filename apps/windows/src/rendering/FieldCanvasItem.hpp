@@ -12,6 +12,7 @@
 #include <QQuickItem>
 #include <QSGGeometry>
 
+#include <array>
 #include <vector>
 
 namespace fw::rendering {
@@ -28,7 +29,7 @@ class FieldCanvasItem : public QQuickItem {
     Q_PROPERTY(QString stats READ stats NOTIFY statsChanged)
 
 public:
-    enum FieldStyle { Standard = 0, Grass = 1, Paper = 2 };
+    enum FieldStyle { Standard = 0, Grass = 1, Paper = 2, TexturedGrass = 3 };
     Q_ENUM(FieldStyle)
 
     explicit FieldCanvasItem(QQuickItem *parent = nullptr);
@@ -78,7 +79,9 @@ private:
     void addLine(std::vector<StrokeVertex> &out, QPointF a, QPointF b, QColor color, float width, float dash = 0) const;
     void addRect(QRectF rect, QColor color);
     void addText(std::vector<AtlasVertex> &out, const GlyphAtlas &atlas, const QString &text, QPointF pen, qreal scale,
-                 QColor color, QColor outline) const;
+                 QColor color, QColor outline, bool upsideDown = false) const;
+    void drawPickerLines(QRectF fieldRect);
+    void drawTurf(QRectF fieldRect);
     void recordStats();
 
     QPointer<models::EditorBridge> bridge_;
@@ -99,6 +102,14 @@ private:
     std::vector<QSGGeometry::ColoredPoint2D> fieldFills_;
     std::vector<StrokeVertex> fieldStrokes_;
     std::vector<AtlasVertex> fieldText_;
+    // Textured grass: the turf tile laid at 1, 4 and 16 yards (view rectangle, tile coordinates and
+    // crossfade weight each), then a shade toward the sidelines.
+    struct TurfLevel {
+        QRectF rect, uv;
+        float weight = 0;
+    };
+    std::array<TurfLevel, 3> turf_{};
+    std::vector<QSGGeometry::ColoredPoint2D> fieldShade_;
     std::vector<StrokeVertex> paths_;
     std::vector<DotVertex> dots_;
     std::vector<AtlasVertex> labels_;
