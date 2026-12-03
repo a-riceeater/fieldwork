@@ -113,8 +113,10 @@ int main(int argc, char *argv[]) {
         });
         driver->start(16);
         auto *ticker = new QTimer(window);
-        QObject::connect(ticker, &QTimer::timeout, window, [canvas, window, grabs] {
+        auto *timeline = window->property("timelineItem").value<QObject *>();
+        QObject::connect(ticker, &QTimer::timeout, window, [canvas, timeline, window, grabs] {
             QString line = canvas->property("stats").toString();
+            if (timeline) line += QStringLiteral(" · ") + timeline->property("stats").toString();
             if (!window->isExposed() && grabs->first > 0)
                 line += QStringLiteral(" · offscreen: %1 grabs, %2 ms each").arg(grabs->first).arg(grabs->second / grabs->first, 0, 'f', 2);
             *grabs = {0, 0.0};

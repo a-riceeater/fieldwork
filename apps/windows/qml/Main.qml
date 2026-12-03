@@ -8,6 +8,7 @@ Window {
     property int fieldStyle: 0
     property bool showLabels: false
     readonly property Item canvasItem: canvas
+    readonly property Item timelineItem: timeline
 
     width: 1440
     height: 900
@@ -18,13 +19,26 @@ Window {
     FieldCanvas {
         id: canvas
         objectName: "canvas"
-        anchors.fill: parent
-        anchors.bottomMargin: 24
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: timeline.top
         bridge: root.bridge
         dark: root.dark
         fieldStyle: root.fieldStyle
         showLabels: root.showLabels
         focus: true
+    }
+
+    Timeline {
+        id: timeline
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 24
+        height: 120
+        bridge: root.bridge
+        dark: root.dark
     }
 
     Text {

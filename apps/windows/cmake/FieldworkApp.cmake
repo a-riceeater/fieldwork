@@ -11,7 +11,8 @@ qt_add_executable(Fieldwork WIN32
     src/models/EditorBridge.cpp src/models/EditorBridge.hpp
     src/rendering/FieldCanvasItem.cpp src/rendering/FieldCanvasItem.hpp
     src/rendering/GlyphAtlas.cpp src/rendering/GlyphAtlas.hpp
-    src/rendering/Materials.cpp src/rendering/Materials.hpp)
+    src/rendering/Materials.cpp src/rendering/Materials.hpp
+    src/rendering/TimelineItem.cpp src/rendering/TimelineItem.hpp)
 # The generated QML type registrations include headers by file name.
 target_include_directories(Fieldwork PRIVATE src src/models src/rendering)
 target_link_libraries(Fieldwork PRIVATE fw_interop Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
