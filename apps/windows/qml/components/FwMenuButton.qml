@@ -16,7 +16,7 @@ T.AbstractButton {
     signal picked(var value)
 
     implicitHeight: glass ? 36 : 22
-    implicitWidth: Math.max(minimumWidth, row.implicitWidth + (glass ? 28 : 8))
+    implicitWidth: Math.max(minimumWidth, row.implicitWidth + (glass ? 40 : 19))
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
     Accessible.role: Accessible.ButtonMenu
@@ -50,14 +50,12 @@ T.AbstractButton {
         }
         Icon {
             anchors.verticalCenter: parent.verticalCenter
-            anchors.right: parent.right
-            anchors.rightMargin: control.glass ? 10 : 0
             visible: control.glass || control.text.length > 0 || control.iconName.length > 0
             name: control.upDown ? "upDown" : "chevronDown"
             size: control.upDown ? 13 : 10
             color: Theme.textSecondary
             opacity: control.enabled ? 1 : 0.35
-            x: control.glass ? 0 : row.x + row.width + 2
+            x: control.glass ? parent.width - width - 10 : row.x + row.width + 3
         }
     }
     background: Item {

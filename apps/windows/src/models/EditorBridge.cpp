@@ -87,6 +87,11 @@ void EditorBridge::reloadInfo() {
         const auto pair = value.toArray();
         rulerMarks_.push_back({pair.at(0).toDouble(), pair.at(1).toString()});
     }
+    anchors_.clear();
+    for (const auto &value : json.value("anchors").toArray()) {
+        const auto pair = value.toArray();
+        anchors_.push_back({pair.at(0).toDouble(), pair.at(1).toString()});
+    }
     beats_.clear();
     for (const auto &value : json.value("beats").toArray()) {
         const auto b = value.toArray();

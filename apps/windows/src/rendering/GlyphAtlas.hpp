@@ -1,5 +1,5 @@
 #pragma once
-// Printable ASCII rasterized once per font and device pixel ratio: red holds each glyph and green
+// Printable ASCII (plus a few typographic marks such as "·") rasterized once per font and device pixel ratio: red holds each glyph and green
 // its outline (a halo that keeps labels readable over dots and lines). Labels become textured
 // quads in one batched node instead of one text item per performer.
 
@@ -9,11 +9,16 @@
 #include <QString>
 
 #include <array>
+#include <iterator>
 
 namespace fw::rendering {
 
 class GlyphAtlas {
 public:
+    /// Characters beyond printable ASCII that labels use: middle dot, en dash, ellipsis, times.
+    static constexpr char16_t extras[] = u"·–…×";
+    static constexpr int glyphCount = 95 + int(std::size(extras)) - 1;
+
     struct Glyph {
         QRectF uv;       // normalized texture rectangle
         QRectF quad;     // device-independent pixels relative to the pen at the baseline
@@ -36,7 +41,7 @@ private:
     qreal dpr_ = 0;
     qreal ascent_ = 0, descent_ = 0;
     QImage image_;
-    std::array<Glyph, 95> glyphs_{};
+    std::array<Glyph, glyphCount> glyphs_{};
     quint64 generation_ = 0;
 };
 

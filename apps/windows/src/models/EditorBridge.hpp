@@ -107,6 +107,8 @@ public:
 
     const std::vector<RulerMark> &rulerMarks() const { return rulerMarks_; }
     const std::vector<BeatMark> &beats() const { return beats_; }
+    /// Audio pins on the movement's recording: seconds and their "m12 b1" position.
+    const std::vector<RulerMark> &anchors() const { return anchors_; }
     /// Min/max pairs over the audio's length (decoded once), and that length in seconds.
     const std::vector<float> &waveform();
     double audioSeconds() const { return audioSeconds_; }
@@ -169,6 +171,7 @@ private:
     double rate_ = 1, audioSeconds_ = 0;
     std::vector<RulerMark> rulerMarks_;
     std::vector<BeatMark> beats_;
+    std::vector<RulerMark> anchors_;
     std::vector<float> waveform_;
     int currentSet_ = 0;
     double pulse_ = 0, seconds_ = 0;

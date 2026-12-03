@@ -23,9 +23,10 @@ bool GlyphAtlas::ensure(const QFont &font, qreal outlineWidth, qreal dpr) {
     const QFontMetricsF metrics(deviceFont);
     const qreal pad = std::ceil(outlineWidth * dpr) + 2;
     const int cellH = int(std::ceil(metrics.ascent() + metrics.descent() + 2 * pad));
-    const int columns = 16, rows = 6;
+    const int columns = 16, rows = (glyphCount + columns - 1) / columns;
+    const auto character = [](int i) { return i < 95 ? QChar(32 + i) : QChar(extras[i - 95]); };
     int cellW = 0;
-    for (int c = 32; c < 127; ++c) cellW = qMax(cellW, int(std::ceil(metrics.horizontalAdvance(QChar(c)) + 2 * pad)));
+    for (int i = 0; i < glyphCount; ++i) cellW = qMax(cellW, int(std::ceil(metrics.horizontalAdvance(character(i)) + 2 * pad)));
 
     image_ = QImage(columns * cellW, rows * cellH, QImage::Format_ARGB32_Premultiplied);
     image_.fill(Qt::transparent);
@@ -36,19 +37,19 @@ bool GlyphAtlas::ensure(const QFont &font, qreal outlineWidth, qreal dpr) {
     stroker.setWidth(outlineWidth * 2 * dpr);
     stroker.setJoinStyle(Qt::RoundJoin);
 
-    for (int c = 32; c < 127; ++c) {
-        const int i = c - 32;
+    for (int i = 0; i < glyphCount; ++i) {
+        const QChar c = character(i);
         const qreal x = (i % columns) * cellW, y = (i / columns) * cellH;
         const QPointF pen(x + pad, y + pad + metrics.ascent());
         QPainterPath path;
-        path.addText(pen, deviceFont, QString(QChar(c)));
+        path.addText(pen, deviceFont, QString(c));
         if (outlineWidth > 0) painter.fillPath(stroker.createStroke(path).united(path), QColor(0, 255, 0, 255));
         painter.fillPath(path, QColor(255, 0, 0, 255));
 
         Glyph &g = glyphs_[size_t(i)];
         g.uv = QRectF(x / image_.width(), y / image_.height(), qreal(cellW) / image_.width(), qreal(cellH) / image_.height());
         g.quad = QRectF(-pad / dpr, (-pad - metrics.ascent()) / dpr, cellW / dpr, cellH / dpr);
-        g.advance = metrics.horizontalAdvance(QChar(c)) / dpr;
+        g.advance = metrics.horizontalAdvance(c) / dpr;
     }
     ascent_ = metrics.ascent() / dpr;
     descent_ = metrics.descent() / dpr;
@@ -57,7 +58,10 @@ bool GlyphAtlas::ensure(const QFont &font, qreal outlineWidth, qreal dpr) {
 
 const GlyphAtlas::Glyph &GlyphAtlas::glyph(QChar c) const {
     const ushort u = c.unicode();
-    return glyphs_[(u >= 32 && u < 127) ? u - 32 : '?' - 32];
+    if (u >= 32 && u < 127) return glyphs_[u - 32];
+    for (int i = 0; i + 1 < int(std::size(extras)); ++i)
+        if (extras[i] == u) return glyphs_[size_t(95 + i)];
+    return glyphs_['?' - 32];
 }
 
 qreal GlyphAtlas::width(const QString &text) const {

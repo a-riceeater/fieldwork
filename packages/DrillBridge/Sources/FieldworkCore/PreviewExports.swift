@@ -108,6 +108,7 @@ extension BridgeSession {
             "rulerMarks": rulerMarks(map: map),
             "beats": beatMarks(map: map),
             "audioPins": show.movement(movementID)?.timing.anchors.count ?? 0,
+            "anchors": anchorMarks(map: map),
             "audio": audioInfo(),
             "warnings": warningCount(map: map),
         ]
@@ -147,6 +148,14 @@ extension BridgeSession {
             }
         }
         return marks
+    }
+
+    /// The audio pins on the movement's own recording as [seconds, "m12 b1"], for the anchors lane.
+    func anchorMarks(map: TimingMap) -> [[Any]] {
+        guard let movement = session.show.movement(movementID), let assetID = movement.audioAssetID else { return [] }
+        return movement.timing.anchors.filter { $0.assetID == assetID }.map { anchor in
+            [anchor.seconds, (try? map.musicalPosition(at: anchor.cursor).label) ?? ""]
+        }
     }
 
     /// Every beat as [seconds, measure number, beat], for beat ticks and the "m17 b3" readouts.
