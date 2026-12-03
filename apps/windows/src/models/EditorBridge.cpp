@@ -6,7 +6,6 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPointer>
-#include <QSaveFile>
 #include <QSettings>
 #include <QThreadPool>
 
@@ -28,8 +27,17 @@ QString preferencesKey() { return QStringLiteral("editor/preferences"); }
 
 } // namespace
 
-EditorBridge::EditorBridge(fw::Editor editor, QString documentPath, QObject *parent)
-    : QObject(parent), editor_(std::move(editor)), documentPath_(std::move(documentPath)) {
+EditorBridge::EditorBridge(fw::Editor editor, QObject *parent) : QObject(parent), editor_(std::move(editor)) { reloadAll(); }
+
+void EditorBridge::reset(fw::Editor editor) {
+    editor_ = std::move(editor);
+    waveformLoaded_ = false;
+    waveform_.clear();
+    reloadAll();
+    invalidateFrame();
+}
+
+void EditorBridge::reloadAll() {
     const auto all = parse(editor_.state(FW_PART_DOCUMENT | FW_PART_PLAYBACK | kStateParts));
     reloadInfo(all.value("document").toObject());
     reloadEditorState(all);
@@ -88,6 +96,8 @@ void EditorBridge::reloadEditorState(const QJsonObject &state) {
     selection_ = inspector_.value("selection").toList();
     editable_ = inspector_.value("editable").toBool();
     statusMessage_ = status.value("message").toString();
+    readOnlyReason_ = status.value("readOnly").toString();
+    recoveredBanner_ = status.value("recovered").toString();
     arranging_ = status.value("arranging").toBool();
     dirty_ = status.value("dirty").toBool();
     audioStatus_ = status.value("audio").toString();
@@ -154,25 +164,6 @@ void EditorBridge::importAudio(const QUrl &url) {
     } catch (const fw::Error &) {
         apply(FW_CHANGED_STATUS | FW_CHANGED_ALERT);
     }
-}
-
-bool EditorBridge::save() {
-    if (documentPath_.isEmpty()) return false;
-    try {
-        const auto bytes = editor_.encode(false);
-        QSaveFile file(documentPath_);
-        if (!file.open(QIODevice::WriteOnly) || file.write(reinterpret_cast<const char *>(bytes.data()), qint64(bytes.size())) != qint64(bytes.size()) ||
-            !file.commit()) {
-            statusMessage_ = QStringLiteral("Could not save %1").arg(documentPath_);
-            emit editorStateChanged();
-            return false;
-        }
-        editor_.encode(true);
-    } catch (const fw::Error &) {
-        return false;
-    }
-    apply(FW_CHANGED_STATUS);
-    return true;
 }
 
 QColor EditorBridge::sectionColor(int index) {

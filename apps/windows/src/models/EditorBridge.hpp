@@ -85,12 +85,17 @@ class EditorBridge : public QObject {
     Q_PROPERTY(bool arranging READ arranging NOTIFY editorStateChanged)
     Q_PROPERTY(bool dirty READ dirty NOTIFY editorStateChanged)
     Q_PROPERTY(QVariantMap alerts READ alerts NOTIFY editorStateChanged)
-    Q_PROPERTY(QString documentPath READ documentPath NOTIFY documentChanged)
+    Q_PROPERTY(QString readOnlyReason READ readOnlyReason NOTIFY editorStateChanged)
+    Q_PROPERTY(QString recoveredBanner READ recoveredBanner NOTIFY editorStateChanged)
     Q_PROPERTY(QString fitMode READ fitMode NOTIFY documentChanged)
 
 public:
-    /// `documentPath` is where save() writes; empty for an unsaved show.
-    explicit EditorBridge(fw::Editor editor, QString documentPath = {}, QObject *parent = nullptr);
+    explicit EditorBridge(fw::Editor editor, QObject *parent = nullptr);
+
+    /// The editor, for the document controller (encoding for save).
+    fw::Editor &editor() { return editor_; }
+    /// Replaces the editor (Revert) and re-reads everything.
+    void reset(fw::Editor editor);
 
     QString title() const { return title_; }
     int performerCount() const { return int(performers_.size()); }
@@ -125,7 +130,8 @@ public:
     bool arranging() const { return arranging_; }
     bool dirty() const { return dirty_; }
     QVariantMap alerts() const { return alerts_; }
-    QString documentPath() const { return documentPath_; }
+    QString readOnlyReason() const { return readOnlyReason_; }
+    QString recoveredBanner() const { return recoveredBanner_; }
     QString fitMode() const { return fitMode_; }
 
     const std::vector<RulerMark> &rulerMarks() const { return rulerMarks_; }
@@ -158,8 +164,6 @@ public:
     /// Sends one intent to the editor, e.g. {"type": "addSet", "counts": 16}; see fieldwork_core.h.
     /// Returns false when the core rejected it as malformed.
     Q_INVOKABLE bool intent(const QVariantMap &intent);
-    /// Writes the show to documentPath; returns false (with a status message) on failure.
-    Q_INVOKABLE bool save();
     /// Reads an audio file and embeds it in the current movement.
     Q_INVOKABLE void importAudio(const QUrl &file);
     Q_INVOKABLE void undo();
@@ -192,8 +196,10 @@ private:
     void invalidateFrame();
     void runJobs();
 
+    void reloadAll();
+
     fw::Editor editor_;
-    QString documentPath_;
+    QString readOnlyReason_, recoveredBanner_;
     QString title_, undo_, redo_;
     qulonglong revision_ = 0;
     double duration_ = 0, totalPulses_ = 0;
