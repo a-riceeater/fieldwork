@@ -46,6 +46,12 @@ final class BridgeSession: @unchecked Sendable {
         self.assets = assets
     }
 
+    /// Reads an editor's session; the editor owns every change to it.
+    init(sharing session: DocumentSession, assets: [String: Data]) {
+        self.session = session
+        self.assets = assets
+    }
+
     func setID(_ index: Int?) throws -> SetID {
         let sets = session.show.sets(in: session.show.movements[0].id)
         let i = index ?? 0

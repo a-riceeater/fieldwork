@@ -442,7 +442,7 @@ public final class EditorController {
     public func tourSkip() { tour.skip(); saveTour() }
     public func tourDismiss() { tour.dismiss(); saveTour() }
 
-    func handleTour(_ event: String) {
+    public func handleTour(_ event: String) {
         tour.handle(event)
         saveTour()
     }

@@ -8,7 +8,7 @@ import DrillDocument
 // to the caller is allocated here and must be released with fw_buffer_free;
 // Swift errors never cross the boundary (they become status codes + JSON).
 
-let fwABIVersion: UInt32 = 1
+let fwABIVersion: UInt32 = 2
 
 func emit(_ data: Data, _ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?, _ outLength: UnsafeMutablePointer<Int64>?) {
     guard let outData, let outLength else { return }

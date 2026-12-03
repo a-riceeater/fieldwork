@@ -20,7 +20,7 @@ final class BridgeTests: XCTestCase {
     }
 
     func testCreateMoveEncodeDecodeEvaluate() throws {
-        XCTAssertEqual(fw_abi_version(), 1)
+        XCTAssertEqual(fw_abi_version(), 2)
         var handle: UInt64 = 0
         let title = Array("Bridge".utf8)
         XCTAssertEqual(fw_session_create(title, Int64(title.count), &handle), 0)

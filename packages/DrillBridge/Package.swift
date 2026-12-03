@@ -13,6 +13,7 @@ let package = Package(
         .package(path: "../DrillTiming"),
         .package(path: "../DrillCore"),
         .package(path: "../DrillDocument"),
+        .package(path: "../FieldworkEditor"),
     ],
     targets: [
         .target(name: "FieldworkCore", dependencies: [
@@ -20,6 +21,7 @@ let package = Package(
             .product(name: "DrillCore", package: "DrillCore"),
             .product(name: "DrillDocument", package: "DrillDocument"),
             .product(name: "DrillMedia", package: "DrillDocument"),
+            .product(name: "FieldworkEditor", package: "FieldworkEditor"),
         ]),
         .executableTarget(name: "fwtool", dependencies: [
             .product(name: "DrillTiming", package: "DrillTiming"),
@@ -28,6 +30,10 @@ let package = Package(
             .product(name: "DrillMedia", package: "DrillDocument"),
             .product(name: "DrillExport", package: "DrillDocument"),
         ]),
-        .testTarget(name: "DrillBridgeTests", dependencies: ["FieldworkCore"]),
+        .testTarget(name: "DrillBridgeTests", dependencies: [
+            "FieldworkCore",
+            .product(name: "DrillDocument", package: "DrillDocument"),
+            .product(name: "FieldworkEditor", package: "FieldworkEditor"),
+        ]),
     ]
 )
