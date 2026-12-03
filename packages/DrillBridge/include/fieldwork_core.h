@@ -120,7 +120,8 @@ enum {
     FW_PART_ALERTS = 16,      /* "alerts": alert, timing conflict with option labels, draft exit */
     FW_PART_TOUR = 32,        /* "tour": active step */
     FW_PART_PLAYBACK = 64,    /* "playback": playing, seconds, pulse, rate */
-    FW_PART_PREFERENCES = 128 /* "preferences": per-user values for the frontend to persist */
+    FW_PART_PREFERENCES = 128, /* "preferences": per-user values for the frontend to persist */
+    FW_PART_CONTEXT = 256      /* "context": inspector contexts: note, performer, group, forms, path, timing, issues */
 };
 
 /* Frame time modes for fw_canvas_frame. */
@@ -283,6 +284,10 @@ FW_API void fw_job_destroy(uint64_t job);
  *   "sample": true
  *   "title": "..." (an empty new show)
  * The intent {"type":"documentFile","path":"..."} records a new path after Save As.
+ * Inspector intents address forms by their index in the context part's "forms" rows:
+ *   editNote/noteDraft {"text"}, deleteNote, closeNote, editCircle, resizeCircle/spaceCircle {"form","steps"},
+ *   moveCircle {"form","x","y"}, arcBulge {"form","bulge"}, reverseForm/detachForm {"form"},
+ *   setTempoRange {"first","last","bpm"}, jumpToIssue {"index"}.
  * fw_editor_encode checks its bytes decode, refuses read-only shows, and with mark_saved restarts
  * the journal from them.
  */

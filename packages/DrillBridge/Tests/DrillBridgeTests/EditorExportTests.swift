@@ -106,6 +106,36 @@ final class EditorExportTests: XCTestCase, EditorCalls {
         XCTAssertEqual(box.h, 26, accuracy: 1e-3)
     }
 
+    func testContextDescribesTheSelectionAndJumpsToWarnings() throws {
+        let editor = makeEditor(try sampleDocument())
+        defer { fw_editor_destroy(editor) }
+        XCTAssertEqual(intent(editor, #"{"type":"selectSet","index":1}"#).status, 0)
+        XCTAssertEqual(intent(editor, #"{"type":"select","performers":[0]}"#).status, 0)
+        var context = state(editor, FWPart.context)["context"] as! [String: Any]
+        let performer = try XCTUnwrap(context["performer"] as? [String: Any])
+        XCTAssertNotNil(performer["sideToSide"])
+        XCTAssertNotNil(context["path"])
+
+        XCTAssertEqual(intent(editor, #"{"type":"select","performers":[0,1,2]}"#).status, 0)
+        context = state(editor, FWPart.context)["context"] as! [String: Any]
+        XCTAssertEqual((context["group"] as? [String: Any])?["count"] as? Int, 3)
+
+        XCTAssertEqual(intent(editor, #"{"type":"clearSelection"}"#).status, 0)
+        XCTAssertEqual(intent(editor, #"{"type":"addNote"}"#).status, 0)
+        XCTAssertEqual(intent(editor, #"{"type":"editNote","text":"Horns face the box"}"#).status, 0)
+        context = state(editor, FWPart.context)["context"] as! [String: Any]
+        XCTAssertEqual((context["note"] as? [String: Any])?["text"] as? String, "Horns face the box")
+        XCTAssertEqual(intent(editor, #"{"type":"deleteNote"}"#).status, 0)
+        XCTAssertNil((state(editor, FWPart.context)["context"] as! [String: Any])["note"])
+
+        if let issue = (context["issues"] as? [[String: Any]])?.first {
+            XCTAssertEqual(intent(editor, #"{"type":"jumpToIssue","index":0}"#).status, 0)
+            let inspector = state(editor, FWPart.inspector)["inspector"] as! [String: Any]
+            XCTAssertEqual(inspector["currentSet"] as? Int, issue["set"] as? Int)
+        }
+        XCTAssertEqual(intent(editor, #"{"type":"reverseForm","form":99}"#).status, FWStatus.invalidArgument)
+    }
+
     func testJobsRunOnAWorkerAndCommitOnTheEditorThread() throws {
         let editor = makeEditor(try sampleDocument())
         defer { fw_editor_destroy(editor) }

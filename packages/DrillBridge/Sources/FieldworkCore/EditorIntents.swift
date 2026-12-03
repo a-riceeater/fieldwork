@@ -111,7 +111,9 @@ extension BridgeEditor {
         case "fitMode": e.setFitMode(try choice(intent, "mode", FitMode.self))
         case "configureTimeline":
             e.configureTimeline(numerator: try value(intent, "numerator", as: Int.self), denominator: try value(intent, "denominator", as: Int.self),
-                                bpm: try value(intent, "bpm", as: Double.self), pulse: nil, measures: try value(intent, "measures", as: Int.self))
+                                bpm: try value(intent, "bpm", as: Double.self),
+                                pulse: [1: NoteValue.dottedQuarter, 2: NoteValue.eighth][(intent["pulse"] as? NSNumber)?.intValue ?? 0],
+                                measures: try value(intent, "measures", as: Int.self))
         case "alignSelectedSetHere": e.alignSelectedSetHere()
         case "alignHere": e.alignHere(measure: try value(intent, "measure", as: Int.self), beat: try value(intent, "beat", as: Int.self))
         case "resolveConflict":
@@ -147,7 +149,9 @@ extension BridgeEditor {
         case "tourEvent": e.handleTour(try value(intent, "event", as: String.self))
 
         default:
-            throw BridgeFailure(status: FWStatus.invalidArgument, message: "Unknown intent \(type).")
+            guard try applyContextIntent(type, intent) else {
+                throw BridgeFailure(status: FWStatus.invalidArgument, message: "Unknown intent \(type).")
+            }
         }
         return ["revision": e.revision]
     }
@@ -233,6 +237,7 @@ extension BridgeEditor {
             out["tour"] = ["active": tour.isActive, "canGoBack": tour.canGoBack, "index": tour.progress.stepIndex, "count": tour.steps.count,
                            "step": tour.currentStep.map { ["id": $0.id, "target": $0.targetID, "title": $0.title, "body": $0.body] } ?? NSNull()] as [String: Any]
         }
+        if parts & FWPart.context != 0 { out["context"] = contextState() }
         if parts & FWPart.playback != 0 {
             out["playback"] = ["playing": e.isPlaying, "seconds": e.playheadSeconds, "pulse": e.currentPulse, "rate": e.playbackRate,
                                "betweenSets": e.isBetweenSets, "duration": e.timelineDuration] as [String: Any]
