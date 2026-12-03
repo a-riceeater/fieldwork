@@ -80,6 +80,8 @@ class EditorBridge : public QObject {
     // Editor state (toolbar, inspector, status and alert parts).
     Q_PROPERTY(QVariantMap toolbar READ toolbar NOTIFY editorStateChanged)
     Q_PROPERTY(QVariantMap inspector READ inspector NOTIFY editorStateChanged)
+    /// Inspector contexts (FW_PART_CONTEXT): note, performer, group, forms, path, timing, issues.
+    Q_PROPERTY(QVariantMap context READ context NOTIFY editorStateChanged)
     Q_PROPERTY(QVariantList selection READ selection NOTIFY editorStateChanged)
     Q_PROPERTY(bool editable READ editable NOTIFY editorStateChanged)
     Q_PROPERTY(QString statusMessage READ statusMessage NOTIFY editorStateChanged)
@@ -128,6 +130,7 @@ public:
     void setRate(double rate);
     QVariantMap toolbar() const { return toolbar_; }
     QVariantMap inspector() const { return inspector_; }
+    QVariantMap context() const { return context_; }
     QVariantList selection() const { return selection_; }
     bool editable() const { return editable_; }
     QString statusMessage() const { return statusMessage_; }
@@ -239,7 +242,7 @@ private:
     int selectionCount_ = 0;
 
     bool playing_ = false;
-    QVariantMap toolbar_, inspector_, alerts_;
+    QVariantMap toolbar_, inspector_, alerts_, context_;
     QVariantList selection_;
     bool editable_ = true, arranging_ = false, dirty_ = false;
     QString statusMessage_;
