@@ -1,6 +1,7 @@
 import Foundation
 import DrillTiming
 import DrillCore
+import DrillMedia
 
 // W0 preview of the editor-level ABI (docs/WINDOWS_PLAN.md §5). The `fwx_` prefix marks these
 // functions as unstable: they exist so the Qt prototypes can measure binary frames, cached
@@ -90,11 +91,103 @@ extension BridgeSession {
                  "symbol": symbols.firstIndex(of: show.symbol(for: p)) ?? 0]
             },
             "sets": try zip(evaluator.sets, evaluator.pulses).map { set, pulse -> [String: Any] in
-                ["label": set.label, "pulse": pulse, "seconds": try map.audioTime(at: set.cursor)]
+                let counts = (try? show.moveCounts(into: set.id, map: map)) ?? .zero
+                var row: [String: Any] = [
+                    "label": set.label, "pulse": pulse, "seconds": try map.audioTime(at: set.cursor),
+                    "rehearsalMark": set.rehearsalMark, "measureMarker": set.measureMarker,
+                    "music": show.measureLabel(for: set, map: map), "moveCounts": counts.doubleValue,
+                    "arrivalCount": show.cumulativeCount(of: set, map: map)?.doubleValue ?? pulse, "hasNotes": !set.notes.isEmpty,
+                ]
+                if let tempo = moveTempo(into: set) { row["tempoLow"] = tempo.lowerBound; row["tempoHigh"] = tempo.upperBound }
+                return row
             },
+            "movement": show.movement(movementID)?.name ?? "",
+            "countingMode": show.countingMode == .counts ? "counts" : "measures",
             "totalPulses": map.totalPulses.doubleValue,
             "durationSeconds": try map.audioTime(at: map.endCursor),
+            "rulerMarks": rulerMarks(map: map),
+            "beats": beatMarks(map: map),
+            "audioPins": show.movement(movementID)?.timing.anchors.count ?? 0,
+            "audio": audioInfo(),
+            "warnings": warningCount(map: map),
         ]
+    }
+
+    /// The tempo range of the move into `set` (or at a preset), as the Mac inspector shows it.
+    func moveTempo(into set: ArrivalSet) -> ClosedRange<Double>? {
+        guard let timing = session.show.movement(set.movementID)?.timing, let end = timing.eventIndex(of: set.cursor.eventID) else { return nil }
+        let start = session.show.previousSet(before: set.id).flatMap { timing.eventIndex(of: $0.cursor.eventID) }
+        let tempos: [Double]
+        if let start, start < end {
+            tempos = timing.events[start..<end].compactMap { timing.baselineTempo(of: $0) }
+        } else {
+            tempos = timing.events[end...].lazy.compactMap { timing.baselineTempo(of: $0) }.first.map { [$0] } ?? []
+        }
+        let rounded = tempos.filter(\.isFinite).map { ($0 * 10).rounded() / 10 }
+        guard let low = rounded.min(), let high = rounded.max() else { return nil }
+        return low...high
+    }
+
+    /// Measure numbers, or a count every 8 counts in counts mode, as the Mac timeline's second ruler.
+    func rulerMarks(map: TimingMap) -> [[Any]] {
+        guard let track = session.show.movement(movementID)?.timing else { return [] }
+        var marks: [[Any]] = []
+        if session.show.countingMode == .counts {
+            var count = 0
+            while Rational(count) <= map.totalPulses {
+                if let cursor = try? map.cursor(atPulse: Rational(count)), let t = try? map.audioTime(at: cursor) { marks.append([t, "\(count)"]) }
+                count += 8
+            }
+        } else {
+            var seen = Set<MeasureID>()
+            for event in track.events where event.kind == .beat && seen.insert(event.measureID).inserted {
+                guard let t = try? map.audioTime(at: TimelineCursor(eventID: event.id)),
+                      let m = track.measures.first(where: { $0.id == event.measureID }) else { continue }
+                marks.append([t, "m\(m.number)"])
+            }
+        }
+        return marks
+    }
+
+    /// Every beat as [seconds, measure number, beat], for beat ticks and the "m17 b3" readouts.
+    func beatMarks(map: TimingMap) -> [[Double]] {
+        guard let track = session.show.movement(movementID)?.timing else { return [] }
+        return track.events.compactMap { event in
+            guard event.kind == .beat, let t = try? map.audioTime(at: TimelineCursor(eventID: event.id)),
+                  let position = try? map.musicalPosition(at: TimelineCursor(eventID: event.id)) else { return nil }
+            return [t, Double(position.measureNumber), Double(position.beat)]
+        }
+    }
+
+    func audioAsset() -> MediaAssetInfo? {
+        guard let id = session.show.movement(movementID)?.audioAssetID else { return nil }
+        return session.show.mediaAssets.first { $0.id == id }
+    }
+
+    func audioInfo() -> Any {
+        guard let asset = audioAsset() else { return NSNull() }
+        return ["name": asset.originalFilename, "sampleRate": asset.sampleRate,
+                "seconds": asset.sampleRate > 0 ? Double(asset.frameCount) / asset.sampleRate : 0,
+                "embedded": assets[asset.archivePath] != nil]
+    }
+
+    func warningCount(map: TimingMap) -> Int {
+        if let cached = warningCache, cached.revision == session.revision { return cached.count }
+        let count = (try? DrillAnalyzer.analyze(session.show, movementID: movementID, map: map).count) ?? 0
+        warningCache = (session.revision, count)
+        return count
+    }
+
+    /// Min/max peaks of the movement's audio in `buckets` equal slices of its length. WAV only in W0;
+    /// the Windows adapter decodes MP3 through Media Foundation.
+    func waveform(buckets: Int) throws -> [Float] {
+        guard let asset = audioAsset(), let data = assets[asset.archivePath] else { return [] }
+        if peaksCache?.asset != asset.id {
+            guard AudioSniffer.detect(data) == .wav else { return [] }
+            peaksCache = (asset.id, WaveformPeaks(audio: try WAVDecoder.decode(data)))
+        }
+        guard let peaks = peaksCache?.peaks, peaks.frameCount > 0 else { return [] }
+        return peaks.peaks(frames: 0..<peaks.frameCount, buckets: buckets).flatMap { [$0.min, $0.max] }
     }
 
     /// Writes the evaluated scene at `pulse` into `buffer`; returns the bytes needed.
@@ -246,6 +339,24 @@ public func fwx_canvas_pointer(_ handle: UInt64, _ phase: UInt32, _ x: Double, _
 }
 
 /// Audio time in seconds → count position, through the timing map.
+/// Writes `buckets` min/max pairs (2 × buckets floats) of the movement audio's waveform; `outCount`
+/// receives the pairs written, 0 without decodable audio.
+@c(fwx_waveform)
+public func fwx_waveform(_ handle: UInt64, _ buckets: Int32, _ out: UnsafeMutablePointer<Float>?, _ outCount: UnsafeMutablePointer<Int32>?) -> Int32 {
+    guard buckets > 0, let out, let outCount else { return FWStatus.invalidArgument }
+    guard let session = BridgeRegistry.shared.get(handle) else { return FWStatus.invalidHandle }
+    do {
+        let values = try session.waveform(buckets: Int(buckets))
+        let pairs = min(values.count / 2, Int(buckets))
+        values.withUnsafeBufferPointer { out.update(from: $0.baseAddress!, count: pairs * 2) }
+        outCount.pointee = Int32(pairs)
+        return FWStatus.ok
+    } catch {
+        outCount.pointee = 0
+        return FWStatus.decodeFailed
+    }
+}
+
 @c(fwx_locate)
 public func fwx_locate(_ handle: UInt64, _ seconds: Double, _ outPulse: UnsafeMutablePointer<Double>?) -> Int32 {
     guard seconds.isFinite, let outPulse else { return FWStatus.invalidArgument }

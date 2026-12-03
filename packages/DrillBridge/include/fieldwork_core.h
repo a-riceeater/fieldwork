@@ -118,6 +118,11 @@ FW_API int32_t fwx_set_current(uint64_t handle, int32_t index, double *out_pulse
 /* Pointer at world coordinates (meters) on the current set; returns FWX_CHANGED_* bits. */
 FW_API int32_t fwx_canvas_pointer(uint64_t handle, uint32_t phase, double x, double y, uint32_t modifiers,
                                   double pick_radius, uint32_t *out_changes);
+
+/* Writes `buckets` min/max pairs (2 * buckets floats) of the movement audio's waveform into `out`;
+   `out_count` receives the pairs written (0 without decodable audio). */
+FW_API int32_t fwx_waveform(uint64_t handle, int32_t buckets, float *out, int32_t *out_count);
+
 /* Audio time (seconds) to count position through the timing map. */
 FW_API int32_t fwx_locate(uint64_t handle, double seconds, double *out_pulse);
 

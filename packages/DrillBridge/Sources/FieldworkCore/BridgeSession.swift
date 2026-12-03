@@ -1,6 +1,7 @@
 import Foundation
 import DrillTiming
 import DrillCore
+import DrillMedia
 import DrillDocument
 
 /// JSON command shapes accepted over the C ABI. Performers are addressed by
@@ -37,6 +38,8 @@ final class BridgeSession: @unchecked Sendable {
     var evaluatorCache: (revision: Int, evaluator: SceneEvaluator)?
     /// W0 preview interaction state (selection and drag), not saved in the show.
     var preview = PreviewInteraction()
+    var warningCache: (revision: Int, count: Int)?
+    var peaksCache: (asset: MediaAssetID, peaks: WaveformPeaks)?
 
     init(show: Show, assets: [String: Data] = [:]) throws {
         session = try DocumentSession(show: show)

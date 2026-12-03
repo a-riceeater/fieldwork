@@ -19,6 +19,7 @@ let package = Package(
             .product(name: "DrillTiming", package: "DrillTiming"),
             .product(name: "DrillCore", package: "DrillCore"),
             .product(name: "DrillDocument", package: "DrillDocument"),
+            .product(name: "DrillMedia", package: "DrillDocument"),
         ]),
         .executableTarget(name: "fwtool", dependencies: [
             .product(name: "DrillTiming", package: "DrillTiming"),
