@@ -279,6 +279,11 @@ FW_API int32_t fw_editor_import_decoded_audio(uint64_t editor, const uint8_t *au
                                               int64_t name_length, double sample_rate, int64_t frame_count, int32_t channels,
                                               uint32_t *out_changes, uint8_t **out_data, int64_t *out_length);
 
+/* PDF bytes of the coordinate sheets; `options` JSON: {"rounding":0.25,"includeNames":false,
+ * "includeSetCharts":true}. With a selection only the selected performers are exported. */
+FW_API int32_t fw_editor_coordinate_pdf(uint64_t editor, const uint8_t *options, int64_t length, uint32_t *out_changes,
+                                        uint8_t **out_data, int64_t *out_length);
+
 /* Pitch-preserving rate change (WSOLA) over caller-owned interleaved PCM that outlives the stretcher.
  * Render from one thread at a time. */
 FW_API int32_t fw_stretcher_create(const float *samples, int64_t frames, int32_t channels, int32_t sample_rate,

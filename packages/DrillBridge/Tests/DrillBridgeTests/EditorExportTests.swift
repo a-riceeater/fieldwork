@@ -272,6 +272,24 @@ final class EditorExportTests: XCTestCase, EditorCalls {
         XCTAssertTrue(pins().isEmpty)
     }
 
+    func testCoordinatePDFFollowsTheSelection() throws {
+        let editor = makeEditor(try sampleDocument())
+        defer { fw_editor_destroy(editor) }
+        func pdf(_ options: String) -> Data {
+            var changes: UInt32 = 0
+            var out: UnsafeMutablePointer<UInt8>?, length: Int64 = 0
+            let status = Array(options.utf8).withUnsafeBufferPointer { fw_editor_coordinate_pdf(editor, $0.baseAddress, Int64($0.count), &changes, &out, &length) }
+            defer { if let out { fw_buffer_free(out, length) } }
+            XCTAssertEqual(status, 0)
+            return out.map { Data(bytes: $0, count: Int(length)) } ?? Data()
+        }
+        let everyone = pdf(#"{"rounding":0.5,"includeSetCharts":false}"#)
+        XCTAssertEqual(everyone.prefix(5), Data("%PDF-".utf8))
+        intent(editor, #"{"type":"select","performers":[0]}"#)
+        let one = pdf(#"{"rounding":0.5,"includeSetCharts":false}"#)
+        XCTAssertLessThan(one.count, everyone.count, "Only the selected performer's sheet")
+    }
+
     func testStretcherRendersAtHalfRate() throws {
         let frames = 48000
         let samples = (0..<frames).map { Float(sin(Double($0) * 2 * .pi * 440 / 48000)) }

@@ -81,7 +81,8 @@ extension BridgeSession {
             "undo": session.undoName ?? NSNull(),
             "redo": session.redoName ?? NSNull(),
             "field": [
-                "name": show.field.name, "length": show.field.length, "width": show.field.width, "stepSize": show.field.stepSize,
+                "name": show.field.name, "preset": show.field.preset.rawValue, "length": show.field.length, "width": show.field.width,
+                "stepSize": show.field.stepSize,
                 "sideLabels": show.field.sideLabels,
                 "checkpoints": show.field.checkpoints.map { ["axis": $0.axis.rawValue, "position": $0.position, "label": $0.label, "prominence": $0.prominence.rawValue] },
             ],

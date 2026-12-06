@@ -21,6 +21,7 @@ let package = Package(
             .product(name: "DrillCore", package: "DrillCore"),
             .product(name: "DrillDocument", package: "DrillDocument"),
             .product(name: "DrillMedia", package: "DrillDocument"),
+            .product(name: "DrillExport", package: "DrillDocument"),
             .product(name: "FieldworkEditor", package: "FieldworkEditor"),
         ]),
         .executableTarget(name: "fwtool", dependencies: [

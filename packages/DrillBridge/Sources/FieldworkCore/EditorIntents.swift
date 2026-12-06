@@ -106,6 +106,11 @@ extension BridgeEditor {
         case "focusCanvas": e.focusesCanvas = intent["focused"] as? Bool ?? true
 
         // Timing
+        case "projectSettings":
+            e.applyProjectSettings(preset: try choice(intent, "preset", Field.Preset.self),
+                                   length: (intent["length"] as? Double) ?? e.show.field.length,
+                                   width: (intent["width"] as? Double) ?? e.show.field.width,
+                                   countingMode: try choice(intent, "countingMode", CountingMode.self))
         case "countingMode": e.setCountingMode(try choice(intent, "mode", CountingMode.self))
         case "countsOnly": e.countsOnly()
         case "fitMode": e.setFitMode(try choice(intent, "mode", FitMode.self))
@@ -146,6 +151,7 @@ extension BridgeEditor {
 
         // Messages and the tour
         case "dismissAlert": e.alert = nil
+        case "showAlert": e.alert = EditorAlert(title: try value(intent, "title", as: String.self), message: try value(intent, "message", as: String.self))
         case "dismissStatus": e.statusMessage = nil
         // A failure the frontend met (decoding, writing a file), shown and announced like the editor's own.
         case "report": e.report(DrillError(try value(intent, "message", as: String.self)))
