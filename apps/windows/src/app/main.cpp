@@ -30,6 +30,7 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QThreadPool>
 #include <QTimer>
 #include <QUrl>
 
@@ -231,5 +232,8 @@ int main(int argc, char *argv[]) {
         ticker->start(1000);
         QTimer::singleShot(seconds * 1000 + 200, window, [] { QCoreApplication::exit(0); });
     }
-    return app.exec();
+    const int code = app.exec();
+    QThreadPool::globalInstance()->waitForDone();
+    fw::platform::releasePdfRuntime();
+    return code;
 }

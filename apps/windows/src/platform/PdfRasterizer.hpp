@@ -17,6 +17,9 @@ int pdfPageCount(const QByteArray &pdf);
 /// Page `index` at `width` pixels wide (aspect kept); null when it cannot be drawn.
 QImage renderPdfPage(const QByteArray &pdf, int index, int width);
 
+/// Releases the WinRT factories the preview used; call once before the process exits.
+void releasePdfRuntime();
+
 /// PDFs the preview shows, by key. Thread-safe.
 class PdfStore {
 public:
