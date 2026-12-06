@@ -1523,11 +1523,6 @@ final class FieldCanvasView: NSView {
 
     private func updateAccessibility() {
         guard let state else { return }
-        let selected = state.dots.filter(\.selected).count
-        let notes = state.notes.isEmpty ? "" : " \(state.notes.count) note\(state.notes.count == 1 ? "" : "s")."
-        let curved = state.paths.filter { path in path.segments.count > 1 || path.segments.contains { segment in if case .arc = segment { return true }; return false } }.count
-        let paths = curved == 0 ? "" : " \(curved) shown path\(curved == 1 ? "" : "s") curve, hold or turn."
-        let draft = state.draft.map { " Drawing the next set: \($0.shapes.count) shape\($0.shapes.count == 1 ? "" : "s") drawn. Drag to draw a \($0.tool.title.lowercased()); Delete removes the last shape." } ?? ""
-        setAccessibilityValue("\(state.caption). \(state.dots.count) performers placed, \(selected) selected.\(notes)\(paths)\(draft) Arrow keys nudge the selection.")
+        setAccessibilityValue(state.accessibilitySummary)
     }
 }
