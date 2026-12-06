@@ -249,6 +249,44 @@ FW_API int32_t fw_editor_import_audio(uint64_t editor, const uint8_t *audio, int
 /* `buckets` min/max pairs of the movement audio's waveform; `out_count` receives the pairs written. */
 FW_API int32_t fw_editor_waveform(uint64_t editor, int32_t buckets, float *out, int32_t *out_count);
 
+/*
+ * Audio the frontend plays itself (docs/WINDOWS_PLAN.md §9). The editor owns the clock: every play,
+ * seek, stop or rate change while playing starts a segment with a new `serial`. The frontend plays
+ * from `origin_seconds` at `rate` and, before each fw_editor_tick, reports with fw_editor_clock how
+ * many source seconds of that segment have been heard. Without reports a monotonic clock keeps time.
+ */
+typedef struct fw_transport_state {
+    uint64_t serial;
+    double origin_seconds;    /* negative is pre-roll */
+    double rate;
+    int32_t playing;
+    int32_t needs_decode;     /* the core cannot decode this audio: report fw_editor_audio_decoded */
+    int64_t audio_generation; /* changes whenever the movement's audio is replaced or reloaded */
+} fw_transport_state;         /* 40 bytes */
+
+FW_API int32_t fw_editor_transport(uint64_t editor, fw_transport_state *out_state);
+FW_API int32_t fw_editor_clock(uint64_t editor, uint64_t serial, double heard_seconds);
+/* The movement's embedded audio file (length 0 when none) and its generation. */
+FW_API int32_t fw_editor_audio(uint64_t editor, int64_t *out_generation, uint8_t **out_data, int64_t *out_length);
+/* For needs_decode audio: mono samples for the waveform and the decoded format. */
+FW_API int32_t fw_editor_audio_decoded(uint64_t editor, int64_t generation, const float *mono, int64_t frames,
+                                       double sample_rate, int32_t channels, uint32_t *out_changes);
+/* The audio could not be decoded or played; `message` is shown as the audio status. */
+FW_API int32_t fw_editor_audio_failed(uint64_t editor, int64_t generation, const uint8_t *message_utf8, int64_t length,
+                                      uint32_t *out_changes);
+/* Embeds audio the frontend decoded (MP3) with its format. */
+FW_API int32_t fw_editor_import_decoded_audio(uint64_t editor, const uint8_t *audio, int64_t length, const uint8_t *name_utf8,
+                                              int64_t name_length, double sample_rate, int64_t frame_count, int32_t channels,
+                                              uint32_t *out_changes, uint8_t **out_data, int64_t *out_length);
+
+/* Pitch-preserving rate change (WSOLA) over caller-owned interleaved PCM that outlives the stretcher.
+ * Render from one thread at a time. */
+FW_API int32_t fw_stretcher_create(const float *samples, int64_t frames, int32_t channels, int32_t sample_rate,
+                                   uint64_t *out_stretcher);
+FW_API int32_t fw_stretcher_reset(uint64_t stretcher, double frame, double rate);
+FW_API int32_t fw_stretcher_render(uint64_t stretcher, float *out, int32_t frames);
+FW_API void fw_stretcher_destroy(uint64_t stretcher);
+
 /* Writes a frame into a caller-owned buffer; FW_ERR_BUFFER_TOO_SMALL reports the size needed. */
 FW_API int32_t fw_canvas_frame(uint64_t editor, uint32_t time_mode, double time, void *buffer, int64_t capacity,
                                int64_t *out_size);

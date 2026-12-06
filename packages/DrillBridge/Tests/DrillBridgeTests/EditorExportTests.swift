@@ -176,6 +176,94 @@ final class EditorExportTests: XCTestCase, EditorCalls {
         XCTAssertEqual((state(editor, FWPart.playback)["playback"] as! [String: Any])["playing"] as? Bool, false)
     }
 
+    func testHostClockDrivesPlaybackAndSegmentsRestart() throws {
+        let editor = makeEditor(options: #"{"title":"Clock"}"#)
+        defer { fw_editor_destroy(editor) }
+        func transport() -> FWTransportRecord {
+            var record = FWTransportRecord(serial: 0, originSeconds: 0, rate: 0, playing: 0, needsDecode: 0, audioGeneration: 0)
+            XCTAssertEqual(fw_editor_transport(editor, &record), 0)
+            return record
+        }
+        XCTAssertEqual(MemoryLayout<FWTransportRecord>.size, 40)
+        intent(editor, #"{"type":"seek","seconds":2}"#)
+        intent(editor, #"{"type":"play"}"#)
+        let playing = transport()
+        XCTAssertEqual(playing.playing, 1)
+        XCTAssertEqual(playing.originSeconds, 2, accuracy: 1e-9)
+
+        var seconds = 0.0, changes: UInt32 = 0
+        XCTAssertEqual(fw_editor_clock(editor, playing.serial, 1.5), 0)
+        XCTAssertEqual(fw_editor_tick(editor, &seconds, &changes), 0)
+        XCTAssertEqual(seconds, 3.5, accuracy: 1e-9, "The host's report is the clock")
+        XCTAssertEqual(fw_editor_clock(editor, playing.serial - 1, 9), 0)
+        XCTAssertEqual(fw_editor_tick(editor, &seconds, &changes), 0)
+        XCTAssertEqual(seconds, 3.5, accuracy: 1e-9, "Reports for an older segment are ignored")
+
+        intent(editor, #"{"type":"rate","rate":0.5}"#)
+        let slowed = transport()
+        XCTAssertGreaterThan(slowed.serial, playing.serial, "A rate change while playing starts a segment")
+        XCTAssertEqual(slowed.originSeconds, 3.5, accuracy: 1e-9)
+        XCTAssertEqual(slowed.rate, 0.5)
+
+        intent(editor, #"{"type":"pause"}"#)
+        let paused = transport()
+        XCTAssertEqual(paused.playing, 0)
+        XCTAssertEqual(paused.originSeconds, 3.5, accuracy: 0.05)
+    }
+
+    func testAudioTheCoreCannotDecodeWaitsForTheHost() throws {
+        let editor = makeEditor(options: #"{"title":"MP3"}"#)
+        defer { fw_editor_destroy(editor) }
+        // An MPEG-1 Layer III frame header is enough for the sniffer.
+        var mp3 = Data([0xFF, 0xFB, 0x90, 0x64])
+        mp3.append(Data(repeating: 0, count: 413))
+        let name = Data("song.mp3".utf8)
+        var changes: UInt32 = 0
+        var out: UnsafeMutablePointer<UInt8>?, length: Int64 = 0
+        let status = mp3.withUnsafeBytes { a in name.withUnsafeBytes { n in
+            fw_editor_import_decoded_audio(editor, a.bindMemory(to: UInt8.self).baseAddress, Int64(mp3.count),
+                                           n.bindMemory(to: UInt8.self).baseAddress, Int64(name.count), 44100, 441000, 2, &changes, &out, &length)
+        } }
+        if let out { fw_buffer_free(out, length) }
+        XCTAssertEqual(status, 0)
+        var record = FWTransportRecord(serial: 0, originSeconds: 0, rate: 0, playing: 0, needsDecode: 0, audioGeneration: 0)
+        XCTAssertEqual(fw_editor_transport(editor, &record), 0)
+        XCTAssertEqual(record.needsDecode, 1)
+
+        var generation: Int64 = -1
+        XCTAssertEqual(fw_editor_audio(editor, &generation, &out, &length), 0)
+        XCTAssertEqual(length, Int64(mp3.count))
+        if let out { fw_buffer_free(out, length) }
+        XCTAssertEqual(generation, record.audioGeneration)
+
+        let mono = [Float](repeating: 0.25, count: 44100)
+        XCTAssertEqual(mono.withUnsafeBufferPointer { fw_editor_audio_decoded(editor, generation, $0.baseAddress, 44100, 44100, 2, &changes) }, 0)
+        XCTAssertEqual(fw_editor_transport(editor, &record), 0)
+        XCTAssertEqual(record.needsDecode, 0)
+        let status2 = state(editor, FWPart.status)["status"] as! [String: Any]
+        XCTAssertEqual(status2["audio"] as? String, "song.mp3 · 00:01.000 · 44100 Hz")
+        var peaks = [Float](repeating: 0, count: 8), count: Int32 = 0
+        XCTAssertEqual(fw_editor_waveform(editor, 4, &peaks, &count), 0)
+        XCTAssertEqual(count, 4)
+        XCTAssertEqual(peaks[1], 0.25, accuracy: 1e-6)
+    }
+
+    func testStretcherRendersAtHalfRate() throws {
+        let frames = 48000
+        let samples = (0..<frames).map { Float(sin(Double($0) * 2 * .pi * 440 / 48000)) }
+        var handle: UInt64 = 0
+        try samples.withUnsafeBufferPointer { pcm in
+            XCTAssertEqual(fw_stretcher_create(pcm.baseAddress, Int64(frames), 1, 48000, &handle), 0)
+            defer { fw_stretcher_destroy(handle) }
+            XCTAssertEqual(fw_stretcher_reset(handle, 0, 0.5), 0)
+            var out = [Float](repeating: 0, count: 4800)
+            XCTAssertEqual(fw_stretcher_render(handle, &out, 4800), 0)
+            let energy = out[2400...].reduce(0) { $0 + $1 * $1 } / 2400
+            XCTAssertEqual(energy, 0.5, accuracy: 0.1, "A sine stays a sine at half rate")
+            _ = try XCTUnwrap(out.last)
+        }
+    }
+
     func testEncodeRoundTripsAndMarksSaved() throws {
         let editor = makeEditor(try sampleDocument())
         defer { fw_editor_destroy(editor) }

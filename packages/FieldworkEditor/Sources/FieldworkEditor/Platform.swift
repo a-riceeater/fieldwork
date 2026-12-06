@@ -99,6 +99,69 @@ public final class ClockTransport: AudioTransport {
     }
 }
 
+/// Playback time from a frontend's own audio output (the Windows WASAPI stream). Every play, seek,
+/// stop or rate change while playing starts a new segment with a new `serial`; the frontend
+/// restarts its output at `origin` and reports, per displayed frame, how many source seconds of
+/// that segment have been heard. Until the first report the monotonic clock keeps time, so
+/// counts-only playback and a missing device need nothing from the frontend.
+public final class HostTransport: AudioTransport {
+    public private(set) var serial: UInt64 = 0
+    public private(set) var isPlaying = false
+    /// Source seconds where the current segment starts (negative is pre-roll).
+    public private(set) var origin: Double = 0
+    private var heard: Double?
+    private let fallback = ClockTransport()
+
+    public init() {}
+
+    public var rate: Double = 1 {
+        didSet {
+            guard rate != oldValue else { return }
+            fallback.rate = rate
+            if isPlaying { restart(at: currentTime) }
+        }
+    }
+
+    public var currentTime: Double {
+        guard isPlaying else { return origin }
+        if let heard { return origin + heard }
+        return fallback.currentTime
+    }
+
+    /// The frontend's report: source seconds heard since the segment `serial` began.
+    /// Reports for an older segment are ignored.
+    public func report(serial: UInt64, heard seconds: Double) {
+        guard serial == self.serial, isPlaying else { return }
+        heard = max(0, seconds)
+    }
+
+    public func play(from seconds: Double) {
+        isPlaying = true
+        restart(at: seconds)
+    }
+
+    public func pause() {
+        origin = currentTime
+        isPlaying = false
+        heard = nil
+        fallback.pause()
+        serial += 1
+    }
+
+    public func stop() { pause() }
+
+    public func seek(to seconds: Double) {
+        if isPlaying { restart(at: seconds) } else { origin = seconds }
+    }
+
+    private func restart(at seconds: Double) {
+        origin = seconds
+        heard = nil
+        fallback.play(from: seconds)
+        serial += 1
+    }
+}
+
 /// The document window around the editor: crash recovery and dirty state on commit, and asset
 /// bytes recorded as they arrive.
 public protocol EditorDocumentHost: AnyObject {

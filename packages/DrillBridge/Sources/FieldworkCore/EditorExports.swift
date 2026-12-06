@@ -43,6 +43,10 @@ final class BridgeEditor: EditorDocumentHost, @unchecked Sendable {
     /// The shared canvas gestures; its snapshot is rebuilt lazily after the editor changes.
     let canvas = CanvasInteraction()
     var canvasStale = true
+    /// The playback clock: the frontend's audio output reports what it has played.
+    let transport = HostTransport()
+    /// Audio the core cannot decode (MP3), waiting for the frontend's decoder.
+    var hostDecode: (asset: MediaAssetInfo, generation: Int)?
     /// Crash recovery: every commit is appended here until a clean close discards it.
     private(set) var journal: RecoveryJournal?
     private(set) var documentFile = ""
@@ -55,7 +59,7 @@ final class BridgeEditor: EditorDocumentHost, @unchecked Sendable {
         extensions = document.extensions
         let session = try DocumentSession(show: document.show)
         editor = EditorController(session: session, assets: document.assets, readOnlyReason: document.readOnlyReason,
-                                  preferences: self.preferences, transport: ClockTransport())
+                                  preferences: self.preferences, transport: transport)
         core = BridgeSession(sharing: session, assets: document.assets)
         editor.jobRunner = { [unowned self] job in queuedJobs.append(job) }
         editor.audioLoader = { [unowned self] asset, data, generation in loadAudio(asset, data: data, generation: generation) }
@@ -132,14 +136,35 @@ final class BridgeEditor: EditorDocumentHost, @unchecked Sendable {
 
     /// Decodes WAV here; MP3 waits for the Windows Media Foundation adapter.
     private func loadAudio(_ asset: MediaAssetInfo, data: Data, generation: Int) {
+        hostDecode = nil
+        guard AudioSniffer.detect(data) == .wav else {
+            // The frontend decodes it (Media Foundation) and reports through fw_editor_audio_decoded.
+            hostDecode = (asset, generation)
+            return
+        }
         let result = Result { () throws -> (peaks: WaveformPeaks, duration: Double, sampleRate: Double) in
-            guard AudioSniffer.detect(data) == .wav else { throw DrillError("This build plays WAV audio only.") }
             let pcm = try WAVDecoder.decode(data)
             let peaks = WaveformPeaks(audio: pcm)
             core.peaksCache = (asset.id, peaks)
             return (peaks, pcm.duration, pcm.sampleRate)
         }
         editor.audioLoaded(result, generation: generation)
+    }
+
+    /// The frontend's decode of audio the core could not decode itself.
+    func hostDecoded(generation: Int, mono: [Float], sampleRate: Double, channels: Int) {
+        guard let pending = hostDecode, pending.generation == generation else { return }
+        hostDecode = nil
+        let pcm = PCMAudio(sampleRate: sampleRate, channelCount: channels, frameCount: Int64(mono.count), mono: mono)
+        let peaks = WaveformPeaks(audio: pcm)
+        core.peaksCache = (pending.asset.id, peaks)
+        editor.audioLoaded(.success((peaks, pcm.duration, sampleRate)), generation: generation)
+    }
+
+    func hostDecodeFailed(generation: Int, message: String) {
+        guard let pending = hostDecode, pending.generation == generation else { return }
+        hostDecode = nil
+        editor.audioLoaded(.failure(DrillError(message)), generation: generation)
     }
 
     func syncCore() {

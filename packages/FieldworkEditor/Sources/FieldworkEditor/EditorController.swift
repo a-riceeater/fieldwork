@@ -151,7 +151,7 @@ public final class EditorController {
 
     var lastPlaybackSetIndex: Int?
     private var evaluatorCache: (revision: Int, evaluator: SceneEvaluator)?
-    var audioGeneration = 0
+    public internal(set) var audioGeneration = 0
     var analysisCache: (revision: Int, issues: [DrillIssue])?
     var draftPreviewCache: (revision: Int, shapes: [DrawnShape], members: [PerformerID], result: Result<[Point2], DrillError>)?
 
