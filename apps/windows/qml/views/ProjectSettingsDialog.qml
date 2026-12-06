@@ -70,7 +70,7 @@ FwDialog {
                 color: choice.chosen ? Theme.accent : "transparent"
                 border.width: choice.chosen ? 0 : 1.5
                 border.color: Theme.primary(0.25)
-                Icon { anchors.centerIn: parent; visible: choice.chosen; name: "check"; size: 10; color: "#FFFFFF" }
+                Icon { anchors.centerIn: parent; visible: choice.chosen; name: "check"; size: 10; color: Theme.onControl }
             }
         }
         MouseArea { id: choiceArea; anchors.fill: parent; hoverEnabled: true; onClicked: choice.picked() }

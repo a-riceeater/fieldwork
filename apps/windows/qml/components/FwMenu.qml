@@ -100,7 +100,7 @@ T.Popup {
                     font.family: Theme.family
                     font.pixelSize: Theme.body
                     font.weight: Font.DemiBold
-                    color: row.highlighted ? "#FFFFFF" : Theme.textPrimary
+                    color: row.highlighted ? Theme.onControl : Theme.textPrimary
                 }
                 Text {
                     id: label
@@ -114,7 +114,7 @@ T.Popup {
                     font.pixelSize: row.caption ? Theme.label : Theme.body
                     font.features: Theme.tabular
                     color: row.caption || !row.enabledEntry ? Theme.textSecondary
-                         : row.highlighted ? "#FFFFFF" : Theme.textPrimary
+                         : row.highlighted ? Theme.onControl : Theme.textPrimary
                 }
                 Text {
                     id: shortcutLabel

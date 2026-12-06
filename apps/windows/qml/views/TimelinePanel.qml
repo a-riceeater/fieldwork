@@ -43,7 +43,7 @@ FwPanel {
                         radius: 12
                         color: playArea.pressed ? Qt.darker(Theme.accent, 1.15) : Theme.accent
                     }
-                    Icon { anchors.centerIn: parent; name: panel.bridge.playing ? "pause" : "play"; size: 11; color: "#FFFFFF" }
+                    Icon { anchors.centerIn: parent; name: panel.bridge.playing ? "pause" : "play"; size: 11; color: Theme.onAccent }
                     MouseArea { id: playArea; anchors.fill: parent; hoverEnabled: true; onClicked: panel.bridge.playing = !panel.bridge.playing }
                     FwToolTip { text: panel.bridge.playing ? "Pause (Space)" : "Play (Space)"; visible: playArea.containsMouse }
                 }

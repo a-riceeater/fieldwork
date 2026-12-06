@@ -68,8 +68,8 @@ FwDialog {
         radius: 10
         color: checked ? Theme.control : Theme.primary(0.16)
         activeFocusOnTab: true
-        border.width: activeFocus ? 1.5 : 0
-        border.color: Theme.focusRing
+        border.width: activeFocus ? 1.5 : Theme.highContrast ? 1 : 0
+        border.color: activeFocus ? Theme.focusRing : Theme.hairline
         Accessible.role: Accessible.CheckBox
         Accessible.checked: checked
         Behavior on color { ColorAnimation { duration: Theme.motion } }
@@ -77,7 +77,7 @@ FwDialog {
             x: toggle.checked ? parent.width - width - 2 : 2
             y: 2
             width: 16; height: 16; radius: 8
-            color: "#FFFFFF"
+            color: toggle.checked ? Theme.onControl : Theme.highContrast ? Theme.textPrimary : "#FFFFFF"
             Behavior on x { NumberAnimation { duration: Theme.motion } }
         }
         // The state comes from the editor; a click asks for the opposite.

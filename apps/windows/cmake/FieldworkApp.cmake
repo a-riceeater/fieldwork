@@ -13,7 +13,9 @@ qt_add_executable(Fieldwork WIN32
     src/app/FileAccess.cpp src/app/FileAccess.hpp
     src/audio/AudioPlayer.cpp src/audio/AudioPlayer.hpp
     src/models/EditorBridge.cpp src/models/EditorBridge.hpp
+    src/models/DrillImportController.cpp src/models/DrillImportController.hpp
     src/platform/PdfRasterizer.cpp src/platform/PdfRasterizer.hpp
+    src/platform/SystemPreferences.cpp src/platform/SystemPreferences.hpp
     src/rendering/CanvasOverlay.cpp src/rendering/CanvasOverlay.hpp
     src/rendering/FieldCanvasItem.cpp src/rendering/FieldCanvasItem.hpp
     src/rendering/GlyphAtlas.cpp src/rendering/GlyphAtlas.hpp
@@ -21,11 +23,12 @@ qt_add_executable(Fieldwork WIN32
     src/rendering/TimelineItem.cpp src/rendering/TimelineItem.hpp)
 # The generated QML type registrations include headers by file name.
 target_include_directories(Fieldwork PRIVATE src src/app src/models src/rendering)
-target_link_libraries(Fieldwork PRIVATE fw_interop fw_audio windowsapp Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
+target_link_libraries(Fieldwork PRIVATE fw_interop fw_audio windowsapp d3d11 d2d1 dxgi Windows.Data.Pdf Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
 
 # QML files live in qml/ but load from the module root (loadFromModule("Fieldwork", "Main")).
 set(FW_QML_FILES
-    qml/Main.qml qml/WelcomeWindow.qml qml/OpenProgressWindow.qml qml/MessageWindow.qml
+    qml/Main.qml qml/WelcomeWindow.qml qml/OpenProgressWindow.qml qml/MessageWindow.qml qml/ImportDrillWindow.qml
+    qml/views/ImportReportDialog.qml
     qml/views/NewShowFlow.qml qml/views/MenuBarView.qml qml/views/SettingsDialog.qml qml/views/ProjectSettingsDialog.qml qml/views/ExportDialog.qml
     qml/components/FwDialog.qml qml/components/FwBanner.qml qml/components/FieldThumbnail.qml
     qml/style/Theme.qml
@@ -35,7 +38,7 @@ set(FW_QML_FILES
     qml/components/FwMenuButtonSmall.qml qml/components/FwNumberField.qml qml/components/FwPanel.qml
     qml/components/FwRow.qml qml/components/FwSection.qml qml/components/FwSplitter.qml qml/components/FwStepper.qml
     qml/components/FwTextField.qml qml/components/FwToolPicker.qml qml/components/FwToolTip.qml
-    qml/components/Icon.qml qml/components/SymbolGlyph.qml qml/components/SymbolPicker.qml qml/components/FwCheck.qml
+    qml/components/Icon.qml qml/components/FwSpinner.qml qml/components/SymbolGlyph.qml qml/components/SymbolPicker.qml qml/components/FwCheck.qml
     qml/views/ArrangeButtons.qml qml/views/CanvasBars.qml qml/views/TimingSection.qml qml/views/RosterDialogs.qml
     qml/views/EditorPrompts.qml qml/views/CoachMark.qml qml/views/FocusPlaybackBar.qml
     qml/views/InspectorView.qml qml/views/NavigatorView.qml qml/views/StatusBarView.qml
@@ -66,6 +69,20 @@ qt_add_shaders(Fieldwork "fieldwork_shaders"
         shaders/atlas.vert shaders/atlas.frag)
 
 fw_deploy_swift_runtime(Fieldwork)
+
+# The bundled 3du converter sits beside Fieldwork.exe (ConverterLocator). scripts/build-converter.sh
+# stages it in build/converter/; without it, Import Drill explains that the converter is missing.
+set(FW_CONVERTER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../build/converter")
+set(FW_CONVERTER_FILES "${FW_CONVERTER_DIR}/3du-converter.exe" "${FW_CONVERTER_DIR}/3du-converter-build.json")
+if(EXISTS "${FW_CONVERTER_DIR}/3du-converter.exe")
+    add_custom_command(TARGET Fieldwork POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FW_CONVERTER_FILES} "$<TARGET_FILE_DIR:Fieldwork>"
+        COMMENT "Copying the 3du converter next to Fieldwork.exe"
+        VERBATIM)
+    install(FILES ${FW_CONVERTER_FILES} DESTINATION bin)
+else()
+    message(WARNING "build/converter/3du-converter.exe is missing; run scripts/build-converter.sh to bundle Import Drill's converter")
+endif()
 
 # Copy Qt next to the built exe too, so the build directory runs on a double-click. windeployqt
 # copies only files that changed, so incremental builds stay fast.

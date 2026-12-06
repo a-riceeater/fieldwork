@@ -61,6 +61,7 @@ Window {
             }
         }
     }
+    function showImportReport(importer, report) { importReportDialog.show(importer, report) }
     function showProblem(heading, message) {
         closeAfterSave = false
         App.cancelQuit()
@@ -435,7 +436,7 @@ Window {
     FileDialog {
         id: openDialog
         title: "Open Show"
-        nameFilters: ["Fieldwork shows (*.fieldwork)"]
+        nameFilters: ["Shows and drills (*.fieldwork *.3du)", "Fieldwork shows (*.fieldwork)", "Drills to import (*.3du)"]
         onAccepted: App.open(selectedFile)
     }
 
@@ -479,6 +480,7 @@ Window {
         id: exportDialog
         bridge: root.bridge
     }
+    ImportReportDialog { id: importReportDialog }
 
     Shortcut { sequence: "Space"; onActivated: root.run("play") }
     Shortcut { sequence: "Home"; onActivated: root.run("start") }

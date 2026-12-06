@@ -4,6 +4,7 @@
 // the app-wide appearance; per-user settings; and quitting with a prompt for each unsaved show.
 
 #include "DocumentController.hpp"
+#include "platform/SystemPreferences.hpp"
 
 #include <QObject>
 
@@ -32,6 +33,11 @@ class AppController : public QObject {
     Q_PROPERTY(QVariantList recoveries READ recoveries NOTIFY recoveriesChanged)
     Q_PROPERTY(QVariantMap catalog READ catalog CONSTANT)
     Q_PROPERTY(int documentCount READ documentCount NOTIFY documentsChanged)
+    // Windows accessibility settings (SystemPreferences); --reduce-motion and --high-contrast force them.
+    Q_PROPERTY(bool reduceMotion READ reduceMotion NOTIFY systemPreferencesChanged)
+    Q_PROPERTY(bool reduceTransparency READ reduceTransparency NOTIFY systemPreferencesChanged)
+    Q_PROPERTY(bool highContrast READ highContrast NOTIFY systemPreferencesChanged)
+    Q_PROPERTY(QVariantMap contrastColors READ contrastColors NOTIFY systemPreferencesChanged)
 
 public:
     explicit AppController(QQmlEngine *engine, QObject *parent = nullptr);
@@ -50,6 +56,12 @@ public:
     QVariantList recoveries() const { return recoveries_; }
     QVariantMap catalog() const { return catalog_; }
     int documentCount() const { return int(documents_.size()); }
+    bool reduceMotion() const;
+    bool reduceTransparency() const;
+    bool highContrast() const;
+    QVariantMap contrastColors() const;
+    /// Overrides the system for this run (screenshots): reduced motion, and a contrast theme.
+    void forceAccessibility(bool reduceMotion, bool highContrast);
 
     /// Finds journals left by sessions that did not close cleanly (not those of a running Fieldwork).
     void scanRecovery();
@@ -62,6 +74,8 @@ public:
     Q_INVOKABLE void openSample();
     Q_INVOKABLE void open(const QUrl &file);
     Q_INVOKABLE DocumentController *openPath(const QString &path);
+    /// The Import Drill window for a `.3du` file; File › Open sends drills here.
+    Q_INVOKABLE QQuickWindow *importDrill(const QString &path);
     /// The W0 profiling show, for benchmarks.
     DocumentController *openFixture(int performers, int sets);
     Q_INVOKABLE void clearRecentFiles();
@@ -88,10 +102,15 @@ signals:
     void recoveriesChanged();
     void documentsChanged();
     void newShowRequested(int step);
+    void systemPreferencesChanged();
+    /// An imported show opened and its report is showing (scripted imports wait for this).
+    void importOpened(DocumentController *document);
 
 private:
     DocumentController *makeDocument();
     void showEditor(DocumentController *document);
+    /// Opens a converted show, adds its recording and shows the import report over it.
+    void openImported(class DrillImportController *importer, const QString &show, const QVariantMap &report);
     void addRecent(const QString &path);
     QQuickWindow *createWindow(const char *type, const QVariantMap &properties);
     void continueQuit();
@@ -108,6 +127,9 @@ private:
     std::vector<QPointer<DocumentController>> documents_;
     QPointer<QQuickWindow> welcome_;
     bool quitting_ = false;
+    platform::SystemPreferences *system_ = nullptr;
+    bool forceReduceMotion_ = false;
+    bool forceHighContrast_ = false;
 };
 
 } // namespace fw::app

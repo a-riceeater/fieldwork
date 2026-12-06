@@ -44,7 +44,7 @@ Window {
                     GradientStop { position: 0; color: "#2E8C8E" }
                     GradientStop { position: 1; color: "#173F55" }
                 }
-                Icon { anchors.centerIn: parent; name: "flag"; size: 40; color: "#FFFFFF" }
+                Icon { anchors.centerIn: parent; name: "flag"; size: 40; color: Theme.onAccent }
             }
             Text {
                 Layout.alignment: Qt.AlignHCenter
@@ -71,7 +71,7 @@ Window {
                 Layout.maximumWidth: 340
                 spacing: 8
                 Tile { iconName: "plus"; heading: "Create Show"; detail: "Pick a field, your ensemble and music"; shortcut: "Ctrl+N"; onClicked: root.startNewShow() }
-                Tile { iconName: "folder"; heading: "Open Show…"; detail: "Continue a .fieldwork show"; shortcut: "Ctrl+O"; onClicked: openDialog.open() }
+                Tile { iconName: "folder"; heading: "Open Show…"; detail: "Continue a .fieldwork show or import a .3du drill"; shortcut: "Ctrl+O"; onClicked: openDialog.open() }
                 Tile { iconName: "sparkle"; heading: "Try the Sample"; detail: "Explore a finished show with a short tour"; onClicked: App.openSample() }
             }
         }
@@ -190,7 +190,7 @@ Window {
     FileDialog {
         id: openDialog
         title: "Open Show"
-        nameFilters: ["Fieldwork shows (*.fieldwork)"]
+        nameFilters: ["Shows and drills (*.fieldwork *.3du)", "Fieldwork shows (*.fieldwork)", "Drills to import (*.3du)"]
         onAccepted: App.open(selectedFile)
     }
 

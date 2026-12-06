@@ -26,7 +26,7 @@ Row {
             width: 26
             height: 24
             radius: 6
-            color: chosen ? Theme.primary(0.16) : hover.containsMouse ? Theme.primary(0.07) : "transparent"
+            color: chosen ? (Theme.highContrast ? Theme.control : Theme.primary(0.16)) : hover.containsMouse ? Theme.primary(0.07) : "transparent"
             border.color: chosen ? Theme.accent : "transparent"
             opacity: picker.enabled ? 1 : 0.4
             Accessible.role: Accessible.RadioButton

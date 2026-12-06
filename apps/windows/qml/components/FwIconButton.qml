@@ -25,7 +25,7 @@ T.AbstractButton {
             name: control.iconName
             size: control.iconSize
             opacity: control.enabled ? 1 : 0.35
-            color: control.checked ? "#FFFFFF" : control.iconColor
+            color: control.checked ? Theme.onControl : control.iconColor
         }
     }
     background: Rectangle {

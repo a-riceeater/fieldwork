@@ -39,7 +39,7 @@ Window {
                 height: parent.height
                 radius: 3
                 color: Theme.control
-                Behavior on width { NumberAnimation { duration: 120 } }
+                Behavior on width { NumberAnimation { duration: Theme.animate(120) } }
             }
         }
         Column {

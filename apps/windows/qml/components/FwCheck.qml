@@ -19,7 +19,7 @@ T.CheckBox {
         border.color: control.visualFocus ? Theme.focusRing : control.checked ? "transparent" : Theme.primary(0.25)
         border.width: control.visualFocus ? 1.5 : 1
         opacity: control.enabled ? 1 : 0.4
-        Icon { anchors.centerIn: parent; visible: control.checked; name: "check"; size: 10; color: "#FFFFFF" }
+        Icon { anchors.centerIn: parent; visible: control.checked; name: "check"; size: 10; color: Theme.onControl }
     }
     contentItem: Text {
         id: label

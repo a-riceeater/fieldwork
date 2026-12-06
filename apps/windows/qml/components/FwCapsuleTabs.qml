@@ -33,7 +33,7 @@ Rectangle {
         height: control.height - 4
         radius: height / 2
         color: Theme.thumb
-        Behavior on x { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
+        Behavior on x { NumberAnimation { duration: Theme.animate(250); easing.type: Easing.OutCubic } }
     }
     Row {
         x: 2
@@ -55,7 +55,7 @@ Rectangle {
                     font.family: Theme.family
                     font.pixelSize: Theme.controlText
                     font.weight: parent.index === control.currentIndex ? Font.DemiBold : Font.Medium
-                    color: parent.index === control.currentIndex ? Theme.textPrimary : Theme.textSecondary
+                    color: parent.index === control.currentIndex ? (Theme.highContrast ? Theme.onControl : Theme.textPrimary) : Theme.textSecondary
                 }
                 MouseArea {
                     anchors.fill: parent

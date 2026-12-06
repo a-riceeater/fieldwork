@@ -21,7 +21,7 @@ FwGlass {
             width: 36
             height: 30
             radius: height / 2
-            color: selected ? Theme.primary(Theme.dark ? 0.14 : 0.08) : area.containsMouse ? Theme.hover : "transparent"
+            color: selected ? (Theme.highContrast ? Theme.control : Theme.primary(Theme.dark ? 0.14 : 0.08)) : area.containsMouse ? Theme.hover : "transparent"
             Accessible.role: Accessible.PageTab
             Accessible.name: modelData.tip
             Accessible.selected: selected
@@ -30,7 +30,7 @@ FwGlass {
                 visible: !segment.modelData.text
                 name: segment.modelData.icon || ""
                 size: 17
-                color: Theme.textPrimary
+                color: segment.selected && Theme.highContrast ? Theme.onControl : Theme.textPrimary
             }
             Text {
                 anchors.centerIn: parent
@@ -39,7 +39,7 @@ FwGlass {
                 font.family: Theme.family
                 font.pixelSize: 15
                 font.weight: Font.Medium
-                color: Theme.textPrimary
+                color: segment.selected && Theme.highContrast ? Theme.onControl : Theme.textPrimary
             }
             MouseArea {
                 id: area

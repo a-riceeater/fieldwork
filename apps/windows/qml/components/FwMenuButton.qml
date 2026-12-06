@@ -67,8 +67,8 @@ T.AbstractButton {
             anchors.fill: parent
             radius: control.glass ? height / 2 : 5
             color: control.down || popup.opened ? Theme.pressed : control.hovered ? Theme.hover : "transparent"
-            border.width: control.visualFocus ? 1.5 : 0
-            border.color: Theme.focusRing
+            border.width: control.visualFocus ? 1.5 : Theme.highContrast ? 1 : 0
+            border.color: control.visualFocus ? Theme.focusRing : Theme.hairline
         }
     }
     FwMenu {

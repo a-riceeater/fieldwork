@@ -1,5 +1,8 @@
 #include "AppController.hpp"
 
+#include "DrillImportController.hpp"
+#include "EditorBridge.hpp"
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QFileInfo>
@@ -39,6 +42,28 @@ AppController::AppController(QQmlEngine *engine, QObject *parent) : QObject(pare
     connect(QGuiApplication::styleHints(), &QStyleHints::colorSchemeChanged, this, [this] {
         if (appearance_ == 0) emit appearanceChanged();
     });
+    system_ = new platform::SystemPreferences(this);
+    connect(system_, &platform::SystemPreferences::changed, this, &AppController::systemPreferencesChanged);
+}
+
+bool AppController::reduceMotion() const { return forceReduceMotion_ || system_->reduceMotion(); }
+bool AppController::reduceTransparency() const { return system_->reduceTransparency(); }
+bool AppController::highContrast() const { return forceHighContrast_ || system_->highContrast(); }
+
+QVariantMap AppController::contrastColors() const {
+    if (system_->highContrast()) return system_->contrastColors();
+    if (!forceHighContrast_) return {};
+    // Windows' "Night sky" contrast theme, for screenshots on a machine without one on.
+    return {{QStringLiteral("window"), QStringLiteral("#000000")},       {QStringLiteral("text"), QStringLiteral("#FFFFFF")},
+            {QStringLiteral("disabledText"), QStringLiteral("#A6A6A6")}, {QStringLiteral("highlight"), QStringLiteral("#D6B4FD")},
+            {QStringLiteral("highlightText"), QStringLiteral("#2B2B2B")}, {QStringLiteral("hotlight"), QStringLiteral("#8080FF")},
+            {QStringLiteral("buttonFace"), QStringLiteral("#000000")},   {QStringLiteral("buttonText"), QStringLiteral("#FFEE32")}};
+}
+
+void AppController::forceAccessibility(bool reduceMotion, bool highContrast) {
+    forceReduceMotion_ = reduceMotion;
+    forceHighContrast_ = highContrast;
+    emit systemPreferencesChanged();
 }
 
 AppController::~AppController() {
@@ -90,6 +115,10 @@ QQuickWindow *AppController::createWindow(const char *type, const QVariantMap &p
         delete object;
         return nullptr;
     }
+    // Windows made here are C++-owned, so QML's destroy() refuses them: a window that wants to go
+    // away when closed sets `deleteOnClose`.
+    if (window->property("deleteOnClose").toBool())
+        connect(window, &QQuickWindow::closing, window, [window] { window->deleteLater(); });
     return window;
 }
 
@@ -135,6 +164,10 @@ void AppController::showEditor(DocumentController *document) {
 
 DocumentController *AppController::openPath(const QString &path) {
     const QFileInfo info(path);
+    if (info.suffix().compare(QStringLiteral("3du"), Qt::CaseInsensitive) == 0) {
+        importDrill(info.absoluteFilePath());
+        return nullptr;
+    }
     for (const auto &document : documents_) {
         if (document && !document->path().isEmpty() && QFileInfo(document->path()) == info) {
             if (auto *window = document->window()) {
@@ -168,6 +201,57 @@ DocumentController *AppController::openPath(const QString &path) {
     });
     document->beginOpen(info.absoluteFilePath(), preferencesJson());
     return document;
+}
+
+QQuickWindow *AppController::importDrill(const QString &path) {
+    auto *importer = new DrillImportController(path, this);
+    importer->isOpen = [this](const QString &show) {
+        const QFileInfo target(show);
+        return std::any_of(documents_.begin(), documents_.end(), [&](const QPointer<DocumentController> &document) {
+            return document && !document->path().isEmpty() && QFileInfo(document->path()) == target;
+        });
+    };
+    auto *window = createWindow("ImportDrillWindow", {{"importer", QVariant::fromValue(importer)}});
+    if (!window) {
+        delete importer;
+        return nullptr;
+    }
+    // The window closes itself; an import that never finished goes with it.
+    connect(window, &QObject::destroyed, importer, [this, importer] {
+        if (importer->parent() == this) importer->deleteLater();
+        if (documents_.empty() && !welcome_) showWelcome();
+    });
+    connect(importer, &DrillImportController::finished, this, [this, importer, window = QPointer<QQuickWindow>(window)](
+                                                                  const QString &show, const QVariantMap &report) {
+        openImported(importer, show, report);
+        if (window) window->close();
+    });
+    window->show();
+    window->requestActivate();
+    return window;
+}
+
+void AppController::openImported(DrillImportController *importer, const QString &show, const QVariantMap &report) {
+    auto *document = openPath(show);
+    if (!document) return;
+    importer->setParent(document); // the report can realign until the show closes
+    const QString recording = report.value(QStringLiteral("recording")).toString();
+    const QVariant offset = report.value(QStringLiteral("recordingOffset"));
+    auto align = [document](double seconds) {
+        if (auto *bridge = document->bridge())
+            bridge->intent({{QStringLiteral("type"), QStringLiteral("alignOpeningSet")}, {QStringLiteral("seconds"), seconds}});
+    };
+    connect(document, &DocumentController::opened, importer, [this, document, importer, report, recording, offset, align] {
+        if (!recording.isEmpty()) {
+            document->bridge()->importAudio(QUrl::fromLocalFile(recording));
+            if (offset.isValid()) align(offset.toDouble());
+        }
+        if (auto *window = document->window())
+            QMetaObject::invokeMethod(window, "showImportReport", Q_ARG(QVariant, QVariant::fromValue<QObject *>(importer)),
+                                      Q_ARG(QVariant, report));
+        emit importOpened(document);
+    });
+    if (!recording.isEmpty()) connect(importer, &DrillImportController::realigned, document, align);
 }
 
 void AppController::open(const QUrl &file) {

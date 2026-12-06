@@ -19,7 +19,7 @@ T.TextField {
     color: Theme.textPrimary
     placeholderTextColor: Theme.textTertiary
     selectionColor: Theme.control
-    selectedTextColor: "#FFFFFF"
+    selectedTextColor: Theme.onControl
     selectByMouse: true
     hoverEnabled: true
     Accessible.name: placeholderText
@@ -27,9 +27,9 @@ T.TextField {
     background: Rectangle {
         radius: control.capsule ? height / 2 : Theme.radiusField
         color: Theme.primary(control.activeFocus ? 0.035 : 0.07)
-        border.width: control.activeFocus ? 1.5 : 0
-        border.color: Theme.focusRing
-        Behavior on color { ColorAnimation { duration: 120 } }
+        border.width: control.activeFocus ? 1.5 : Theme.highContrast ? 1 : 0
+        border.color: control.activeFocus ? Theme.focusRing : Theme.hairline
+        Behavior on color { ColorAnimation { duration: Theme.animate(120) } }
     }
 
     Text {

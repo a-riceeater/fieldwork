@@ -41,7 +41,7 @@ FwGlass {
             height: d
             radius: d / 2
             color: "white"
-            Behavior on width { NumberAnimation { duration: 120 } }
+            Behavior on width { NumberAnimation { duration: Theme.animate(120) } }
         }
         MouseArea {
             id: scrub

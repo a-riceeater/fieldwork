@@ -39,7 +39,7 @@ T.AbstractButton {
                 font.family: Theme.family
                 font.pixelSize: control.small ? Theme.label : Theme.controlText
                 font.weight: control.prominent ? Font.DemiBold : Font.Medium
-                color: control.prominent ? "#FFFFFF" : Theme.textPrimary
+                color: control.prominent ? Theme.onControl : Theme.textPrimary
             }
         }
     }
@@ -47,7 +47,7 @@ T.AbstractButton {
         radius: control.small ? 6 : Theme.radiusField
         color: control.prominent ? (control.down ? Qt.darker(Theme.control, 1.15) : control.hovered ? Qt.lighter(Theme.control, 1.08) : Theme.control)
              : control.down ? Theme.pressed : control.hovered && control.enabled ? Theme.primary(Theme.dark ? 0.1 : 0.04) : Theme.secondaryButton
-        border.width: control.visualFocus ? 1.5 : (control.prominent || Theme.dark ? 0 : 1)
+        border.width: control.visualFocus ? 1.5 : (Theme.highContrast ? 1 : control.prominent || Theme.dark ? 0 : 1)
         border.color: control.visualFocus ? Theme.focusRing : Theme.hairline
         opacity: control.enabled || control.prominent ? 1 : 0.6
     }

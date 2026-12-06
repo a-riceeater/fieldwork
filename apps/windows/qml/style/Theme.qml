@@ -6,44 +6,57 @@ import QtQuick
 // from the JSON in W3; hand-written for the prototype.
 QtObject {
     // The app-wide appearance (System, Light or Dark), shared by every window.
-    readonly property bool dark: App.dark
+    readonly property bool dark: highContrast ? isDarkColor(hc.window) : App.dark
+    // Windows accessibility settings. A contrast theme replaces every token with the theme's own
+    // system colors: solid ink instead of translucent fills, and hairlines drawn in full text color.
+    readonly property bool reduceMotion: App.reduceMotion
+    readonly property bool highContrast: App.highContrast
+    readonly property var hc: App.contrastColors
+    function isDarkColor(c) { const k = Qt.color(c); return 0.299 * k.r + 0.587 * k.g + 0.114 * k.b < 0.5 }
 
     // Surfaces.
-    readonly property color window: dark ? "#13151B" : "#F5F6FA"
-    readonly property color surface: dark ? "#20232D" : "#FFFFFF"
+    readonly property color window: highContrast ? hc.window : dark ? "#13151B" : "#F5F6FA"
+    readonly property color surface: highContrast ? hc.window : dark ? "#20232D" : "#FFFFFF"
     // The Mac sidebar material over the window, made opaque: navigator and inspector panels.
-    readonly property color sidebar: dark ? "#25272F" : "#ECEEF2"
-    readonly property color menu: dark ? "#2B2E38" : "#FFFFFF"
+    readonly property color sidebar: highContrast ? hc.window : dark ? "#25272F" : "#ECEEF2"
+    readonly property color menu: highContrast ? hc.window : dark ? "#2B2E38" : "#FFFFFF"
     // "Color.primary.opacity(x)": translucent primary ink for fills and hairlines.
-    function primary(alpha) { return dark ? Qt.rgba(1, 1, 1, alpha) : Qt.rgba(0, 0, 0, alpha) }
-    readonly property color fieldFill: primary(0.07)
+    function primary(alpha) {
+        // Faint fills drop out; stronger ink (borders, rings) is drawn solid in the text color.
+        if (highContrast) { const t = Qt.color(hc.text); return Qt.rgba(t.r, t.g, t.b, alpha < 0.2 ? 0 : 1) }
+        return dark ? Qt.rgba(1, 1, 1, alpha) : Qt.rgba(0, 0, 0, alpha)
+    }
+    readonly property color fieldFill: highContrast ? hc.window : primary(0.07)
     readonly property color groupFill: primary(0.05)
-    readonly property color hairline: primary(0.08)
-    readonly property color separator: primary(0.1)
-    readonly property color hover: primary(0.06)
-    readonly property color pressed: primary(0.12)
+    readonly property color hairline: highContrast ? hc.text : primary(0.08)
+    readonly property color separator: highContrast ? hc.text : primary(0.1)
+    readonly property color hover: highContrast ? "transparent" : primary(0.06)
+    readonly property color pressed: highContrast ? "transparent" : primary(0.12)
     // The raised thumb of a capsule switcher.
-    readonly property color thumb: dark ? "#3B404E" : "#FFFFFF"
+    readonly property color thumb: highContrast ? hc.highlight : dark ? "#3B404E" : "#FFFFFF"
     // Toolbar and floating clusters (the Mac's glass), made opaque.
-    readonly property color glass: dark ? "#262930" : "#FFFFFF"
-    readonly property color glassBorder: dark ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(0, 0, 0, 0.08)
-    readonly property color secondaryButton: dark ? Qt.rgba(0, 0, 0, 0.3) : "#FFFFFF"
+    readonly property color glass: highContrast ? hc.window : dark ? "#262930" : "#FFFFFF"
+    readonly property color glassBorder: highContrast ? hc.text : dark ? Qt.rgba(1, 1, 1, 0.09) : Qt.rgba(0, 0, 0, 0.08)
+    readonly property color secondaryButton: highContrast ? hc.buttonFace : dark ? Qt.rgba(0, 0, 0, 0.3) : "#FFFFFF"
 
     // Text.
-    readonly property color textPrimary: dark ? "#F1F3F8" : "#161820"
-    readonly property color textSecondary: dark ? "#ABB3C5" : "#626775"
-    readonly property color textTertiary: dark ? Qt.rgba(1, 1, 1, 0.3) : Qt.rgba(0, 0, 0, 0.3)
+    readonly property color textPrimary: highContrast ? hc.text : dark ? "#F1F3F8" : "#161820"
+    readonly property color textSecondary: highContrast ? hc.text : dark ? "#ABB3C5" : "#626775"
+    readonly property color textTertiary: highContrast ? hc.disabledText : dark ? Qt.rgba(1, 1, 1, 0.3) : Qt.rgba(0, 0, 0, 0.3)
 
     // Fieldwork accent, and the control accent macOS draws selected rows, toggles and
     // prominent buttons in.
-    readonly property color accent: "#5DD2D4"
-    readonly property color accentSoft: Qt.rgba(0.365, 0.824, 0.831, 0.18)
-    readonly property color control: dark ? "#0A84FF" : "#007AFF"
-    readonly property color selectionFill: dark ? "#1A6CE3" : "#0A68E0"
-    readonly property color warning: dark ? "#FFC46A" : "#A95F00"
-    readonly property color warningSoft: dark ? Qt.rgba(1, 0.77, 0.42, 0.14) : Qt.rgba(0.66, 0.37, 0, 0.14)
-    readonly property color error: dark ? "#FF8E9A" : "#B92D41"
-    readonly property color focusRing: accent
+    readonly property color accent: highContrast ? hc.hotlight : "#5DD2D4"
+    readonly property color accentSoft: highContrast ? hc.window : Qt.rgba(0.365, 0.824, 0.831, 0.18)
+    readonly property color control: highContrast ? hc.highlight : dark ? "#0A84FF" : "#007AFF"
+    readonly property color selectionFill: highContrast ? hc.highlight : dark ? "#1A6CE3" : "#0A68E0"
+    readonly property color warning: highContrast ? hc.text : dark ? "#FFC46A" : "#A95F00"
+    readonly property color warningSoft: highContrast ? hc.window : dark ? Qt.rgba(1, 0.77, 0.42, 0.14) : Qt.rgba(0.66, 0.37, 0, 0.14)
+    readonly property color error: highContrast ? hc.text : dark ? "#FF8E9A" : "#B92D41"
+    readonly property color focusRing: highContrast ? hc.text : accent
+    // Ink on control-colored fills (prominent buttons, checked boxes, selected rows).
+    readonly property color onControl: highContrast ? hc.highlightText : "#FFFFFF"
+    readonly property color onAccent: highContrast ? hc.window : "#FFFFFF"
 
     readonly property var sectionPalette: ["#82A7FF", "#FFC46A", "#7FD6B4", "#F29CC6", "#B8A6FF",
                                            "#FF9F7A", "#9FD4FF", "#E4E07C", "#C3C8D4", "#8EE08E"]
@@ -78,5 +91,7 @@ QtObject {
     readonly property int caption: 10
     readonly property var tabular: ({ "tnum": 1 })
 
-    readonly property int motion: 150
+    // Animations drop out when Windows animation effects are off.
+    readonly property int motion: reduceMotion ? 0 : 150
+    function animate(ms) { return reduceMotion ? 0 : ms }
 }

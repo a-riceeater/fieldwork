@@ -17,6 +17,7 @@
 
 #include "AppController.hpp"
 #include "AudioDecoder.hpp"
+#include "DrillImportController.hpp"
 #include "fw/core.hpp"
 #include "models/EditorBridge.hpp"
 #include "platform/PdfRasterizer.hpp"
@@ -97,8 +98,14 @@ int main(int argc, char *argv[]) {
     QCommandLineOption actions("action", "Run a menu action (projectSettings, exportCoordinates, ...) once shown; repeatable.", "NAME");
     QCommandLineOption audioFile("audio", "Import an audio file into the opened show.", "FILE");
     QCommandLineOption wait("wait", "Milliseconds before the screenshot (default 1500).", "MS");
+    QCommandLineOption importFile("import", "Show the Import Drill window for a .3du drill.", "FILE");
+    QCommandLineOption importTo("import-to", "With --import: convert to this show, open it and show the report.", "FILE");
+    QCommandLineOption importChoices("import-choice", "With --import: set a dialog choice, such as exportMusicXML=true.", "KEY=VALUE");
+    QCommandLineOption reduceMotion("reduce-motion", "Behave as if Windows animation effects were off.");
+    QCommandLineOption highContrast("high-contrast", "Behave as if a Windows contrast theme were on.");
     parser.addOptions({performers, sets, screenshot, benchmark, light, reportFile, style, labels, crop, openFile, size, welcome, newShow, intents,
-                       canvasCommands, actions, audioFile, wait});
+                       canvasCommands, actions, audioFile, wait, importFile, importTo, importChoices, reduceMotion,
+                       highContrast});
     parser.addPositionalArgument("file", "A .fieldwork show to open.", "[file]");
     parser.process(app);
     reportPath = parser.value(reportFile);
@@ -118,8 +125,10 @@ int main(int argc, char *argv[]) {
     QObject::connect(&engine, &QQmlEngine::quit, &app, &QCoreApplication::quit);
     fw::app::AppController controller(&engine);
     if (parser.isSet(light)) controller.setSessionAppearance(1);
+    if (parser.isSet(reduceMotion) || parser.isSet(highContrast))
+        controller.forceAccessibility(parser.isSet(reduceMotion), parser.isSet(highContrast));
 
-    const bool scripted = parser.isSet(screenshot) || parser.isSet(benchmark) || parser.isSet(openFile);
+    const bool scripted = parser.isSet(screenshot) || parser.isSet(benchmark) || parser.isSet(openFile) || parser.isSet(importFile);
     if (!scripted || parser.isSet(welcome) || parser.isSet(newShow)) {
         controller.scanRecovery();
         if (!parser.positionalArguments().isEmpty()) controller.openPath(parser.positionalArguments().first());
@@ -133,10 +142,41 @@ int main(int argc, char *argv[]) {
         window = controller.welcomeWindow();
     } else if (parser.isSet(welcome)) {
         window = controller.welcomeWindow();
+    } else if (parser.isSet(importFile)) {
+        window = controller.importDrill(parser.value(importFile));
+        if (window && parser.isSet(importTo)) {
+            // Convert as Convert would, then capture the editor with the report over it.
+            window->setProperty("showDestination", parser.value(importTo));
+            for (const QString &choice : parser.values(importChoices)) {
+                const QString key = choice.section(QLatin1Char('='), 0, 0), value = choice.section(QLatin1Char('='), 1);
+                window->setProperty(key.toUtf8(), value == QLatin1String("true") ? QVariant(true) : QVariant(value));
+            }
+            auto *importer = window->property("importer").value<fw::app::DrillImportController *>();
+            QEventLoop loop;
+            fw::app::DocumentController *document = nullptr;
+            QObject::connect(&controller, &fw::app::AppController::importOpened, &loop, [&](fw::app::DocumentController *opened) {
+                document = opened;
+                loop.quit();
+            });
+            QObject::connect(importer, &fw::app::DrillImportController::stateChanged, &loop, [&] {
+                if (!importer->error().isEmpty()) {
+                    report(QStringLiteral("import failed: ") + importer->error());
+                    loop.exit(1);
+                }
+            });
+            if (!importer->missing().isEmpty()) {
+                report(QStringLiteral("import not ready: ") + importer->missing());
+                return 1;
+            }
+            importer->convert();
+            if (loop.exec() != 0) return 1;
+            window = document->window();
+        }
     } else if (scripted) {
         fw::app::DocumentController *document = parser.isSet(openFile)
             ? controller.openPath(parser.value(openFile))
             : controller.openFixture(parser.value(performers).toInt(), parser.value(sets).toInt());
+        if (!document) return 1;
         if (!document->isOpen()) {
             QEventLoop loop;
             QObject::connect(document, &fw::app::DocumentController::opened, &loop, &QEventLoop::quit);

@@ -92,7 +92,7 @@ FwPanel {
                                 font.pixelSize: Theme.body
                                 font.weight: Font.DemiBold
                                 font.features: Theme.tabular
-                                color: row.selected ? "#FFFFFF" : Theme.textPrimary
+                                color: row.selected ? Theme.onControl : Theme.textPrimary
                             }
                             FwChip {
                                 visible: row.modelData.rehearsalMark.length > 0
@@ -104,7 +104,7 @@ FwPanel {
                                 anchors.verticalCenter: parent.verticalCenter
                                 name: "note"
                                 size: 11
-                                color: row.selected ? "#FFFFFF" : Theme.textSecondary
+                                color: row.selected ? Theme.onControl : Theme.textSecondary
                             }
                         }
                         Text {
@@ -116,7 +116,7 @@ FwPanel {
                             font.pixelSize: Theme.caption
                             font.weight: Font.Medium
                             font.features: Theme.tabular
-                            color: row.selected ? Qt.rgba(1, 1, 1, 0.8) : Theme.textSecondary
+                            color: row.selected ? (Theme.highContrast ? Theme.onControl : Qt.rgba(1, 1, 1, 0.8)) : Theme.textSecondary
                         }
                     }
                     Text {
@@ -126,7 +126,7 @@ FwPanel {
                         font.family: Theme.family
                         font.pixelSize: Theme.label
                         font.features: Theme.tabular
-                        color: row.selected ? Qt.rgba(1, 1, 1, 0.8) : Theme.textSecondary
+                        color: row.selected ? (Theme.highContrast ? Theme.onControl : Qt.rgba(1, 1, 1, 0.8)) : Theme.textSecondary
                     }
                 }
                 MouseArea {

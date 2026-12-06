@@ -14,7 +14,7 @@ Window {
     modality: Qt.ApplicationModal
     color: Theme.menu
     title: "Fieldwork"
-    onClosing: destroy()
+    readonly property bool deleteOnClose: true
 
     ColumnLayout {
         id: column

@@ -94,7 +94,7 @@ Rectangle {
                             font.family: Theme.family
                             font.pixelSize: Theme.label
                             font.weight: Font.DemiBold
-                            color: index <= flow.step ? "#FFFFFF" : Theme.textSecondary
+                            color: index <= flow.step ? Theme.onControl : Theme.textSecondary
                         }
                     }
                     Text {
