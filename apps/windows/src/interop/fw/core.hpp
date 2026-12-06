@@ -202,6 +202,32 @@ private:
     uint64_t handle_ = 0;
 };
 
+/// Importing a `.3du` drill with the bundled converter: construct and poll on the GUI thread; `run`
+/// and `realign` block, so call them on a worker. Move-only; destroying it cancels a running import.
+class ImportJob {
+public:
+    /// {"ok":true} or {"ok":true,"missing":"Choose where to save the show."}.
+    static std::string check(std::string_view choicesJson);
+
+    ImportJob(std::string_view sourcePath, std::string_view choicesJson);
+    ImportJob(const ImportJob &) = delete;
+    ImportJob &operator=(const ImportJob &) = delete;
+    ImportJob(ImportJob &&other) noexcept;
+    ImportJob &operator=(ImportJob &&other) noexcept;
+    ~ImportJob();
+
+    void run() const;
+    void cancel() const;
+    /// {"ok":true,"step":"Converting the drill…","done":false}
+    std::string progress() const;
+    /// {"ok":true,"report":{...}} or {"ok":true,"cancelled":true}; fw::Error explains a failure.
+    std::string finish() const;
+    void realign(double offset) const;
+
+private:
+    uint64_t handle_ = 0;
+};
+
 /// Field and instrument presets for the New Show flow (JSON).
 std::string catalog();
 

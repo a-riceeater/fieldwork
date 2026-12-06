@@ -1,5 +1,6 @@
 #include "core.hpp"
 
+#include <cstdlib>
 #include <utility>
 
 namespace fw {
@@ -8,14 +9,57 @@ namespace {
 
 const uint8_t *utf8(std::string_view text) { return reinterpret_cast<const uint8_t *>(text.data()); }
 
-/// Extracts "error" from {"ok":false,"status":N,"error":"..."} without a JSON dependency.
+void appendUtf8(std::string &out, uint32_t code) {
+    if (code < 0x80) {
+        out.push_back(char(code));
+    } else if (code < 0x800) {
+        out.push_back(char(0xC0 | (code >> 6)));
+        out.push_back(char(0x80 | (code & 0x3F)));
+    } else if (code < 0x10000) {
+        out.push_back(char(0xE0 | (code >> 12)));
+        out.push_back(char(0x80 | ((code >> 6) & 0x3F)));
+        out.push_back(char(0x80 | (code & 0x3F)));
+    } else {
+        out.push_back(char(0xF0 | (code >> 18)));
+        out.push_back(char(0x80 | ((code >> 12) & 0x3F)));
+        out.push_back(char(0x80 | ((code >> 6) & 0x3F)));
+        out.push_back(char(0x80 | (code & 0x3F)));
+    }
+}
+
+/// Extracts "error" from {"ok":false,"status":N,"error":"..."} without a JSON dependency, decoding
+/// its escapes (the converter's explanations have line breaks and curly quotes).
 std::string errorMessage(std::string_view json) {
     const auto key = json.find("\"error\":\"");
     if (key == std::string_view::npos) return std::string(json);
     std::string message;
+    const auto hex = [&](size_t at) -> uint32_t {
+        if (at + 4 > json.size()) return 0xFFFD;
+        const std::string digits(json.substr(at, 4));
+        return uint32_t(std::strtoul(digits.c_str(), nullptr, 16));
+    };
     for (size_t i = key + 9; i < json.size() && json[i] != '"'; ++i) {
-        if (json[i] == '\\' && i + 1 < json.size()) ++i;
-        message.push_back(json[i]);
+        if (json[i] != '\\' || i + 1 >= json.size()) {
+            message.push_back(json[i]);
+            continue;
+        }
+        switch (json[++i]) {
+        case 'n': message.push_back('\n'); break;
+        case 't': message.push_back('\t'); break;
+        case 'r': break;
+        case 'u': {
+            uint32_t code = hex(i + 1);
+            i += 4;
+            if (code >= 0xD800 && code < 0xDC00 && i + 6 < json.size() && json[i + 1] == '\\' && json[i + 2] == 'u') {
+                const uint32_t low = hex(i + 3);
+                code = 0x10000 + ((code - 0xD800) << 10) + (low - 0xDC00);
+                i += 6;
+            }
+            appendUtf8(message, code);
+            break;
+        }
+        default: message.push_back(json[i]); // quote, backslash, slash
+        }
     }
     return message;
 }
@@ -429,6 +473,51 @@ Editor OpenJob::finish(std::string *resultJson) {
     check(fw_open_finish(handle_, &editor, result.data_out(), result.length_out()), &result);
     if (resultJson) *resultJson = result.str();
     return Editor(editor);
+}
+
+std::string ImportJob::check(std::string_view choicesJson) {
+    Buffer result;
+    fw::check(fw_import_check(utf8(choicesJson), static_cast<int64_t>(choicesJson.size()), result.data_out(), result.length_out()), &result);
+    return result.str();
+}
+
+ImportJob::ImportJob(std::string_view sourcePath, std::string_view choicesJson) {
+    fw::check(fw_import_create(utf8(sourcePath), static_cast<int64_t>(sourcePath.size()), utf8(choicesJson),
+                               static_cast<int64_t>(choicesJson.size()), &handle_));
+}
+
+ImportJob::ImportJob(ImportJob &&other) noexcept : handle_(std::exchange(other.handle_, 0)) {}
+
+ImportJob &ImportJob::operator=(ImportJob &&other) noexcept {
+    if (this != &other) {
+        if (handle_) fw_import_destroy(handle_);
+        handle_ = std::exchange(other.handle_, 0);
+    }
+    return *this;
+}
+
+ImportJob::~ImportJob() {
+    if (handle_) fw_import_destroy(handle_);
+}
+
+void ImportJob::run() const { fw::check(fw_import_run(handle_)); }
+void ImportJob::cancel() const { fw::check(fw_import_cancel(handle_)); }
+
+std::string ImportJob::progress() const {
+    Buffer result;
+    fw::check(fw_import_progress(handle_, result.data_out(), result.length_out()), &result);
+    return result.str();
+}
+
+std::string ImportJob::finish() const {
+    Buffer result;
+    fw::check(fw_import_finish(handle_, result.data_out(), result.length_out()), &result);
+    return result.str();
+}
+
+void ImportJob::realign(double offset) const {
+    Buffer result;
+    fw::check(fw_import_realign(handle_, offset, result.data_out(), result.length_out()), &result);
 }
 
 std::string catalog() {
