@@ -158,7 +158,9 @@ final class BridgeEditor: EditorDocumentHost, @unchecked Sendable {
         let pcm = PCMAudio(sampleRate: sampleRate, channelCount: channels, frameCount: Int64(mono.count), mono: mono)
         let peaks = WaveformPeaks(audio: pcm)
         core.peaksCache = (pending.asset.id, peaks)
-        editor.audioLoaded(.success((peaks, pcm.duration, sampleRate)), generation: generation)
+        // The status names the file's own rate, not the rate the frontend decoded at.
+        let fileRate = pending.asset.sampleRate > 0 ? pending.asset.sampleRate : sampleRate
+        editor.audioLoaded(.success((peaks, pcm.duration, fileRate)), generation: generation)
     }
 
     func hostDecodeFailed(generation: Int, message: String) {
@@ -191,6 +193,14 @@ final class BridgeEditor: EditorDocumentHost, @unchecked Sendable {
             guard performers.indices.contains(i) else { throw BridgeFailure(status: FWStatus.invalidArgument, message: "No performer \(i).") }
             return performers[i].id
         }
+    }
+
+    /// The pin at `value` among the pins on the movement's own audio, in the order the anchors lane lists them.
+    func anchorID(_ value: Any?) throws -> AnchorID {
+        let movement = editor.show.movement(editor.movementID)
+        let pins = movement.flatMap { m in m.audioAssetID.map { asset in m.timing.anchors.filter { $0.assetID == asset } } } ?? []
+        guard let i = value as? Int, pins.indices.contains(i) else { throw BridgeFailure(status: FWStatus.invalidArgument, message: "No such audio pin.") }
+        return pins[i].id
     }
 
     func sectionID(_ value: Any?) throws -> SectionID {

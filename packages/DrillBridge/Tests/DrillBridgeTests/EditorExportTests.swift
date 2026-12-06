@@ -2,6 +2,7 @@ import XCTest
 import DrillCore
 import DrillDocument
 import FieldworkEditor
+import DrillMedia
 @testable import FieldworkCore
 
 /// ABI v2 editor surface, called through raw pointers as the C++ frontend calls it.
@@ -246,6 +247,29 @@ final class EditorExportTests: XCTestCase, EditorCalls {
         XCTAssertEqual(fw_editor_waveform(editor, 4, &peaks, &count), 0)
         XCTAssertEqual(count, 4)
         XCTAssertEqual(peaks[1], 0.25, accuracy: 1e-6)
+    }
+
+    func testAudioPinsMoveAndRemoveByIndex() throws {
+        let editor = makeEditor(options: #"{"title":"Pins"}"#)
+        defer { fw_editor_destroy(editor) }
+        let wav = WAVDecoder.encode16([Float](repeating: 0, count: 44100 * 4), sampleRate: 44100)
+        let name = Data("click.wav".utf8)
+        var changes: UInt32 = 0
+        var out: UnsafeMutablePointer<UInt8>?, length: Int64 = 0
+        _ = wav.withUnsafeBytes { a in name.withUnsafeBytes { n in
+            fw_editor_import_audio(editor, a.bindMemory(to: UInt8.self).baseAddress, Int64(wav.count),
+                                   n.bindMemory(to: UInt8.self).baseAddress, Int64(name.count), &changes, &out, &length)
+        } }
+        if let out { fw_buffer_free(out, length) }
+        intent(editor, #"{"type":"seek","seconds":1}"#)
+        XCTAssertEqual(intent(editor, #"{"type":"alignHere","measure":1,"beat":1}"#).status, 0)
+        func pins() -> [[Any]] { (state(editor, FWPart.document)["document"] as! [String: Any])["anchors"] as! [[Any]] }
+        XCTAssertEqual(pins().count, 1)
+        XCTAssertEqual(intent(editor, #"{"type":"moveAnchor","anchor":0,"seconds":1.5}"#).status, 0)
+        XCTAssertEqual(pins().first?.first as? Double ?? 0, 1.5, accuracy: 1e-3)
+        XCTAssertEqual(intent(editor, #"{"type":"moveAnchor","anchor":3,"seconds":1}"#).status, FWStatus.invalidArgument)
+        XCTAssertEqual(intent(editor, #"{"type":"removeAnchor","anchor":0}"#).status, 0)
+        XCTAssertTrue(pins().isEmpty)
     }
 
     func testStretcherRendersAtHalfRate() throws {

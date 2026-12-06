@@ -115,6 +115,9 @@ extension BridgeEditor {
                                 pulse: [1: NoteValue.dottedQuarter, 2: NoteValue.eighth][(intent["pulse"] as? NSNumber)?.intValue ?? 0],
                                 measures: try value(intent, "measures", as: Int.self))
         case "alignSelectedSetHere": e.alignSelectedSetHere()
+        // Pins are indices into the document part's "anchors" (the pins on the movement's audio).
+        case "moveAnchor": e.moveAnchor(try anchorID(intent["anchor"]), toSeconds: try value(intent, "seconds", as: Double.self))
+        case "removeAnchor": e.removeAnchor(try anchorID(intent["anchor"]))
         case "alignHere": e.alignHere(measure: try value(intent, "measure", as: Int.self), beat: try value(intent, "beat", as: Int.self))
         case "resolveConflict":
             guard let conflict = e.conflict else { break }
@@ -144,6 +147,8 @@ extension BridgeEditor {
         // Messages and the tour
         case "dismissAlert": e.alert = nil
         case "dismissStatus": e.statusMessage = nil
+        // A failure the frontend met (decoding, writing a file), shown and announced like the editor's own.
+        case "report": e.report(DrillError(try value(intent, "message", as: String.self)))
         case "tourBack": e.tourBack()
         case "tourSkip": e.tourSkip()
         case "tourDismiss": e.tourDismiss()
