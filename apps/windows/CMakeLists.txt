@@ -22,13 +22,18 @@ target_link_libraries(fw_interop PUBLIC Fieldwork::Core)
 add_library(fw_audio STATIC src/audio/AudioDecoder.cpp src/audio/AudioDecoder.hpp src/audio/WasapiOutput.cpp src/audio/WasapiOutput.hpp)
 target_include_directories(fw_audio PUBLIC src/audio)
 target_compile_definitions(fw_audio PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
-target_link_libraries(fw_audio PUBLIC mfplat mfreadwrite mfuuid ole32 avrt)
+target_link_libraries(fw_audio PUBLIC mfplat mfreadwrite mfuuid ole32 avrt shlwapi)
 
 enable_testing()
 add_executable(fw_contract_test tests/contract/contract_test.cpp)
 target_link_libraries(fw_contract_test PRIVATE fw_interop)
 fw_deploy_swift_runtime(fw_contract_test)
 add_test(NAME contract COMMAND fw_contract_test)
+
+# MP3 encoder delay trimming against a LAME-tagged fixture (decodes only; no audio device).
+add_executable(fw_mp3_gapless_test tests/audio/mp3_gapless_test.cpp)
+target_link_libraries(fw_mp3_gapless_test PRIVATE fw_audio)
+add_test(NAME mp3_gapless COMMAND fw_mp3_gapless_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/audio/fixtures)
 
 # Plays (silently) through the default device for --seconds; run by hand, not by ctest.
 add_executable(fw_audio_probe tests/audio/audio_probe.cpp)
