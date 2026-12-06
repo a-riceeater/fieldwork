@@ -20,8 +20,11 @@
 #include "DrillImportController.hpp"
 #include "fw/core.hpp"
 #include "models/EditorBridge.hpp"
+#include "platform/CanvasAccessibility.hpp"
 #include "platform/PdfRasterizer.hpp"
 
+#include <QAccessible>
+#include <QMetaEnum>
 #include <QCommandLineParser>
 #include <QElapsedTimer>
 #include <QEventLoop>
@@ -57,6 +60,28 @@ void report(const QString &line) {
     if (file.open(QIODevice::Append | QIODevice::Text)) QTextStream(&file) << line << '\n';
 }
 } // namespace
+
+/// What a screen reader would walk: role, name and description of every element, indented by depth.
+/// Read in process through QAccessible, so checking it never drives the desktop.
+void writeAccessibilityTree(QQuickWindow *window, const QString &path) {
+    QFile file(path);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) return;
+    QTextStream out(&file);
+    const auto walk = [&](const auto &self, QAccessibleInterface *node, int depth) -> void {
+        if (!node || !node->isValid() || node->state().invisible || depth > 40) return;
+        const QString role = QString::fromLatin1(QMetaEnum::fromType<QAccessible::Role>().valueToKey(node->role()));
+        const QString name = node->text(QAccessible::Name), description = node->text(QAccessible::Description);
+        const bool ignored = name.isEmpty() && description.isEmpty() && node->childCount() == 0;
+        if (!ignored) {
+            out << QString(depth * 2, QLatin1Char(' ')) << role << QStringLiteral(" \"") << name << QLatin1Char('"');
+            if (!description.isEmpty()) out << QStringLiteral(" - ") << description;
+            if (node->state().selected) out << QStringLiteral(" [selected]");
+            out << Qt::endl;
+        }
+        for (int i = 0; i < node->childCount(); ++i) self(self, node->child(i), depth + 1);
+    };
+    walk(walk, QAccessible::queryAccessibleInterface(window), 0);
+}
 
 int main(int argc, char *argv[]) {
     QElapsedTimer startup;
@@ -101,10 +126,11 @@ int main(int argc, char *argv[]) {
     QCommandLineOption importFile("import", "Show the Import Drill window for a .3du drill.", "FILE");
     QCommandLineOption importTo("import-to", "With --import: convert to this show, open it and show the report.", "FILE");
     QCommandLineOption importChoices("import-choice", "With --import: set a dialog choice, such as exportMusicXML=true.", "KEY=VALUE");
+    QCommandLineOption accessibilityTree("accessibility-tree", "With --screenshot: write the window's accessibility tree to FILE.", "FILE");
     QCommandLineOption reduceMotion("reduce-motion", "Behave as if Windows animation effects were off.");
     QCommandLineOption highContrast("high-contrast", "Behave as if a Windows contrast theme were on.");
     parser.addOptions({performers, sets, screenshot, benchmark, light, reportFile, style, labels, crop, openFile, size, welcome, newShow, intents,
-                       canvasCommands, actions, audioFile, wait, importFile, importTo, importChoices, reduceMotion,
+                       canvasCommands, actions, audioFile, wait, importFile, importTo, importChoices, accessibilityTree, reduceMotion,
                        highContrast});
     parser.addPositionalArgument("file", "A .fieldwork show to open.", "[file]");
     parser.process(app);
@@ -118,6 +144,7 @@ int main(int argc, char *argv[]) {
     QGuiApplication::setFont(font);
 
     fw::requireAbi();
+    fw::platform::installCanvasAccessibility(); // before any window, ahead of Qt Quick's factory
     // Windows close one at a time and the app decides when to quit (unsaved-changes prompts).
     QGuiApplication::setQuitOnLastWindowClosed(false);
     QQmlEngine engine;
@@ -232,7 +259,9 @@ int main(int argc, char *argv[]) {
         const QStringList r = parser.value(crop).split(QLatin1Char(','));
         const QRect cropRect = r.size() == 4 ? QRect(r[0].toInt(), r[1].toInt(), r[2].toInt(), r[3].toInt()) : QRect();
         const int delay = parser.isSet(wait) ? parser.value(wait).toInt() : 1500;
-        QTimer::singleShot(delay, window, [window, file, cropRect] {
+        const QString tree = parser.value(accessibilityTree);
+        QTimer::singleShot(delay, window, [window, file, cropRect, tree] {
+            if (!tree.isEmpty()) writeAccessibilityTree(window, tree);
             QImage image = window->grabWindow();
             if (cropRect.isValid()) image = image.copy(cropRect);
             image.save(file);

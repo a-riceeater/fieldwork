@@ -1,5 +1,6 @@
 #include "FieldCanvasItem.hpp"
 
+#include <QAccessible>
 #include <QCursor>
 #include <QKeyEvent>
 #include <QMouseEvent>
@@ -199,10 +200,24 @@ void FieldCanvasItem::setShowLabels(bool show) {
 
 void FieldCanvasItem::invalidateField() {
     fieldDirty_ = true;
+    notifyAccessibility(true);
     invalidateDynamic();
 }
 
+void FieldCanvasItem::notifyAccessibility(bool structure) {
+    ++accessibilityRevision_;
+    if (!QAccessible::isActive()) return;
+    QAccessibleEvent described(this, QAccessible::DescriptionChanged);
+    QAccessible::updateAccessibility(&described);
+    if (structure) {
+        QAccessibleEvent reordered(this, QAccessible::ObjectReorder);
+        QAccessible::updateAccessibility(&reordered);
+    }
+}
+
 void FieldCanvasItem::invalidateDynamic() {
+    // Playback moves performers every frame; their positions are re-read when asked for, unannounced.
+    ++accessibilityRevision_;
     dynamicDirty_ = true;
     if (inPolish_) return; // the frame being prepared picks it up
     polish();
@@ -210,6 +225,8 @@ void FieldCanvasItem::invalidateDynamic() {
 }
 
 void FieldCanvasItem::invalidateOverlay() {
+    // The overlay changes with the selection, the set and edits: what the summary says.
+    notifyAccessibility(false);
     overlayDirty_ = true;
     if (inPolish_) return;
     polish();

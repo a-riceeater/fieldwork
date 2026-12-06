@@ -16,6 +16,7 @@ qt_add_executable(Fieldwork WIN32
     src/models/DrillImportController.cpp src/models/DrillImportController.hpp
     src/platform/PdfRasterizer.cpp src/platform/PdfRasterizer.hpp
     src/platform/SystemPreferences.cpp src/platform/SystemPreferences.hpp
+    src/platform/CanvasAccessibility.cpp src/platform/CanvasAccessibility.hpp
     src/rendering/CanvasOverlay.cpp src/rendering/CanvasOverlay.hpp
     src/rendering/FieldCanvasItem.cpp src/rendering/FieldCanvasItem.hpp
     src/rendering/GlyphAtlas.cpp src/rendering/GlyphAtlas.hpp

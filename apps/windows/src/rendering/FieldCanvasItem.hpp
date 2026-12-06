@@ -47,6 +47,8 @@ public:
     double zoom() const { return scale(); }
     QString stats() const { return stats_; }
 
+    /// Bumped whenever what a screen reader reads may have changed (platform/CanvasAccessibility).
+    quint64 accessibilityRevision() const { return accessibilityRevision_; }
     /// "fitField", "fitSelection", "zoomIn", "zoomOut", "finishCurve" or "cancelCurve".
     Q_INVOKABLE void command(const QString &name);
 
@@ -132,6 +134,9 @@ private:
 
     // Timing over the last second.
     QElapsedTimer statsClock_;
+    quint64 accessibilityRevision_ = 0;
+    /// Tells a listening screen reader that the canvas's text or children changed.
+    void notifyAccessibility(bool structure);
     double polishMicros_ = 0, paintMicros_ = 0, polishMax_ = 0, paintMax_ = 0;
     int frames_ = 0;
     int fieldBuilds_ = 0;

@@ -6,7 +6,10 @@
 
 #include <objbase.h>
 
+#include <QAccessible>
 #include <QCoreApplication>
+#include <QGuiApplication>
+#include <QWindow>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -68,6 +71,25 @@ void EditorBridge::reloadAll() {
     setPulse(playback.value("pulse").toDouble(), playback.value("seconds").toDouble());
 }
 
+void EditorBridge::announce() {
+    QJsonArray texts;
+    try {
+        texts = QJsonDocument::fromJson(QByteArray::fromStdString(editor_.announcements())).object().value(QStringLiteral("announcements")).toArray();
+    } catch (const fw::Error &) {
+        return;
+    }
+    if (texts.isEmpty() || !QAccessible::isActive()) return;
+    // Narrator reads UI Automation notifications raised on the focused window.
+    QObject *target = QGuiApplication::focusWindow();
+    if (!target && !QGuiApplication::topLevelWindows().isEmpty()) target = QGuiApplication::topLevelWindows().first();
+    if (!target) return;
+    for (const QJsonValue &text : texts) {
+        QAccessibleAnnouncementEvent event(target, text.toString());
+        event.setPoliteness(QAccessible::AnnouncementPoliteness::Assertive);
+        QAccessible::updateAccessibility(&event);
+    }
+}
+
 void EditorBridge::apply(uint32_t changes) {
     if (!changes) return;
     constexpr uint32_t canvasOnly = FW_CHANGED_DRAG | FW_CHANGED_CANVAS_VIEW | FW_CHANGED_OVERLAY | FW_CHANGED_CURSOR;
@@ -116,7 +138,10 @@ void EditorBridge::apply(uint32_t changes) {
     if (changes & ~uint32_t(FW_CHANGED_STATUS | FW_CHANGED_ALERT | FW_CHANGED_TOUR | FW_CHANGED_CANVAS_VIEW | FW_CHANGED_OVERLAY | FW_CHANGED_CURSOR))
         invalidateFrame();
     if (changes & FW_CHANGED_JOB) runJobs();
-    if (changes & ~canvasOnly) syncAudio();
+    if (changes & ~canvasOnly) {
+        syncAudio();
+        announce();
+    }
 }
 
 void EditorBridge::syncAudio() {

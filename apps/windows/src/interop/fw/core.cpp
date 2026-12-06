@@ -367,6 +367,18 @@ std::vector<std::byte> Editor::coordinatePdf(std::string_view optionsJson, uint3
     return {bytes.begin(), bytes.end()};
 }
 
+std::string Editor::canvasAccessibility() {
+    Buffer result;
+    check(fw_canvas_accessibility(handle_, result.data_out(), result.length_out()), &result);
+    return result.str();
+}
+
+std::string Editor::announcements() {
+    Buffer result;
+    check(fw_editor_announcements(handle_, result.data_out(), result.length_out()), &result);
+    return result.str();
+}
+
 IntentResult Editor::importDecodedAudio(std::span<const std::byte> audio, std::string_view filename, double sampleRate, int64_t frames,
                                         int32_t channels) {
     IntentResult out;

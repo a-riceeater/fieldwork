@@ -16,7 +16,7 @@ T.AbstractButton {
     implicitWidth: row.implicitWidth + (small ? 16 : 24)
     focusPolicy: Qt.TabFocus
     hoverEnabled: true
-    Accessible.name: text
+    Accessible.name: text || tip.split(/[:(]/)[0].trim()
     Accessible.description: tip
 
     contentItem: Item {

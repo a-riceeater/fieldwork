@@ -288,10 +288,9 @@ Window {
                     fieldStyle: root.fieldStyle
                     showLabels: root.showLabels
                     focus: true
-                    Accessible.role: Accessible.Graphic
-                    // Per-performer children come from a QAccessibleInterface over CanvasScene in W4.
-                    Accessible.name: "Field, " + caption.text + ", " + root.bridge.performerCount + " performers, "
-                                     + root.bridge.selectionCount + " selected"
+                    // Narrator reads the summary and each performer from platform/CanvasAccessibility;
+                    // the role marks the canvas as an element for its parent's child list.
+                    Accessible.role: Accessible.Canvas
                 }
                 // The canvas caption: the set and its place in the music, or the move while between sets.
                 Rectangle {

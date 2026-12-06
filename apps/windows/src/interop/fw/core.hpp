@@ -151,6 +151,10 @@ public:
     uint32_t audioFailed(int64_t generation, std::string_view message);
     /// Coordinate sheet PDF bytes; throws fw::Error with the core's message.
     std::vector<std::byte> coordinatePdf(std::string_view optionsJson, uint32_t *changes = nullptr);
+    /// {"summary","performers":[{"name","position","selected","x","y"}]} for screen readers.
+    std::string canvasAccessibility();
+    /// {"announcements":[...]}: what the editor asked screen readers to say since the last call.
+    std::string announcements();
     IntentResult importDecodedAudio(std::span<const std::byte> audio, std::string_view filename, double sampleRate, int64_t frames,
                                     int32_t channels);
 

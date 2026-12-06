@@ -238,6 +238,8 @@ private:
     /// Follows the editor's transport: reloads the audio when its generation changes and starts or
     /// stops the player when the segment changes.
     void syncAudio();
+    /// Posts what the editor asked screen readers to say (errors, important status changes).
+    void announce();
     void decodeAudio(int64_t generation, bool needsDecode);
     /// Shows and announces a failure through the editor's status.
     void report(const QString &message);
