@@ -125,6 +125,27 @@ final class EditorControllerTests: XCTestCase {
         XCTAssertTrue(editor.isEditable)
     }
 
+    func testProjectSettingsApplyAsOneUndoableStep() throws {
+        let editor = try makeEditor()
+        let original = editor.show.field
+        XCTAssertEqual(editor.projectSettingsField(preset: original.preset, length: 1, width: 1), original,
+                       "An unchanged preset keeps the current field")
+        let custom = editor.projectSettingsField(preset: .custom, length: 80, width: 50)
+        XCTAssertEqual(custom.length, 80)
+        XCTAssertEqual(custom.stepSize, original.stepSize, "Custom keeps the step size")
+
+        editor.applyProjectSettings(preset: .custom, length: 80, width: 50, countingMode: .counts)
+        XCTAssertEqual(editor.show.field.length, 80)
+        XCTAssertEqual(editor.show.countingMode, .counts)
+        editor.undo()
+        XCTAssertEqual(editor.show.field, original)
+        XCTAssertEqual(editor.show.countingMode, .measures, "Both settings undo together")
+
+        let revision = editor.revision
+        editor.applyProjectSettings(preset: original.preset, length: 0, width: 0, countingMode: .measures)
+        XCTAssertEqual(editor.revision, revision, "Nothing changed, nothing committed")
+    }
+
     func testViewPreferencesPersist() throws {
         let preferences = MemoryPreferences()
         let session = try DocumentSession(show: Show.makeNew(title: "Prefs", measures: 4))

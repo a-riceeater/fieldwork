@@ -45,6 +45,33 @@ extension EditorController {
         statusMessage = "Keeping \(show.field.name)."
     }
 
+    // MARK: Project settings
+
+    /// The field Project Settings would commit for a choice: an unchanged choice keeps the current
+    /// field, Custom keeps the current step size, and a preset is the preset's own field.
+    public func projectSettingsField(preset: Field.Preset, length: Double, width: Double) -> Field {
+        let current = show.field
+        if preset == .custom {
+            if current.preset == .custom && length == current.length && width == current.width { return current }
+            return Field.custom(length: max(1, length), width: max(1, width), stepSize: current.stepSize)
+        }
+        return preset == current.preset ? current : Field.make(preset)
+    }
+
+    /// Commits every changed project setting as one undoable step.
+    public func applyProjectSettings(preset: Field.Preset, length: Double, width: Double, countingMode: CountingMode) {
+        let candidate = projectSettingsField(preset: preset, length: length, width: width)
+        var commands: [DrillCommand] = []
+        if candidate != show.field { commands.append(.setField(candidate)) }
+        if countingMode != show.countingMode { commands.append(.setCountingMode(countingMode)) }
+        if candidate == show.field { keepField() }
+        if commands.count == 1 {
+            perform(commands[0])
+        } else if !commands.isEmpty {
+            perform(.batch("Change Project Settings", commands))
+        }
+    }
+
     // MARK: Field notes
 
     /// The focused note when it is on the current set and the field shows that set.

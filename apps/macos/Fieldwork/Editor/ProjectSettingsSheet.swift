@@ -85,17 +85,9 @@ struct ProjectSettingsSheet: View {
         }
     }
 
-    /// Commits every changed setting as one undoable step.
+    /// Commits every changed setting as one undoable step (shared with Windows).
     private func apply() {
-        var commands: [DrillCommand] = []
-        if candidate != model.show.field { commands.append(.setField(candidate)) }
-        if countingMode != model.show.countingMode { commands.append(.setCountingMode(countingMode)) }
-        if candidate == model.show.field { model.keepField() }
-        if commands.count == 1 {
-            model.perform(commands[0])
-        } else if !commands.isEmpty {
-            model.perform(.batch("Change Project Settings", commands))
-        }
+        model.editor.applyProjectSettings(preset: preset, length: length, width: width, countingMode: countingMode)
     }
 
     /// The picture for each card; Custom previews the dimensions being edited.
@@ -104,12 +96,5 @@ struct ProjectSettingsSheet: View {
     }
 
     /// The field Apply would commit; an unchanged selection keeps the current field.
-    private var candidate: Field {
-        let current = model.show.field
-        if preset == .custom {
-            if current.preset == .custom && length == current.length && width == current.width { return current }
-            return Field.custom(length: length, width: width, stepSize: current.stepSize)
-        }
-        return preset == current.preset ? current : Field.make(preset)
-    }
+    private var candidate: Field { model.editor.projectSettingsField(preset: preset, length: length, width: width) }
 }
