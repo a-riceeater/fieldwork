@@ -363,3 +363,24 @@ extension EditorCalls {
         try DocumentCodec.encode(ShowDocument(show: try SampleShow.make()))
     }
 }
+
+/// Screen reader text: the canvas summary and performers, and announcements taken once.
+final class AccessibilityExportTests: XCTestCase, EditorCalls {
+    func testCanvasDescribesPerformersAndAnnouncementsAreTakenOnce() throws {
+        let handle = makeEditor(try sampleDocument())
+        defer { fw_editor_destroy(handle) }
+        var changes: UInt32 = 0
+        XCTAssertEqual(fw_canvas_resize(handle, 800, 500, &changes), 0)
+        let canvas = json { fw_canvas_accessibility(handle, $0, $1) }.1
+        XCTAssertTrue((canvas["summary"] as? String ?? "").contains("performers placed"), "\(canvas)")
+        let performers = canvas["performers"] as? [[String: Any]] ?? []
+        XCTAssertFalse(performers.isEmpty)
+        XCTAssertFalse((performers.first?["name"] as? String ?? "").isEmpty)
+        XCTAssertTrue((performers.first?["position"] as? String ?? "").contains(","), "side to side, front to back")
+
+        let intent = Array(#"{"type":"report","message":"Nothing to paste."}"#.utf8)
+        _ = json { fw_editor_intent(handle, intent, Int64(intent.count), &changes, $0, $1) }
+        XCTAssertEqual(json { fw_editor_announcements(handle, $0, $1) }.1["announcements"] as? [String], ["Nothing to paste."])
+        XCTAssertEqual(json { fw_editor_announcements(handle, $0, $1) }.1["announcements"] as? [String], [])
+    }
+}

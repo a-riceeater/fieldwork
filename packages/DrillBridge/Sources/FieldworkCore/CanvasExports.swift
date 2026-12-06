@@ -279,6 +279,35 @@ public func fw_canvas_view(_ handle: UInt64, _ out: UnsafeMutableRawPointer?) ->
     return FWStatus.ok
 }
 
+/// What screen readers say about the canvas: {"summary": "...", "performers": [{"name", "position",
+/// "selected", "x", "y"}]}, with x and y the performer's view point (+y down). Narrator reads each
+/// performer as a child of the canvas.
+@c(fw_canvas_accessibility)
+public func fw_canvas_accessibility(_ handle: UInt64, _ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
+                                    _ outLength: UnsafeMutablePointer<Int64>?) -> Int32 {
+    guard let bridge = EditorRegistry.shared.editor(handle) else { return failure(FWStatus.invalidHandle, "Unknown editor.", outData, outLength) }
+    bridge.lock.lock(); defer { bridge.lock.unlock() }
+    bridge.refreshCanvas()
+    guard let state = bridge.canvas.state else {
+        emitJSON(["ok": true, "summary": "", "performers": []], outData, outLength)
+        return FWStatus.ok
+    }
+    let show = bridge.editor.show
+    let performers = Dictionary(show.performers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    let sections = Dictionary(show.sections.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+    let height = Double(bridge.canvas.bounds.height)
+    let dots: [[String: Any]] = state.dots.map { dot in
+        let performer = performers[dot.id]
+        let section = performer.flatMap { sections[$0.sectionID] } ?? ""
+        let name = [dot.label, performer?.name ?? "", section].filter { !$0.isEmpty }.joined(separator: ", ")
+        let view = bridge.canvas.view(dot.point)
+        return ["name": name, "position": state.accessibilityPosition(of: dot), "selected": dot.selected,
+                "x": Double(view.x), "y": height - Double(view.y)]
+    }
+    emitJSON(["ok": true, "summary": state.accessibilitySummary, "performers": dots], outData, outLength)
+    return FWStatus.ok
+}
+
 /// Writes the overlay into a caller-owned buffer; FW_ERR_BUFFER_TOO_SMALL reports the size needed.
 @c(fw_canvas_overlay)
 public func fw_canvas_overlay(_ handle: UInt64, _ buffer: UnsafeMutableRawPointer?, _ capacity: Int64, _ outSize: UnsafeMutablePointer<Int64>?) -> Int32 {

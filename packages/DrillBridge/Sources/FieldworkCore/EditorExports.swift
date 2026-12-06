@@ -30,7 +30,7 @@ enum FWFrameTime: UInt32 {
 /// The transient drag preview bit, beside the `EditorChanges` bits.
 let fwChangedDrag: UInt32 = 1 << 24
 
-final class BridgeEditor: EditorDocumentHost, @unchecked Sendable {
+final class BridgeEditor: EditorDocumentHost, Announcer, @unchecked Sendable {
     let lock = NSLock()
     let editor: EditorController
     let preferences: MemoryPreferences
@@ -51,6 +51,8 @@ final class BridgeEditor: EditorDocumentHost, @unchecked Sendable {
     private(set) var journal: RecoveryJournal?
     private(set) var documentFile = ""
     private var lastEncoded: (state: UUID, data: Data)?
+    /// Errors and status changes for screen readers, until the frontend takes them.
+    var announcements: [String] = []
 
     /// `encoded` is the document's bytes when it was just read, so the journal need not encode it again.
     init(document: ShowDocument, preferences: [String: Any], recovery: String? = nil, file: String = "", encoded: Data? = nil) throws {
@@ -64,6 +66,7 @@ final class BridgeEditor: EditorDocumentHost, @unchecked Sendable {
         editor.jobRunner = { [unowned self] job in queuedJobs.append(job) }
         editor.audioLoader = { [unowned self] asset, data, generation in loadAudio(asset, data: data, generation: generation) }
         editor.host = self
+        editor.announcer = self
         canvas.host = editor
         documentFile = file
         if let recovery, !recovery.isEmpty { startJournal(URL(fileURLWithPath: recovery, isDirectory: true), encoded: encoded) }
@@ -102,6 +105,10 @@ final class BridgeEditor: EditorDocumentHost, @unchecked Sendable {
         do { try journal?.append(event) } catch {
             editor.statusMessage = "Recovery journal unavailable: \(error.localizedDescription)"
         }
+    }
+
+    func announce(_ text: String) {
+        announcements.append(text)
     }
 
     func recordAsset(path: String, data: Data) {
@@ -530,4 +537,15 @@ public func fwx_editor_create_fixture(_ performers: Int32, _ sets: Int32, _ outH
     } catch {
         return FWStatus.internalError
     }
+}
+
+/// Takes what the editor asked screen readers to announce since the last call: {"announcements": ["..."]}.
+@c(fw_editor_announcements)
+public func fw_editor_announcements(_ handle: UInt64, _ outData: UnsafeMutablePointer<UnsafeMutablePointer<UInt8>?>?,
+                                    _ outLength: UnsafeMutablePointer<Int64>?) -> Int32 {
+    guard let bridge = EditorRegistry.shared.editor(handle) else { return failure(FWStatus.invalidHandle, "Unknown editor.", outData, outLength) }
+    bridge.lock.lock(); defer { bridge.lock.unlock() }
+    emitJSON(["ok": true, "announcements": bridge.announcements], outData, outLength)
+    bridge.announcements.removeAll()
+    return FWStatus.ok
 }

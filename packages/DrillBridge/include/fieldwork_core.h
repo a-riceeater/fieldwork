@@ -318,6 +318,11 @@ FW_API int32_t fw_canvas_command(uint64_t editor, uint32_t command, uint32_t *ou
 FW_API int32_t fw_canvas_view(uint64_t editor, fw_canvas_view_state *out_view);
 /* Writes the overlay into a caller-owned buffer; FW_ERR_BUFFER_TOO_SMALL reports the size needed. */
 FW_API int32_t fw_canvas_overlay(uint64_t editor, void *buffer, int64_t capacity, int64_t *out_size);
+/* Takes the editor's screen reader announcements since the last call: {"announcements":["..."]}. */
+FW_API int32_t fw_editor_announcements(uint64_t editor, uint8_t **out_data, int64_t *out_length);
+/* What screen readers say about the canvas: {"summary","performers":[{"name","position","selected","x","y"}]},
+ * x and y in view points (+y down). Re-read after FW_CHANGED_OVERLAY or FW_CHANGED_VIEW. */
+FW_API int32_t fw_canvas_accessibility(uint64_t editor, uint8_t **out_data, int64_t *out_length);
 
 /*
  * Arrangement jobs. After FW_CHANGED_JOB, fw_job_take returns the next job (0 when none).
