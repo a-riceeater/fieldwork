@@ -9,8 +9,9 @@ core packages), **Editor** (`FieldworkEditor`, shared by both frontends), **UI**
 presents it). A row with Core or Editor behavior is implemented once; the Windows work is only
 presentation.
 
-A 🟡 in the Windows column of a W4 row means built and checked by tests and offscreen screenshots,
-waiting for the hands-on pass in the running app.
+A 🟡 in the Windows column of a W4 or W5 row means built and checked by tests and offscreen
+screenshots, waiting for the hands-on pass in the running app (and, for W5, the cross-platform
+gate). A row note after the criterion says what is still missing.
 
 The Mac column describes the current Mac app. Windows rows move to ✅ only when the acceptance
 criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
@@ -151,44 +152,44 @@ criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
-| Import / Replace Audio | Core + UI | WAV and MP3 embedded in the show; filename, duration and sample rate shown; decode failure explained | ✅ | ⬜ |
-| Counts only | Editor | Continue Without Music; playback follows the tempo map | ✅ | ⬜ |
-| Waveform | Core + UI | Peaks built in the background; drawn in the accent color; light background in light appearance | ✅ | ⬜ |
-| Rulers and lanes | Editor + UI | Seconds ruler, measure/count ruler, set lane, anchor lane; decluttered set markers | ✅ | ⬜ |
-| Scrub and seek | Editor | Click or drag in the timeline seeks; resting on an arrival makes that set editable | ✅ | ⬜ |
-| Timeline zoom and scroll | Editor | Wheel scrolls; Command / Ctrl wheel or pinch zooms about the pointer; playhead stays visible | ✅ | ⬜ |
-| Align Here | Core + Editor | Measure and beat fields; pins that position to the playhead's exact sample | ✅ | ⬜ |
-| Align Set Here | Core + Editor | Pins the last chosen set's arrival to the playhead | ✅ | ⬜ |
-| Anchor editing | Core + Editor | Drag an anchor; context menu removes it; time field accepts typed times like 0:12.400 | ✅ | ⬜ |
+| Import / Replace Audio | Core + UI | WAV and MP3 embedded in the show; filename, duration and sample rate shown; decode failure explained | ✅ | 🟡 |
+| Counts only | Editor | Continue Without Music; playback follows the tempo map | ✅ | 🟡 |
+| Waveform | Core + UI | Peaks built in the background; drawn in the accent color; light background in light appearance | ✅ | 🟡 |
+| Rulers and lanes | Editor + UI | Seconds ruler, measure/count ruler, set lane, anchor lane; decluttered set markers | ✅ | 🟡 |
+| Scrub and seek | Editor | Click or drag in the timeline seeks; resting on an arrival makes that set editable | ✅ | 🟡 |
+| Timeline zoom and scroll | Editor | Wheel scrolls; Command / Ctrl wheel or pinch zooms about the pointer; playhead stays visible | ✅ | 🟡 |
+| Align Here | Core + Editor | Measure and beat fields; pins that position to the playhead's exact sample | ✅ | 🟡 |
+| Align Set Here | Core + Editor | Pins the last chosen set's arrival to the playhead | ✅ | 🟡 |
+| Anchor editing | Core + Editor | Drag an anchor; context menu removes it; time field accepts typed times like 0:12.400 | ✅ | 🟡 |
 | Tempo conflicts | Core + Editor + UI | Contradictions offer replace, release, fit or cancel; nothing changes until chosen | ✅ | 🟡 |
-| Fit report | Editor | Status shows scale and mean tempo after fitting | ✅ | ⬜ |
-| Play, pause, go to start | Editor + platform audio | Audio is the clock; Space toggles in the timeline; display timers never advance time | ✅ | ⬜ |
-| Playback rate | Platform audio | 0.5×, 0.75× and 1× without pitch change; pins and timing unchanged | ✅ | ⬜ |
-| Whole Counts Only | Editor | Pausing lands on a whole count; readouts show whole counts | ✅ | ⬜ |
-| Count readouts | Editor | “7 counts · Set 22 → 23” style readouts, one-based, capped at the move length | ✅ | ⬜ |
-| Output latency calibration | Platform audio | Per-user offset applied to the clock, not to the show | ✅ | ⬜ |
+| Fit report | Editor | Status shows scale and mean tempo after fitting | ✅ | 🟡 |
+| Play, pause, go to start | Editor + platform audio | Audio is the clock; Space toggles in the timeline; display timers never advance time | ✅ | 🟡 |
+| Playback rate | Platform audio | 0.5×, 0.75× and 1× without pitch change; pins and timing unchanged | ✅ | 🟡 |
+| Whole Counts Only | Editor | Pausing lands on a whole count; readouts show whole counts | ✅ | 🟡 |
+| Count readouts | Editor | “7 counts · Set 22 → 23” style readouts, one-based, capped at the move length | ✅ | 🟡 |
+| Output latency calibration | Platform audio | Per-user offset applied to the clock, not to the show (Windows: the offset is read from settings; there is no calibration UI on either platform yet) | ✅ | 🟡 |
 | Smooth playback | UI | 350 × 150 fixture and a `drill1`-class show at 60 Hz with labels; see PERFORMANCE.md | ✅ | ⬜ |
 
 ## Project settings, analysis, import and export
 
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
-| Project Settings | Core + Editor + UI | Counting mode, field preset cards, custom length and width with the resulting step size; Apply is one undoable change | ✅ | ⬜ |
+| Project Settings | Core + Editor + UI | Counting mode, field preset cards, custom length and width with the resulting step size; Apply is one undoable change | ✅ | 🟡 |
 | Warnings analysis | Core | Stride, zero-count jumps, close passes, field bounds and missing positions; identical lists on both platforms for the same file | ✅ | ⬜ |
-| Coordinate PDF export | Core + UI | Export sheet with preview, rounding, set charts, private names toggle; writes the PDF | ✅ | ⬜ |
-| `.3du` import | Core + UI | Import dialog (location, approximations, page map, mirroring, steps per unit, optional MusicXML count track and recording) runs the bundled converter with progress and Cancel | ✅ | ⬜ |
-| Import report | Editor + UI | Plain-language notes; realignment of the guessed audio offset with Try Again | ✅ | ⬜ |
+| Coordinate PDF export | Core + UI | Export sheet with preview, rounding, set charts, private names toggle; writes the PDF | ✅ | 🟡 |
+| `.3du` import | Core + UI | Import dialog (location, approximations, page map, mirroring, steps per unit, optional MusicXML count track and recording) runs the bundled converter with progress and Cancel | ✅ | 🟡 |
+| Import report | Editor + UI | Plain-language notes; realignment of the guessed audio offset with Try Again | ✅ | 🟡 |
 
 ## Accessibility
 
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
-| Screen reader | UI | VoiceOver / Narrator read toolbar, panels, dialogs and canvas performers (name, position, selection) | ✅ | ⬜ |
-| Keyboard only | UI | Every command reachable from menus or shortcuts; visible focus; dialogs have default and cancel keys | ✅ | ⬜ |
-| Announcements | Editor + UI | Errors and important status changes are announced | ✅ | ⬜ |
-| Reduced motion and transparency | UI | Animations and translucency drop out when the system asks | ✅ | ⬜ |
-| High contrast | UI | Windows contrast themes switch to a high-contrast token set | — | ⬜ |
-| Warnings not color-only | Core + UI | Icon, text and dashed pattern accompany color | ✅ | ⬜ |
+| Screen reader | UI | VoiceOver / Narrator read toolbar, panels, dialogs and canvas performers (name, position, selection) (Windows: canvas performers are children of the canvas element; a spoken Narrator pass is manual) | ✅ | 🟡 |
+| Keyboard only | UI | Every command reachable from menus or shortcuts; visible focus; dialogs have default and cancel keys | ✅ | 🟡 |
+| Announcements | Editor + UI | Errors and important status changes are announced | ✅ | 🟡 |
+| Reduced motion and transparency | UI | Animations and translucency drop out when the system asks (Windows draws no translucent materials, so only animations change) | ✅ | 🟡 |
+| High contrast | UI | Windows contrast themes switch to a high-contrast token set (Windows: panels, controls and dialogs; the field canvas keeps its own palette) | — | 🟡 |
+| Warnings not color-only | Core + UI | Icon, text and dashed pattern accompany color | ✅ | 🟡 |
 
 ## Keyboard shortcuts
 

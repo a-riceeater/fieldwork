@@ -1,5 +1,56 @@
 # Progress log
 
+## 2026-12-06: Windows media, timeline, import and export (W5, first pass)
+
+Windows now plays, aligns, imports and exports a show the way the Mac app does
+([WINDOWS_PLAN.md](WINDOWS_PLAN.md) §W5). Still on the `w1-shared-editor` branch.
+
+### Completed behavior
+
+- Audio: `HostTransport` in `FieldworkEditor` lets the frontend's output drive the editor clock
+  (one segment per play, seek or rate change; falls back to the editor's own clock). The Windows
+  `AudioPlayer` plays through WASAPI at the device rate, at 0.5× and 0.75× through the Swift WSOLA
+  stretcher (`fw_stretcher_*`), and reports the presented position minus the user's calibration.
+  MP3 is decoded from memory by Media Foundation with the LAME gapless trim; the core keeps
+  decoding WAV.
+- Timeline: anchor pins drag to a new time and are removed from their context menu.
+- Project Settings: the apply rules moved from the Mac sheet into the shared editor
+  (`applyProjectSettings`, one undoable change); a Windows dialog with counting, field preset
+  cards and a custom size.
+- Export: `fw_editor_coordinate_pdf` (rounding, set charts, private names, the selection); the
+  Windows sheet previews the pages through `Windows.Data.Pdf` on a WARP device and saves the PDF.
+- `.3du` import: the Import Drill rules, the converter pipeline and the report's plain-language
+  wording moved from the Mac view code into `DrillConvert` (`DrillImportChoices`,
+  `DrillImporter`, `ImportReport`); the bridge runs imports with progress, Cancel and
+  realignment (`fw_import_*`). On Windows, File › Open accepts `.3du`, the Import Drill window
+  converts with the bundled converter, the show opens with its recording aligned, and the import
+  report offers Try This Guess / Try Again.
+- Accessibility: the canvas summary moved into the shared editor; Narrator reads each placed
+  performer as a child of the canvas (`fw_canvas_accessibility`); editor errors are announced
+  (`fw_editor_announcements`); Windows contrast themes switch the tokens to the theme's system
+  colors and the animation setting removes animations (`SystemPreferences`).
+- Scripted runs: `--action`, `--audio`, `--wait`, `--import`, `--import-to`, `--import-choice`,
+  `--high-contrast`, `--reduce-motion` and `--accessibility-tree FILE`.
+
+### Commands actually run
+
+- `swift test` in `packages/FieldworkEditor` (19 tests), `packages/DrillBridge` (27 tests) and
+  `packages/DrillDocument --filter DrillConvertTests` (15 tests), 0 failures.
+- `scripts/build-windows.ps1`: build and `ctest` pass, including `mp3_gapless`.
+- Offscreen screenshots: Project Settings, the export sheet with 46 previewed pages, the Import
+  Drill window, an import of the converter's synthetic drill with a clean report, the same import
+  with a MusicXML count track and a recording (realignment offered), and the editor in a contrast
+  theme. The accessibility tree dump lists the canvas performers with positions and selection.
+
+### Not done
+
+- The W5 gate: the same show created, aligned, saved, reopened and exported on both platforms,
+  and the hands-on pass. The app was not driven on the desktop, so PARITY.md marks these rows 🟡.
+- The Mac app was not built here: `ProjectSettingsSheet`, the import dialog, report sheet and
+  canvas view now call the shared code and need a Mac build and test run.
+- Audio device changes, an output latency calibration UI, the field canvas in contrast themes,
+  smooth playback measurements.
+
 ## 2026-12-03: Windows main editor (W4, first pass)
 
 The Windows editor now edits a show the way the Mac app does: the canvas takes clicks, drags,

@@ -278,7 +278,7 @@ The Swift timing map is authoritative. The audio adapter only reports where the 
 | Requirement | Approach |
 |---|---|
 | Decoding WAV and MP3 | Media Foundation Source Reader to 32-bit float PCM (built into Windows, no extra runtime). `DrillMedia` keeps decoding WAV itself; MP3 goes through the adapter. |
-| Master clock | WASAPI shared mode; position from `IAudioClock::GetPosition` (with QPC correlation), minus `IAudioClient::GetStreamLatency`, plus the user's calibration offset |
+| Master clock | WASAPI shared mode; position from `IAudioClock::GetPosition` extrapolated with its QPC correlation, minus the user's calibration offset. `GetPosition` already reports the presented position, so `GetStreamLatency` is not subtracted again (the W0 probe and the W5 player both measure it this way). |
 | Seek and pre-roll | Restart rendering at a sample frame; negative times render silence first, as on the Mac |
 | Rate | WSOLA stretcher in Swift `DrillMedia` (`TimeStretcher`: 24 ms Hann frames, 12 ms hop, ±8 ms similarity search) feeding the render callback; rate never rewrites anchors |
 | Device changes | `IMMNotificationClient`; reopen the stream at the same audio time; report in the status bar |
@@ -286,9 +286,11 @@ The Swift timing map is authoritative. The audio adapter only reports where the 
 | Waveform peaks | Existing `WaveformPeaks` on a job, as on the Mac |
 
 **MP3 encoder delay.** Media Foundation does not trim the LAME/Xing gapless delay: a click at
-0 s decodes 15.3 ms late and the file is 28.8 ms long (W0). AVFoundation trims it, so W5 must
-read the LAME header and drop the encoder delay and padding, or Windows and Mac disagree by one
-frame at 60 Hz on the same show.
+0 s decodes 15.3 ms late and the file is 28.8 ms long (W0). AVFoundation trims it, so Windows
+reads the LAME header and drops the delay and padding (W5, `AudioDecoder::mp3Gapless`). Measured
+here, Media Foundation's output starts after the Info frame and 528 samples of the decoder delay,
+so the head trim is one frame plus the tagged delay plus 1 and the tail trim is the tagged padding
+minus 529. `mp3_gapless_test` checks a LAME click track lands on sample 0 at 44.1 and 48 kHz.
 
 Qt Multimedia was evaluated as an alternative. `QAudioSink::processedUSecs()` reports data
 consumed since start, not the presented position, and output latency is not exposed. Decoding
@@ -516,7 +518,7 @@ build, Direct3D 11). Commands are in [PROGRESS.md](PROGRESS.md).
 | High DPI | **Pass at fixed scales.** Screenshots at 100, 125, 150 and 200 % (`QT_SCALE_FACTOR`, `--crop`) are crisp; the atlas follows the device pixel ratio. Moving between monitors of different DPI is still a manual check. |
 | Deployment | **Pass, clean-PATH only.** `cmake --install` lays out `bin/` (exe, Qt through `qt_generate_deploy_qml_app_script`, Swift runtime, MSVC runtime), `plugins/`, `qml/` and `licenses/`: 57 files, 112 MB; the CPack ZIP is 43 MB. The extracted ZIP runs with only System32 on PATH. Largest files: `_FoundationICU.dll` 36.5 MB, Qt6Core 10 MB, `FieldworkCore.dll` 9.6 MB. A clean virtual machine run remains for W6. |
 | Licensing | **Pass.** Configure fails on a linked Qt module outside the allowlist; install fails on a deployed one (`cmake/CheckDeployedLicenses.cmake`, tested with an injected module) or on QML debugging plugins. Notices: LGPLv3, GPLv3, Qt SBOMs, Inter OFL, Swift and ICU licenses. |
-| Accessibility | **Partial.** The UI Automation tree (what Narrator reads) names the toolbar, every button, toggle and tab list, the panels, set and section lists, inspector groups and fields, splitters, the timeline and the status bar. The canvas is one named element with the set, performer and selection counts; performers as accessible children come with the `CanvasScene` interface in W4. A spoken Narrator pass is manual. |
+| Accessibility | **Partial.** The UI Automation tree (what Narrator reads) names the toolbar, every button, toggle and tab list, the panels, set and section lists, inspector groups and fields, splitters, the timeline and the status bar. The canvas reads the shared summary and has each placed performer as a child with its section, name, position in words and selection (W5, `CanvasAccessibility`); `--accessibility-tree FILE` writes the tree from inside the app. A spoken Narrator pass is manual. |
 | Visual prototype | **Pass for review.** Toolbar, navigator, canvas with its tool cluster, inspector, timeline panel and status bar in the §12 style with Inter, in light and dark, at the Mac's panel sizes (220, 260, 180, 22). |
 
 Findings that change later phases:
@@ -589,6 +591,22 @@ Open: the Mac `FieldCanvasView` still uses its own input code and should move on
 Timeline, waveform, transport and rates, anchors and alignment, tempo conflicts, project
 settings, `.3du` import and report, export sheet with PDF preview, coach marks, accessibility.
 Gate: the same show is created, aligned, saved, reopened and exported on both platforms.
+
+#### W5 status (2026-12-06)
+
+Built: the WASAPI player as the editor's clock (`HostTransport`: the frontend reports heard
+seconds per play segment), rates through the Swift WSOLA stretcher, MP3 through Media Foundation
+with the gapless trim, waveform and anchor dragging and removal in the timeline, Project Settings
+(rules moved into the shared editor), the coordinate export sheet with a `Windows.Data.Pdf`
+preview drawn on a WARP device (the default GPU path crashed an AMD driver at exit), `.3du`
+import through the shared `DrillImporter` (choices, pipeline and report wording moved out of the
+Mac view code into `DrillConvert`) with the import report and realignment, contrast themes and
+the animation setting, canvas performers as accessible children and announcements. The
+converter is copied beside `Fieldwork.exe` from `build/converter/`.
+
+Open: the gate (the same show created, aligned, saved, reopened and exported on both
+platforms) and the hands-on pass; audio device changes (`IMMNotificationClient`); an output
+latency calibration UI; the field canvas in contrast themes; the Mac build of the moved code.
 
 ### W6 — Performance, parity and distribution
 
