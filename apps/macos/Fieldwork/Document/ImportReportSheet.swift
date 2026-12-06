@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import DrillConvert
 
 /// Shown once over a newly imported drill: what was saved, what is worth
 /// checking and what changed, in plain language. The converter's own wording
@@ -156,7 +157,7 @@ struct ImportReportSheet: View {
             case .idle:
                 VStack(alignment: .leading, spacing: 6) {
                     if let hits = report.alignmentHits {
-                        Text(matchQuality(hits))
+                        Text(DrillImporter.matchQuality(hits))
                             .font(.system(size: 11, weight: .medium)).foregroundStyle(Color.fwWarning)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -198,18 +199,6 @@ struct ImportReportSheet: View {
                 .padding(.top, 4)
             }
         }
-    }
-
-    /// "Only 31% of beats landed on a sound in the recording, about what chance gives (28%)."
-    private func matchQuality(_ hits: (rate: Double, chance: Double)) -> String {
-        let rate = hits.rate.formatted(.percent.precision(.fractionLength(0)))
-        let chance = hits.chance.formatted(.percent.precision(.fractionLength(0)))
-        let margin = hits.rate - hits.chance
-        if margin >= 0.2 {
-            // Beats hit well, but other offsets nearby fit almost as well.
-            return "\(rate) of beats landed on a sound in the recording (chance gives \(chance)), but nearby offsets fit almost as well. Treat this guess with care."
-        }
-        return "Only \(rate) of beats landed on a sound in the recording, \(margin < 0.1 ? "about what" : "not much better than what") chance gives (\(chance)). Treat this guess with care."
     }
 
     private func apply(_ offset: Double, with realignment: ImportReport.Realignment) {

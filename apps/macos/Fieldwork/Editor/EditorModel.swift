@@ -6,6 +6,7 @@ import DrillCore
 import DrillDocument
 import DrillMedia
 import DrillExport
+import DrillConvert
 import FieldworkTour
 import FieldworkEditor
 

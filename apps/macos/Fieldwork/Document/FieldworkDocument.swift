@@ -2,6 +2,7 @@ import AppKit
 import DrillTiming
 import DrillCore
 import DrillDocument
+import DrillConvert
 import FieldworkEditor
 
 /// NSDocument integration. NSDocument is the only writer of `.fieldwork`

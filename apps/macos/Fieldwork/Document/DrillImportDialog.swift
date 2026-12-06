@@ -44,41 +44,28 @@ final class DrillImportModel: ObservableObject {
     var name: String { source.deletingPathExtension().lastPathComponent }
     var isConverting: Bool { progress != nil }
 
+    /// The choices as the shared importer reads them.
+    var choices: DrillImportChoices {
+        var c = DrillImportChoices()
+        c.showDestination = showDestination
+        c.allowApproximations = allowApproximations
+        c.pageMap = pageMap
+        c.flipX = flipX
+        c.flipY = flipY
+        c.stepsPerUnit = stepsPerUnit
+        c.exportMusicXML = exportMusicXML
+        c.musicXMLDestination = musicXMLDestination
+        c.audio = audio
+        c.audioOffset = audioOffset
+        c.followAudio = followAudio
+        c.clickCheck = clickCheck
+        c.clickCheckDestination = clickCheckDestination
+        return c
+    }
+
     /// The first thing still missing before Convert can run, if any.
-    var missing: String? {
-        if showDestination == nil { return "Choose where to save the show." }
-        if !stepsPerUnit.trimmingCharacters(in: .whitespaces).isEmpty && Self.number(stepsPerUnit).map({ $0 > 0 }) != true {
-            return "Steps per unit must be a number greater than 0."
-        }
-        guard exportMusicXML else { return nil }
-        if musicXMLDestination == nil { return "Choose where to save the MusicXML file." }
-        if !audioOffset.trimmingCharacters(in: .whitespaces).isEmpty && Self.number(audioOffset) == nil {
-            return "The audio offset must be a number of seconds."
-        }
-        if (followAudio || clickCheck) && audio == nil { return "Choose the recording (.wav)." }
-        if clickCheck && clickCheckDestination == nil { return "Choose where to save the click check." }
-        return nil
-    }
-
-    var options: ConverterOptions {
-        var options = ConverterOptions()
-        options.allowApproximations = allowApproximations
-        options.pageMap = pageMap
-        options.flipX = flipX
-        options.flipY = flipY
-        options.stepsPerUnit = Self.number(stepsPerUnit)
-        options.audio = audio
-        options.audioOffset = Self.number(audioOffset)
-        options.followAudio = followAudio && audio != nil
-        options.clickCheck = clickCheck && audio != nil
-        return options
-    }
-
-    /// Accepts "1.6" and "1,6"; empty means "not given".
-    static func number(_ text: String) -> Double? {
-        let trimmed = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
-        return Double(trimmed).flatMap { $0.isFinite ? $0 : nil }
-    }
+    var missing: String? { choices.missing }
+    var options: ConverterOptions { choices.options }
 
     // MARK: Choosing files
 
@@ -124,44 +111,15 @@ final class DrillImportModel: ObservableObject {
             return
         }
         error = nil
-        let options = self.options
-        let musicXML = exportMusicXML ? musicXMLDestination : nil
-        let click = options.clickCheck ? clickCheckDestination : nil
+        let choices = self.choices
+        progress = "Converting the drill…"
         task = Task { [source] in
             do {
-                let service = ThreeDUConverterService()
-                progress = "Converting the drill…"
-                let show = try await service.convert(source, to: .fieldwork, options: options)
-                var score: ConverterResult?
-                if musicXML != nil {
-                    progress = options.audio == nil ? "Writing the MusicXML count track…" : "Aligning the count track with the recording…"
-                    score = try await service.convert(source, to: .musicxml, options: options)
-                }
-                progress = "Saving…"
-                var saved: [ImportReport.SavedFile] = []
-                try Self.write(show.data, to: showDestination)
-                if let musicXML, let score {
-                    try Self.write(score.data, to: musicXML)
-                    saved.append(.init(role: "Count track", name: musicXML.lastPathComponent))
-                }
-                if let click, let wav = score?.clickCheck {
-                    try Self.write(wav, to: click)
-                    saved.append(.init(role: "Click check", name: click.lastPathComponent))
+                let result = try await DrillImporter.convert(source, choices: choices) { step in
+                    Task { @MainActor in if self.progress != nil { self.progress = step } }
                 }
                 progress = nil
-                let warnings = show.warnings + (score?.warnings ?? [])
-                // The recording chosen for the count track also becomes the show's audio,
-                // and the count track can be aligned again from the report.
-                let recording = musicXML == nil ? nil : options.audio
-                if let recording { saved.append(.init(role: "Recording, added to the show", name: recording.lastPathComponent)) }
-                let realignment = musicXML.flatMap { url in
-                    recording == nil ? nil : ImportReport.Realignment(source: source, options: options, musicXML: url, clickCheck: click)
-                }
-                var report = ImportReport(sourceName: source.lastPathComponent, savedFiles: saved, diagnostics: warnings, realignment: realignment)
-                report.recording = recording
-                report.recordingOffset = score.flatMap { DrillImport.audioOffset(inMusicXML: $0.data) }
-                report.alignmentHits = score.flatMap { DrillImport.alignmentHits(inMusicXML: $0.data) }
-                finished?(showDestination, report)
+                finished?(result.show, result.report)
             } catch ConverterError.cancelled {
                 progress = nil
             } catch {
@@ -176,13 +134,6 @@ final class DrillImportModel: ObservableObject {
         task = nil
     }
 
-    static func write(_ data: Data, to url: URL) throws {
-        do { try data.write(to: url, options: .atomic) } catch {
-            throw NSError(domain: "org.fieldwork", code: 20, userInfo: [
-                NSLocalizedDescriptionKey: "“\(url.lastPathComponent)” could not be saved: \(error.localizedDescription)",
-            ])
-        }
-    }
 }
 
 /// Options for importing a `.3du` drill, shown before anything is converted.
