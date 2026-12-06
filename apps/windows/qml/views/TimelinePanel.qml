@@ -158,7 +158,20 @@ FwPanel {
             bridge: panel.bridge
             dark: Theme.dark
             Accessible.role: Accessible.Slider
-            Accessible.name: "Timeline, " + panel.bridge.sets.length + " sets. Click to move the playhead."
+            Accessible.name: "Timeline, " + panel.bridge.sets.length + " sets, " + panel.bridge.audioPins
+                             + (panel.bridge.audioPins === 1 ? " audio pin" : " audio pins") + ". Click to move the playhead; drag a pin to move it."
+            onAnchorMenuRequested: (index, label, x, y) => {
+                anchorMenu.anchor = index
+                anchorMenu.entries = [{ text: "Remove Anchor " + label, value: "remove", enabled: panel.bridge.editable }]
+                anchorMenu.x = x
+                anchorMenu.y = y
+                anchorMenu.open()
+            }
+            FwMenu {
+                id: anchorMenu
+                property int anchor: -1
+                onPicked: value => { if (value === "remove") panel.bridge.intent({ type: "removeAnchor", anchor: anchorMenu.anchor }) }
+            }
 
             // Without audio, the waveform lane says what's missing and the two ways forward.
             RowLayout {

@@ -84,7 +84,7 @@ void upload(QSGGeometryNode *node, const std::vector<Vertex> &vertices) {
 
 TimelineItem::TimelineItem(QQuickItem *parent) : QQuickItem(parent) {
     setFlag(ItemHasContents);
-    setAcceptedMouseButtons(Qt::LeftButton);
+    setAcceptedMouseButtons(Qt::LeftButton | Qt::RightButton);
     setClip(true);
 }
 
@@ -339,8 +339,10 @@ void TimelineItem::buildContent() {
     }
 
     // Audio pins: a line through the waveform, a dot and its musical position.
-    for (const auto &a : bridge_->anchors()) {
-        const double px = x(a.seconds);
+    const auto &pins = bridge_->anchors();
+    for (size_t i = 0; i < pins.size(); ++i) {
+        const auto &a = pins[i];
+        const double px = x(int(i) == draggingAnchor_ ? dragAnchorTime_ : a.seconds);
         if (px < -60 || px > w + 8) continue;
         addLine(strokes_, {px, wave.top()}, {px, anchors.bottom() - 4}, p.accent, 1.5f);
         addSymbol({px, anchors.top() + 9}, 0, 5, p.accent);
@@ -472,10 +474,36 @@ QSGNode *TimelineItem::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
     return root;
 }
 
+int TimelineItem::anchorAt(double px) const {
+    int best = -1;
+    double bestDistance = 8;
+    const auto &pins = bridge_->anchors();
+    for (size_t i = 0; i < pins.size(); ++i) {
+        const double d = std::abs(x(pins[i].seconds) - px);
+        if (d < bestDistance) bestDistance = d, best = int(i);
+    }
+    return best;
+}
+
 void TimelineItem::mousePressEvent(QMouseEvent *event) {
     if (!bridge_) return;
     const QPointF p = event->position();
     const QRectF wave = waveformRect();
+    const bool menu = event->button() == Qt::RightButton || (event->modifiers() & Qt::ControlModifier);
+    if (p.y() >= wave.bottom() && p.y() < wave.bottom() + anchorsLane) {
+        // The anchors lane: drag a pin, or open its menu.
+        const int hit = anchorAt(p.x());
+        if (hit >= 0) {
+            if (menu) {
+                emit anchorMenuRequested(hit, bridge_->anchors()[size_t(hit)].label, p.x(), p.y());
+            } else if (bridge_->editable()) {
+                draggingAnchor_ = hit;
+                dragAnchorTime_ = bridge_->anchors()[size_t(hit)].seconds;
+            }
+        }
+        return;
+    }
+    if (event->button() != Qt::LeftButton) return;
     if (p.y() >= wave.bottom() + anchorsLane) {
         // The sets lane selects the nearest set within 10 px.
         const auto list = bridge_->sets();
@@ -493,11 +521,26 @@ void TimelineItem::mousePressEvent(QMouseEvent *event) {
 }
 
 void TimelineItem::mouseMoveEvent(QMouseEvent *event) {
-    if (bridge_ && scrubbing_) bridge_->seekSeconds(time(event->position().x()));
+    if (!bridge_) return;
+    if (draggingAnchor_ >= 0) {
+        dragAnchorTime_ = std::max(0.0, time(event->position().x()));
+        invalidateContent();
+    } else if (scrubbing_) {
+        bridge_->seekSeconds(time(event->position().x()));
+    }
 }
 
 void TimelineItem::mouseReleaseEvent(QMouseEvent *) {
     scrubbing_ = false;
+    if (draggingAnchor_ < 0 || !bridge_) return;
+    const int index = draggingAnchor_;
+    draggingAnchor_ = -1;
+    const auto &pins = bridge_->anchors();
+    // One undoable move on release; a contradiction becomes the timing conflict prompt.
+    if (size_t(index) < pins.size() && std::abs(pins[size_t(index)].seconds - dragAnchorTime_) > 1e-4)
+        bridge_->intent({{QStringLiteral("type"), QStringLiteral("moveAnchor")}, {QStringLiteral("anchor"), index},
+                         {QStringLiteral("seconds"), dragAnchorTime_}});
+    invalidateContent();
 }
 
 void TimelineItem::wheelEvent(QWheelEvent *event) {

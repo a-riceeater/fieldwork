@@ -43,6 +43,8 @@ signals:
     void bridgeChanged();
     void darkChanged();
     void statsChanged();
+    /// Right-click (or Ctrl-click) on a pin: QML shows its menu at (x, y).
+    void anchorMenuRequested(int index, const QString &label, qreal x, qreal y);
 
 protected:
     void updatePolish() override;
@@ -75,6 +77,9 @@ private:
     double playheadX_ = 0;
     double visibleStart_ = -1, secondsPerPoint_ = 0.05;
     bool scrubbing_ = false;
+    int anchorAt(double px) const;
+    int draggingAnchor_ = -1;
+    double dragAnchorTime_ = 0;
 
     std::vector<QSGGeometry::ColoredPoint2D> fills_, overlay_;
     std::vector<StrokeVertex> strokes_;
