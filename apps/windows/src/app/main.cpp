@@ -16,6 +16,7 @@
 //                             process has no reliable stdout)
 
 #include "AppController.hpp"
+#include "AudioDecoder.hpp"
 #include "fw/core.hpp"
 #include "models/EditorBridge.hpp"
 
@@ -61,6 +62,12 @@ int main(int argc, char *argv[]) {
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("Fieldwork"));
     QGuiApplication::setOrganizationName(QStringLiteral("Fieldwork"));
+    // Media Foundation decodes MP3 imports and every show's audio for playback.
+    std::unique_ptr<fw::audio::MediaFoundation> mediaFoundation;
+    try {
+        mediaFoundation = std::make_unique<fw::audio::MediaFoundation>();
+    } catch (const std::exception &) {
+    }
     // Settings live in %APPDATA%\Fieldwork\Fieldwork.ini (docs/WINDOWS_PLAN.md §10). FIELDWORK_PROFILE
     // points settings and crash recovery elsewhere, for automated runs.
     QSettings::setDefaultFormat(QSettings::IniFormat);

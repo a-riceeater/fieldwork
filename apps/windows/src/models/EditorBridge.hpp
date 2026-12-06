@@ -15,8 +15,13 @@
 #include <QJsonObject>
 #include <QtQml/qqmlregistration.h>
 
+#include <memory>
 #include <optional>
 #include <vector>
+
+namespace fw::audio {
+class AudioPlayer;
+}
 
 namespace fw::models {
 
@@ -98,6 +103,7 @@ class EditorBridge : public QObject {
 
 public:
     explicit EditorBridge(fw::Editor editor, QObject *parent = nullptr);
+    ~EditorBridge() override;
 
     /// The editor, for the document controller (encoding for save).
     fw::Editor &editor() { return editor_; }
@@ -220,6 +226,12 @@ private:
 
     void reloadAll();
     void readCanvasView(uint32_t changes);
+    /// Follows the editor's transport: reloads the audio when its generation changes and starts or
+    /// stops the player when the segment changes.
+    void syncAudio();
+    void decodeAudio(int64_t generation, bool needsDecode);
+    /// Shows and announces a failure through the editor's status.
+    void report(const QString &message);
 
     fw::Editor editor_;
     QString readOnlyReason_, recoveredBanner_;
@@ -253,6 +265,14 @@ private:
     QSizeF canvasSize_;
     std::vector<std::byte> overlay_;
     bool overlayDirty_ = true;
+
+    std::unique_ptr<audio::AudioPlayer> player_;
+    bool playerOpened_ = false;
+    int64_t audioGeneration_ = -1;
+    uint64_t segment_ = 0;
+    bool syncingAudio_ = false;
+    /// Per-user output latency calibration in seconds (the Mac's FieldworkOutputLatencyCalibration).
+    double calibration_ = 0;
 
     std::vector<std::byte> storage_;
     std::vector<std::byte> slots_[2];

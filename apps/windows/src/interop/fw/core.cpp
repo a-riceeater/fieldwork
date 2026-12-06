@@ -283,6 +283,47 @@ std::vector<float> Editor::waveform(int32_t buckets) {
     return values;
 }
 
+fw_transport_state Editor::transport() const {
+    fw_transport_state state{};
+    check(fw_editor_transport(handle_, &state));
+    return state;
+}
+
+void Editor::clock(uint64_t serial, double heardSeconds) const { check(fw_editor_clock(handle_, serial, heardSeconds)); }
+
+std::vector<std::byte> Editor::audio(int64_t *generation) const {
+    Buffer result;
+    int64_t current = 0;
+    check(fw_editor_audio(handle_, &current, result.data_out(), result.length_out()));
+    if (generation) *generation = current;
+    const auto bytes = result.bytes();
+    return {bytes.begin(), bytes.end()};
+}
+
+uint32_t Editor::audioDecoded(int64_t generation, std::span<const float> mono, double sampleRate, int32_t channels) {
+    uint32_t changes = 0;
+    check(fw_editor_audio_decoded(handle_, generation, mono.data(), static_cast<int64_t>(mono.size()), sampleRate, channels, &changes));
+    return changes;
+}
+
+uint32_t Editor::audioFailed(int64_t generation, std::string_view message) {
+    uint32_t changes = 0;
+    check(fw_editor_audio_failed(handle_, generation, utf8(message), static_cast<int64_t>(message.size()), &changes));
+    return changes;
+}
+
+IntentResult Editor::importDecodedAudio(std::span<const std::byte> audio, std::string_view filename, double sampleRate, int64_t frames,
+                                        int32_t channels) {
+    IntentResult out;
+    Buffer result;
+    check(fw_editor_import_decoded_audio(handle_, raw(audio), static_cast<int64_t>(audio.size()), utf8(filename),
+                                         static_cast<int64_t>(filename.size()), sampleRate, frames, channels, &out.changes,
+                                         result.data_out(), result.length_out()),
+          &result);
+    out.json = result.str();
+    return out;
+}
+
 FrameView Editor::frame(uint32_t timeMode, double time, std::vector<std::byte> &storage) {
     int64_t size = 0;
     auto status = fw_canvas_frame(handle_, timeMode, time, storage.data(), static_cast<int64_t>(storage.size()), &size);

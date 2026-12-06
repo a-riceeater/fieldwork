@@ -1,5 +1,10 @@
 #include "EditorBridge.hpp"
 
+#include "AudioDecoder.hpp"
+#include "AudioPlayer.hpp"
+
+#include <objbase.h>
+
 #include <QCoreApplication>
 #include <QFile>
 #include <QJsonArray>
@@ -27,13 +32,24 @@ QString preferencesKey() { return QStringLiteral("editor/preferences"); }
 
 } // namespace
 
-EditorBridge::EditorBridge(fw::Editor editor, QObject *parent) : QObject(parent), editor_(std::move(editor)) { reloadAll(); }
+EditorBridge::EditorBridge(fw::Editor editor, QObject *parent) : QObject(parent), editor_(std::move(editor)) {
+    calibration_ = QSettings().value(QStringLiteral("FieldworkOutputLatencyCalibration"), 0.0).toDouble();
+    reloadAll();
+    syncAudio();
+}
+
+EditorBridge::~EditorBridge() = default;
 
 void EditorBridge::reset(fw::Editor editor) {
     editor_ = std::move(editor);
     waveformLoaded_ = false;
     waveform_.clear();
+    // A new editor counts its audio generations from the start again.
+    if (player_) player_->unload();
+    audioGeneration_ = -1;
+    segment_ = 0;
     reloadAll();
+    syncAudio();
     invalidateFrame();
     // The new editor starts unsized and fitted: give it the canvas size it replaces.
     view_ = {};
@@ -96,7 +112,89 @@ void EditorBridge::apply(uint32_t changes) {
     if (changes & ~uint32_t(FW_CHANGED_STATUS | FW_CHANGED_ALERT | FW_CHANGED_TOUR | FW_CHANGED_CANVAS_VIEW | FW_CHANGED_OVERLAY | FW_CHANGED_CURSOR))
         invalidateFrame();
     if (changes & FW_CHANGED_JOB) runJobs();
+    if (changes & ~canvasOnly) syncAudio();
 }
+
+void EditorBridge::syncAudio() {
+    if (syncingAudio_) return;
+    syncingAudio_ = true;
+    fw_transport_state t{};
+    try {
+        t = editor_.transport();
+    } catch (const fw::Error &) {
+        syncingAudio_ = false;
+        return;
+    }
+    if (t.audio_generation != audioGeneration_) {
+        audioGeneration_ = t.audio_generation;
+        if (player_) player_->unload();
+        decodeAudio(t.audio_generation, t.needs_decode != 0);
+    }
+    if (t.serial != segment_) {
+        segment_ = t.serial;
+        if (player_ && player_->hasAudio()) {
+            if (t.playing) player_->play(t.origin_seconds, t.rate);
+            else player_->stop();
+        }
+    }
+    syncingAudio_ = false;
+}
+
+void EditorBridge::decodeAudio(int64_t generation, bool needsDecode) {
+    std::vector<std::byte> bytes;
+    try {
+        bytes = editor_.audio(nullptr);
+    } catch (const fw::Error &) {
+        return;
+    }
+    if (bytes.empty()) return;
+    if (!playerOpened_) {
+        playerOpened_ = true;
+        auto player = std::make_unique<audio::AudioPlayer>();
+        std::string error;
+        if (player->open(&error)) player_ = std::move(player);
+    }
+    // Decode at the device's rate so the stream needs no conversion; 48 kHz stereo without one.
+    const uint32_t rate = player_ ? player_->sampleRate() : 48000, channels = player_ ? player_->channels() : 2;
+    auto data = std::make_shared<std::vector<std::byte>>(std::move(bytes));
+    QPointer<EditorBridge> self(this);
+    QThreadPool::globalInstance()->start([self, data, generation, needsDecode, rate, channels] {
+        CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+        auto decoded = std::make_shared<audio::DecodedAudio>();
+        QString error;
+        try {
+            *decoded = audio::decodeMemory(*data, rate, channels);
+        } catch (const std::exception &e) {
+            error = QString::fromUtf8(e.what());
+        }
+        CoUninitialize();
+        QMetaObject::invokeMethod(qApp, [self, decoded, generation, needsDecode, error] {
+            if (!self || generation != self->audioGeneration_) return;
+            try {
+                if (!error.isEmpty()) {
+                    const auto message = QStringLiteral("This audio could not be decoded for playback. It may be damaged or in a format Windows cannot read.");
+                    self->apply(self->editor_.audioFailed(generation, message.toStdString()));
+                    return;
+                }
+                if (needsDecode) {
+                    const auto mono = audio::monoMix(*decoded);
+                    self->apply(self->editor_.audioDecoded(generation, mono, decoded->sampleRate, int32_t(decoded->nativeChannels)));
+                }
+            } catch (const fw::Error &) {
+                return;
+            }
+            if (!self->player_) {
+                self->apply(self->editor_.audioFailed(generation, "No audio output device: playback runs silently."));
+                return;
+            }
+            self->player_->load(std::move(decoded->samples));
+            // Already playing: start a segment at the playhead so the music joins in.
+            if (self->playing_) self->intent({{"type", "seek"}, {"seconds", self->seconds_}});
+        }, Qt::QueuedConnection);
+    });
+}
+
+void EditorBridge::report(const QString &message) { intent({{"type", "report"}, {"message", message}}); }
 
 void EditorBridge::reloadEditorState(const QJsonObject &state) {
     toolbar_ = state.value("toolbar").toObject().toVariantMap();
@@ -164,17 +262,34 @@ bool EditorBridge::intent(const QVariantMap &intent) {
 void EditorBridge::importAudio(const QUrl &url) {
     QFile file(url.toLocalFile());
     if (!file.open(QIODevice::ReadOnly)) {
-        statusMessage_ = QStringLiteral("Could not read %1").arg(url.fileName());
-        emit editorStateChanged();
+        report(QStringLiteral("%1 could not be read: %2").arg(url.fileName(), file.errorString()));
         return;
     }
     const QByteArray bytes = file.readAll();
     const QByteArray name = url.fileName().toUtf8();
+    const auto span = std::as_bytes(std::span(bytes.constData(), size_t(bytes.size())));
+    const std::string_view filename(name.constData(), size_t(name.size()));
+    const bool wav = bytes.startsWith("RIFF") && bytes.mid(8, 4) == "WAVE";
     try {
-        apply(editor_.importAudio(std::as_bytes(std::span(bytes.constData(), size_t(bytes.size()))), std::string_view(name.constData(), size_t(name.size())))
-                  .changes);
-    } catch (const fw::Error &) {
-        apply(FW_CHANGED_STATUS | FW_CHANGED_ALERT);
+        if (wav) {
+            apply(editor_.importAudio(span, filename).changes);
+            return;
+        }
+        // MP3 and anything else: Media Foundation finds the format; the core keeps the file as is.
+        audio::DecodedAudio decoded;
+        try {
+            decoded = audio::decodeMemory(span);
+        } catch (const std::exception &) {
+            report(QStringLiteral("%1 could not be decoded. Choose a WAV or MP3 file.").arg(url.fileName()));
+            return;
+        }
+        if (decoded.frames() == 0) {
+            report(QStringLiteral("%1 has no audio in it.").arg(url.fileName()));
+            return;
+        }
+        apply(editor_.importDecodedAudio(span, filename, decoded.nativeSampleRate, int64_t(decoded.frames()), int32_t(decoded.nativeChannels)).changes);
+    } catch (const fw::Error &e) {
+        report(QString::fromUtf8(e.what()));
     }
 }
 
@@ -320,6 +435,8 @@ void EditorBridge::setPlaying(bool playing) {
 void EditorBridge::tick() {
     if (!playing_) return;
     try {
+        // The device clock is the playhead: report what has been heard before sampling.
+        if (player_ && player_->playing()) editor_.clock(segment_, player_->heardSeconds(calibration_));
         apply(editor_.tick());
     } catch (const fw::Error &) {
     }

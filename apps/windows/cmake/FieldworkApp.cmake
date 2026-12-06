@@ -11,6 +11,7 @@ qt_add_executable(Fieldwork WIN32
     src/app/AppController.cpp src/app/AppController.hpp
     src/app/DocumentController.cpp src/app/DocumentController.hpp
     src/app/FileAccess.cpp src/app/FileAccess.hpp
+    src/audio/AudioPlayer.cpp src/audio/AudioPlayer.hpp
     src/models/EditorBridge.cpp src/models/EditorBridge.hpp
     src/rendering/CanvasOverlay.cpp src/rendering/CanvasOverlay.hpp
     src/rendering/FieldCanvasItem.cpp src/rendering/FieldCanvasItem.hpp
@@ -19,7 +20,7 @@ qt_add_executable(Fieldwork WIN32
     src/rendering/TimelineItem.cpp src/rendering/TimelineItem.hpp)
 # The generated QML type registrations include headers by file name.
 target_include_directories(Fieldwork PRIVATE src src/app src/models src/rendering)
-target_link_libraries(Fieldwork PRIVATE fw_interop Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
+target_link_libraries(Fieldwork PRIVATE fw_interop fw_audio Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
 
 # QML files live in qml/ but load from the module root (loadFromModule("Fieldwork", "Main")).
 set(FW_QML_FILES

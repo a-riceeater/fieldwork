@@ -141,6 +141,17 @@ public:
     IntentResult importAudio(std::span<const std::byte> audio, std::string_view filename);
     std::vector<float> waveform(int32_t buckets);
 
+    /// The playback segment to play and the audio generation (see fw_transport_state).
+    fw_transport_state transport() const;
+    /// Source seconds heard since segment `serial` began.
+    void clock(uint64_t serial, double heardSeconds) const;
+    /// The movement's embedded audio file (empty when none); `generation` receives its generation.
+    std::vector<std::byte> audio(int64_t *generation) const;
+    uint32_t audioDecoded(int64_t generation, std::span<const float> mono, double sampleRate, int32_t channels);
+    uint32_t audioFailed(int64_t generation, std::string_view message);
+    IntentResult importDecodedAudio(std::span<const std::byte> audio, std::string_view filename, double sampleRate, int64_t frames,
+                                    int32_t channels);
+
     /// Writes a frame into `storage`, growing it when needed, and returns a view of it.
     FrameView frame(uint32_t timeMode, double time, std::vector<std::byte> &storage);
     /// Canvas input in view points (+y down); returns FW_CHANGED_* bits. `handled` is false for
