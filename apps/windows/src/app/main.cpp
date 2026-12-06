@@ -19,6 +19,7 @@
 #include "AudioDecoder.hpp"
 #include "fw/core.hpp"
 #include "models/EditorBridge.hpp"
+#include "platform/PdfRasterizer.hpp"
 
 #include <QCommandLineParser>
 #include <QElapsedTimer>
@@ -30,6 +31,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QTimer>
+#include <QUrl>
 
 #include <QDirIterator>
 #include <QFile>
@@ -91,8 +93,11 @@ int main(int argc, char *argv[]) {
     QCommandLineOption newShow("new-show", "Screenshot the New Show flow at STEP.", "STEP");
     QCommandLineOption intents("intent", "Send an editor intent (JSON) after opening; repeatable.", "JSON");
     QCommandLineOption canvasCommands("canvas-command", "Run a canvas command (fitSelection, zoomIn, ...) once shown; repeatable.", "NAME");
+    QCommandLineOption actions("action", "Run a menu action (projectSettings, exportCoordinates, ...) once shown; repeatable.", "NAME");
+    QCommandLineOption audioFile("audio", "Import an audio file into the opened show.", "FILE");
+    QCommandLineOption wait("wait", "Milliseconds before the screenshot (default 1500).", "MS");
     parser.addOptions({performers, sets, screenshot, benchmark, light, reportFile, style, labels, crop, openFile, size, welcome, newShow, intents,
-                       canvasCommands});
+                       canvasCommands, actions, audioFile, wait});
     parser.addPositionalArgument("file", "A .fieldwork show to open.", "[file]");
     parser.process(app);
     reportPath = parser.value(reportFile);
@@ -108,6 +113,7 @@ int main(int argc, char *argv[]) {
     // Windows close one at a time and the app decides when to quit (unsaved-changes prompts).
     QGuiApplication::setQuitOnLastWindowClosed(false);
     QQmlEngine engine;
+    engine.addImageProvider(QStringLiteral("pdf"), new fw::platform::PdfImageProvider);
     QObject::connect(&engine, &QQmlEngine::quit, &app, &QCoreApplication::quit);
     fw::app::AppController controller(&engine);
     if (parser.isSet(light)) controller.setSessionAppearance(1);
@@ -147,6 +153,7 @@ int main(int argc, char *argv[]) {
             bridge->intent({{"type", "fieldStyle"}, {"style", styles[std::clamp(parser.value(style).toInt(), 0, 3)]}});
         }
         if (parser.isSet(labels)) bridge->intent({{"type", "preference"}, {"key", "alwaysShowLabels"}, {"value", true}});
+        if (parser.isSet(audioFile)) bridge->importAudio(QUrl::fromLocalFile(parser.value(audioFile)));
         for (const QString &json : parser.values(intents)) {
             const auto intent = QJsonDocument::fromJson(json.toUtf8()).object().toVariantMap();
             if (intent.isEmpty() || !bridge->intent(intent)) report(QStringLiteral("intent rejected: ") + json);
@@ -173,11 +180,18 @@ int main(int argc, char *argv[]) {
             for (const QString &name : names) bridge->canvasCommand(name);
         });
     }
+    if (parser.isSet(actions)) {
+        const QStringList names = parser.values(actions);
+        QTimer::singleShot(800, window, [window, names] {
+            for (const QString &name : names) QMetaObject::invokeMethod(window, "run", Q_ARG(QVariant, QVariant(name)));
+        });
+    }
     if (parser.isSet(screenshot)) {
         const QString file = parser.value(screenshot);
         const QStringList r = parser.value(crop).split(QLatin1Char(','));
         const QRect cropRect = r.size() == 4 ? QRect(r[0].toInt(), r[1].toInt(), r[2].toInt(), r[3].toInt()) : QRect();
-        QTimer::singleShot(1500, window, [window, file, cropRect] {
+        const int delay = parser.isSet(wait) ? parser.value(wait).toInt() : 1500;
+        QTimer::singleShot(delay, window, [window, file, cropRect] {
             QImage image = window->grabWindow();
             if (cropRect.isValid()) image = image.copy(cropRect);
             image.save(file);

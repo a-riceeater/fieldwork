@@ -88,7 +88,10 @@ Window {
             { text: "Save As…", value: "saveAs", shortcut: "Ctrl+Shift+S" },
             { text: "Revert to Saved", value: "revert", enabled: document.canRevert },
             { separator: true },
+            { text: "Project Settings…", value: "projectSettings", shortcut: "Ctrl+Alt+," },
+            { separator: true },
             { text: "Import Audio…", value: "importAudio", shortcut: "Ctrl+Shift+I" },
+            { text: "Export Coordinates…", value: "exportCoordinates", shortcut: "Ctrl+Shift+E" },
             { text: "Settings…", value: "settings", shortcut: "Ctrl+," },
             { separator: true },
             { text: "Exit", value: "quit", shortcut: "Ctrl+Q" }
@@ -173,6 +176,8 @@ Window {
         case "revert": revertDialog.open(); break
         case "importAudio": audioDialog.open(); break
         case "settings": settingsDialog.open(); break
+        case "projectSettings": projectSettingsDialog.open(); break
+        case "exportCoordinates": exportDialog.open(); break
         case "quit": App.quit(); break
         case "undo": bridge.undo(); break
         case "redo": bridge.redo(); break
@@ -410,7 +415,7 @@ Window {
     FileDialog {
         id: audioDialog
         title: "Import Audio"
-        nameFilters: ["WAV audio (*.wav)"]
+        nameFilters: ["Audio (*.wav *.mp3)", "WAV audio (*.wav)", "MP3 audio (*.mp3)"]
         onAccepted: root.bridge.importAudio(selectedFile)
     }
 
@@ -466,6 +471,14 @@ Window {
         id: settingsDialog
         bridge: root.bridge
     }
+    ProjectSettingsDialog {
+        id: projectSettingsDialog
+        bridge: root.bridge
+    }
+    ExportDialog {
+        id: exportDialog
+        bridge: root.bridge
+    }
 
     Shortcut { sequence: "Space"; onActivated: root.run("play") }
     Shortcut { sequence: "Home"; onActivated: root.run("start") }
@@ -477,6 +490,8 @@ Window {
     Shortcut { sequence: "Ctrl+Q"; context: Qt.ApplicationShortcut; onActivated: root.run("quit") }
     Shortcut { sequence: "Ctrl+,"; onActivated: root.run("settings") }
     Shortcut { sequence: "Ctrl+Shift+I"; onActivated: root.run("importAudio") }
+    Shortcut { sequence: "Ctrl+Alt+,"; onActivated: root.run("projectSettings") }
+    Shortcut { sequence: "Ctrl+Shift+E"; onActivated: root.run("exportCoordinates") }
     Shortcut { sequences: [StandardKey.Undo]; onActivated: root.run("undo") }
     Shortcut { sequences: [StandardKey.Redo, "Ctrl+Shift+Z"]; onActivated: root.run("redo") }
     Shortcut { sequence: "Ctrl+A"; onActivated: root.run("selectAll") }

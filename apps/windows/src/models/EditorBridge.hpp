@@ -64,6 +64,8 @@ class EditorBridge : public QObject {
     Q_PROPERTY(int performerCount READ performerCount NOTIFY documentChanged)
     Q_PROPERTY(QVariantList sets READ sets NOTIFY documentChanged)
     Q_PROPERTY(QVariantList sections READ sections NOTIFY documentChanged)
+    /// The show's field: name, preset, length, width, stepSize (Project Settings).
+    Q_PROPERTY(QVariantMap fieldInfo READ fieldInfo NOTIFY documentChanged)
     Q_PROPERTY(QString undoName READ undoName NOTIFY documentChanged)
     Q_PROPERTY(QString redoName READ redoName NOTIFY documentChanged)
     Q_PROPERTY(qulonglong revision READ revision NOTIFY documentChanged)
@@ -114,6 +116,7 @@ public:
     int performerCount() const { return int(performers_.size()); }
     QVariantList sets() const { return sets_; }
     QVariantList sections() const { return sections_; }
+    QVariantMap fieldInfo() const { return fieldInfo_; }
     QString undoName() const { return undo_; }
     QString redoName() const { return redo_; }
     qulonglong revision() const { return revision_; }
@@ -202,6 +205,11 @@ public:
     /// "Set 61", or "6 counts · Set 80 → 81" partway through a move.
     Q_INVOKABLE QString moveCountLabel(double pulse, int places) const;
     Q_INVOKABLE void stepSet(int delta);
+    /// Makes the coordinate sheets ({rounding, includeNames, includeSetCharts}) and counts their
+    /// pages off the GUI thread; `coordinatePdfReady` gives the key for image://pdf/<key>/<page>.
+    Q_INVOKABLE void makeCoordinatePdf(const QVariantMap &options);
+    /// Writes the PDF under `key` to `file`; a failure becomes an alert. Returns true on success.
+    Q_INVOKABLE bool writePdf(const QUrl &file, const QString &key);
 
 signals:
     void documentChanged();
@@ -214,6 +222,7 @@ signals:
     void canvasViewChanged();
     void cursorChanged();
     void overlayChanged();
+    void coordinatePdfReady(const QString &key, int pages, const QString &error);
 
 private:
     /// Re-reads the state parts `changes` names and emits the matching signals.
@@ -242,6 +251,7 @@ private:
     std::vector<PerformerInfo> performers_;
     std::vector<double> setPulses_, setSeconds_;
     QVariantList sets_, sections_, performerList_;
+    QVariantMap fieldInfo_;
     std::vector<QString> setLabels_;
     QString movement_, audioStatus_, fitMode_;
     bool countsMode_ = false, hasAudio_ = false, waveformLoaded_ = false;
@@ -271,6 +281,8 @@ private:
     int64_t audioGeneration_ = -1;
     uint64_t segment_ = 0;
     bool syncingAudio_ = false;
+    int pdfSerial_ = 0;
+    QString pdfKey_;
     /// Per-user output latency calibration in seconds (the Mac's FieldworkOutputLatencyCalibration).
     double calibration_ = 0;
 

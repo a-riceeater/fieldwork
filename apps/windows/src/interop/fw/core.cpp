@@ -312,6 +312,17 @@ uint32_t Editor::audioFailed(int64_t generation, std::string_view message) {
     return changes;
 }
 
+std::vector<std::byte> Editor::coordinatePdf(std::string_view optionsJson, uint32_t *changes) {
+    Buffer result;
+    uint32_t bits = 0;
+    const int32_t status = fw_editor_coordinate_pdf(handle_, utf8(optionsJson), static_cast<int64_t>(optionsJson.size()), &bits,
+                                                    result.data_out(), result.length_out());
+    if (changes) *changes = bits;
+    check(status, &result);
+    const auto bytes = result.bytes();
+    return {bytes.begin(), bytes.end()};
+}
+
 IntentResult Editor::importDecodedAudio(std::span<const std::byte> audio, std::string_view filename, double sampleRate, int64_t frames,
                                         int32_t channels) {
     IntentResult out;

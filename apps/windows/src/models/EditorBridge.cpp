@@ -2,6 +2,7 @@
 
 #include "AudioDecoder.hpp"
 #include "AudioPlayer.hpp"
+#include "platform/PdfRasterizer.hpp"
 
 #include <objbase.h>
 
@@ -11,6 +12,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPointer>
+#include <QSaveFile>
 #include <QSettings>
 #include <QThreadPool>
 
@@ -38,7 +40,9 @@ EditorBridge::EditorBridge(fw::Editor editor, QObject *parent) : QObject(parent)
     syncAudio();
 }
 
-EditorBridge::~EditorBridge() = default;
+EditorBridge::~EditorBridge() {
+    if (!pdfKey_.isEmpty()) platform::PdfStore::shared().remove(pdfKey_);
+}
 
 void EditorBridge::reset(fw::Editor editor) {
     editor_ = std::move(editor);
@@ -194,6 +198,46 @@ void EditorBridge::decodeAudio(int64_t generation, bool needsDecode) {
     });
 }
 
+void EditorBridge::makeCoordinatePdf(const QVariantMap &options) {
+    const auto json = QJsonDocument(QJsonObject::fromVariantMap(options)).toJson(QJsonDocument::Compact).toStdString();
+    QByteArray pdf;
+    QString error;
+    uint32_t changes = 0;
+    try {
+        const auto bytes = editor_.coordinatePdf(json, &changes);
+        pdf = QByteArray(reinterpret_cast<const char *>(bytes.data()), qsizetype(bytes.size()));
+    } catch (const fw::Error &e) {
+        error = QString::fromUtf8(e.what());
+        if (const int colon = error.indexOf(QStringLiteral(": ")); colon >= 0) error = error.mid(colon + 2);
+    }
+    apply(changes);
+    if (!pdfKey_.isEmpty()) platform::PdfStore::shared().remove(pdfKey_);
+    pdfKey_ = QStringLiteral("export%1-%2").arg(quintptr(this)).arg(++pdfSerial_);
+    const QString key = pdfKey_;
+    if (!error.isEmpty()) {
+        emit coordinatePdfReady(key, 0, error);
+        return;
+    }
+    platform::PdfStore::shared().put(key, pdf);
+    QPointer<EditorBridge> self(this);
+    QThreadPool::globalInstance()->start([self, key, pdf] {
+        const int pages = platform::pdfPageCount(pdf);
+        QMetaObject::invokeMethod(qApp, [self, key, pages] {
+            if (!self || key != self->pdfKey_) return;
+            emit self->coordinatePdfReady(key, pages, pages > 0 ? QString() : QStringLiteral("The preview could not be drawn."));
+        }, Qt::QueuedConnection);
+    });
+}
+
+bool EditorBridge::writePdf(const QUrl &url, const QString &key) {
+    const QByteArray pdf = platform::PdfStore::shared().get(key);
+    QSaveFile file(url.toLocalFile());
+    if (!pdf.isEmpty() && file.open(QIODevice::WriteOnly) && file.write(pdf) == pdf.size() && file.commit()) return true;
+    intent({{"type", "showAlert"}, {"title", QStringLiteral("Export failed")},
+            {"message", QStringLiteral("Could not write %1: %2").arg(url.fileName(), file.errorString())}});
+    return false;
+}
+
 void EditorBridge::report(const QString &message) { intent({{"type", "report"}, {"message", message}}); }
 
 void EditorBridge::reloadEditorState(const QJsonObject &state) {
@@ -310,6 +354,8 @@ void EditorBridge::reloadInfo(const QJsonObject &json) {
     totalPulses_ = json.value("totalPulses").toDouble();
 
     const auto field = json.value("field").toObject();
+    fieldInfo_ = field.toVariantMap();
+    fieldInfo_.remove(QStringLiteral("checkpoints"));
     field_.name = field.value("name").toString();
     field_.length = field.value("length").toDouble();
     field_.width = field.value("width").toDouble();

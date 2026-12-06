@@ -149,6 +149,8 @@ public:
     std::vector<std::byte> audio(int64_t *generation) const;
     uint32_t audioDecoded(int64_t generation, std::span<const float> mono, double sampleRate, int32_t channels);
     uint32_t audioFailed(int64_t generation, std::string_view message);
+    /// Coordinate sheet PDF bytes; throws fw::Error with the core's message.
+    std::vector<std::byte> coordinatePdf(std::string_view optionsJson, uint32_t *changes = nullptr);
     IntentResult importDecodedAudio(std::span<const std::byte> audio, std::string_view filename, double sampleRate, int64_t frames,
                                     int32_t channels);
 

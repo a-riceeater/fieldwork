@@ -13,6 +13,7 @@ qt_add_executable(Fieldwork WIN32
     src/app/FileAccess.cpp src/app/FileAccess.hpp
     src/audio/AudioPlayer.cpp src/audio/AudioPlayer.hpp
     src/models/EditorBridge.cpp src/models/EditorBridge.hpp
+    src/platform/PdfRasterizer.cpp src/platform/PdfRasterizer.hpp
     src/rendering/CanvasOverlay.cpp src/rendering/CanvasOverlay.hpp
     src/rendering/FieldCanvasItem.cpp src/rendering/FieldCanvasItem.hpp
     src/rendering/GlyphAtlas.cpp src/rendering/GlyphAtlas.hpp
@@ -20,12 +21,12 @@ qt_add_executable(Fieldwork WIN32
     src/rendering/TimelineItem.cpp src/rendering/TimelineItem.hpp)
 # The generated QML type registrations include headers by file name.
 target_include_directories(Fieldwork PRIVATE src src/app src/models src/rendering)
-target_link_libraries(Fieldwork PRIVATE fw_interop fw_audio Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
+target_link_libraries(Fieldwork PRIVATE fw_interop fw_audio windowsapp Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
 
 # QML files live in qml/ but load from the module root (loadFromModule("Fieldwork", "Main")).
 set(FW_QML_FILES
     qml/Main.qml qml/WelcomeWindow.qml qml/OpenProgressWindow.qml qml/MessageWindow.qml
-    qml/views/NewShowFlow.qml qml/views/MenuBarView.qml qml/views/SettingsDialog.qml
+    qml/views/NewShowFlow.qml qml/views/MenuBarView.qml qml/views/SettingsDialog.qml qml/views/ProjectSettingsDialog.qml qml/views/ExportDialog.qml
     qml/components/FwDialog.qml qml/components/FwBanner.qml qml/components/FieldThumbnail.qml
     qml/style/Theme.qml
     qml/components/CanvasToolCluster.qml qml/components/FwButton.qml qml/components/FwCapsuleTabs.qml

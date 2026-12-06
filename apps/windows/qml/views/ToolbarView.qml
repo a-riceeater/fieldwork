@@ -140,7 +140,7 @@ Rectangle {
         }
         FwGlass {
             padding: 4
-            FwIconButton { objectName: "tour.toolbar.export"; size: 28; round: true; iconName: "share"; tip: "Preview and export a coordinate PDF" }
+            FwIconButton { objectName: "tour.toolbar.export"; size: 28; round: true; iconName: "share"; tip: "Preview and export a coordinate PDF (Ctrl+Shift+E)"; onClicked: toolbar.menuPicked("exportCoordinates") }
         }
     }
 }
