@@ -284,6 +284,20 @@ FW_API int32_t fw_editor_import_decoded_audio(uint64_t editor, const uint8_t *au
 FW_API int32_t fw_editor_coordinate_pdf(uint64_t editor, const uint8_t *options, int64_t length, uint32_t *out_changes,
                                         uint8_t **out_data, int64_t *out_length);
 
+/* Import Drill (.3du) through the bundled converter. Choices are JSON (native paths; numbers as typed
+ * text); fw_import_check returns {"ok":true,"missing":...?}. Create, poll progress ({"step","done"})
+ * and finish on the GUI thread; run and realign block, so call them on a worker. Finish returns
+ * {"ok":true,"report":{...}} or {"ok":true,"cancelled":true}, or fails with a plain explanation. */
+FW_API int32_t fw_import_check(const uint8_t *choices, int64_t length, uint8_t **out_data, int64_t *out_length);
+FW_API int32_t fw_import_create(const uint8_t *source, int64_t source_length, const uint8_t *choices, int64_t choices_length,
+                                uint64_t *out_import);
+FW_API int32_t fw_import_run(uint64_t import);
+FW_API int32_t fw_import_progress(uint64_t import, uint8_t **out_data, int64_t *out_length);
+FW_API int32_t fw_import_cancel(uint64_t import);
+FW_API int32_t fw_import_finish(uint64_t import, uint8_t **out_data, int64_t *out_length);
+FW_API int32_t fw_import_realign(uint64_t import, double offset, uint8_t **out_data, int64_t *out_length);
+FW_API void fw_import_destroy(uint64_t import);
+
 /* Pitch-preserving rate change (WSOLA) over caller-owned interleaved PCM that outlives the stretcher.
  * Render from one thread at a time. */
 FW_API int32_t fw_stretcher_create(const float *samples, int64_t frames, int32_t channels, int32_t sample_rate,

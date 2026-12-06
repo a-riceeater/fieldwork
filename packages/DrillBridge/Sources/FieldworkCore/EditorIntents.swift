@@ -120,6 +120,7 @@ extension BridgeEditor {
                                 pulse: [1: NoteValue.dottedQuarter, 2: NoteValue.eighth][(intent["pulse"] as? NSNumber)?.intValue ?? 0],
                                 measures: try value(intent, "measures", as: Int.self))
         case "alignSelectedSetHere": e.alignSelectedSetHere()
+        case "alignOpeningSet": e.alignOpeningSet(atSeconds: try value(intent, "seconds", as: Double.self))
         // Pins are indices into the document part's "anchors" (the pins on the movement's audio).
         case "moveAnchor": e.moveAnchor(try anchorID(intent["anchor"]), toSeconds: try value(intent, "seconds", as: Double.self))
         case "removeAnchor": e.removeAnchor(try anchorID(intent["anchor"]))
