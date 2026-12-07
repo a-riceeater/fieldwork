@@ -13,23 +13,28 @@ FwRow {
     /// What a screen reader calls the field when the visible label alone is ambiguous ("Trumpet count").
     property string accessibleName: label
     signal committed(real value)
+    /// True from the first keystroke until the typed value is committed or abandoned; only then
+    /// does the field hold its text against outside changes (undo, a drag, another field).
+    property bool typing: false
 
     Accessible.role: Accessible.SpinBox
     Accessible.name: accessibleName
 
+    // Emits the new value without assigning `value`, which would cut its binding to the model and
+    // leave the field deaf to undo and other outside changes; the model answers through the binding,
+    // and the field then shows what it kept (it may clamp or refuse).
     function commit(v) {
+        typing = false
         const clamped = Math.max(minimum, Math.min(maximum, v))
         const rounded = Number(clamped.toFixed(places))
         field.text = rounded.toFixed(places)
-        if (Math.abs(rounded - value) > Math.pow(10, -places) / 2) {
-            value = rounded
-            committed(rounded)
-        }
+        if (Math.abs(rounded - value) > Math.pow(10, -places) / 2) committed(rounded)
+        Qt.callLater(() => { if (!control.typing) field.text = control.value.toFixed(control.places) })
     }
     function stepSize(modifiers) {
         return modifiers & Qt.ShiftModifier ? step * 10 : modifiers & Qt.AltModifier ? step / 10 : step
     }
-    onValueChanged: if (!field.activeFocus) field.text = value.toFixed(places)
+    onValueChanged: if (!typing) field.text = value.toFixed(places)
 
     FwTextField {
         id: field
@@ -37,7 +42,10 @@ FwRow {
         horizontalAlignment: TextInput.AlignRight
         text: control.value.toFixed(control.places)
         Accessible.name: control.accessibleName
+        onTextEdited: control.typing = true
+        onActiveFocusChanged: if (!activeFocus) control.typing = false
         onEditingFinished: {
+            control.typing = false
             const parsed = Number(text.trim())
             if (text.trim().length > 0 && isFinite(parsed)) control.commit(parsed)
             else text = control.value.toFixed(control.places)
