@@ -110,10 +110,11 @@ int main(int argc, char *argv[]) {
     QCommandLineOption screenshot("screenshot", "Save the window to FILE and quit.", "FILE");
     QCommandLineOption benchmark("benchmark", "Play for SECONDS, print timings and quit.", "SECONDS");
     QCommandLineOption light("light", "Light appearance.");
+    QCommandLineOption dark("dark", "Dark appearance, whatever the Windows theme.");
     QCommandLineOption reportFile("report", "Append measurements to FILE.", "FILE");
     QCommandLineOption style("field", "Field style: 0 default, 1 grass, 2 paper, 3 textured grass.", "N", "0");
     QCommandLineOption labels("labels", "Always show performer labels.");
-    QCommandLineOption crop("crop", "Crop the screenshot to X,Y,W,H device pixels.", "RECT");
+    QCommandLineOption crop("crop", "Crop the screenshot to X,Y,W,H device pixels, or to the field canvas with \"canvas\".", "RECT");
     QCommandLineOption openFile("open", "Open a .fieldwork show.", "FILE");
     QCommandLineOption size("size", "Initial window size, WxH.", "SIZE");
     QCommandLineOption welcome("welcome", "Screenshot the Welcome window.");
@@ -129,7 +130,7 @@ int main(int argc, char *argv[]) {
     QCommandLineOption accessibilityTree("accessibility-tree", "With --screenshot: write the window's accessibility tree to FILE.", "FILE");
     QCommandLineOption reduceMotion("reduce-motion", "Behave as if Windows animation effects were off.");
     QCommandLineOption highContrast("high-contrast", "Behave as if a Windows contrast theme were on.");
-    parser.addOptions({performers, sets, screenshot, benchmark, light, reportFile, style, labels, crop, openFile, size, welcome, newShow, intents,
+    parser.addOptions({performers, sets, screenshot, benchmark, light, dark, reportFile, style, labels, crop, openFile, size, welcome, newShow, intents,
                        canvasCommands, actions, audioFile, wait, importFile, importTo, importChoices, accessibilityTree, reduceMotion,
                        highContrast});
     parser.addPositionalArgument("file", "A .fieldwork show to open.", "[file]");
@@ -152,6 +153,7 @@ int main(int argc, char *argv[]) {
     QObject::connect(&engine, &QQmlEngine::quit, &app, &QCoreApplication::quit);
     fw::app::AppController controller(&engine);
     if (parser.isSet(light)) controller.setSessionAppearance(1);
+    else if (parser.isSet(dark)) controller.setSessionAppearance(2);
     if (parser.isSet(reduceMotion) || parser.isSet(highContrast))
         controller.forceAccessibility(parser.isSet(reduceMotion), parser.isSet(highContrast));
 
@@ -258,12 +260,19 @@ int main(int argc, char *argv[]) {
         const QString file = parser.value(screenshot);
         const QStringList r = parser.value(crop).split(QLatin1Char(','));
         const QRect cropRect = r.size() == 4 ? QRect(r[0].toInt(), r[1].toInt(), r[2].toInt(), r[3].toInt()) : QRect();
+        const bool cropCanvas = parser.value(crop) == QLatin1String("canvas");
         const int delay = parser.isSet(wait) ? parser.value(wait).toInt() : 1500;
         const QString tree = parser.value(accessibilityTree);
-        QTimer::singleShot(delay, window, [window, file, cropRect, tree] {
+        QTimer::singleShot(delay, window, [window, file, cropRect, cropCanvas, tree] {
             if (!tree.isEmpty()) writeAccessibilityTree(window, tree);
             QImage image = window->grabWindow();
-            if (cropRect.isValid()) image = image.copy(cropRect);
+            QRect area = cropRect;
+            if (auto *canvas = qobject_cast<QQuickItem *>(window->property("canvasItem").value<QObject *>()); cropCanvas && canvas) {
+                const QRectF scene = canvas->mapRectToScene(QRectF(0, 0, canvas->width(), canvas->height()));
+                const qreal dpr = window->effectiveDevicePixelRatio();
+                area = QRectF(scene.topLeft() * dpr, scene.size() * dpr).toAlignedRect().intersected(image.rect());
+            }
+            if (area.isValid()) image = image.copy(area);
             image.save(file);
             QCoreApplication::exit(0); // not quit(): that asks each window, and an edited show would prompt
         });
