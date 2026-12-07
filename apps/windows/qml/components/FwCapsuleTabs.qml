@@ -8,6 +8,11 @@ Rectangle {
     property int currentIndex: 0
     property string title
     signal activated(int index)
+    function choose(index) {
+        if (index < 0 || index >= tabs.length) return
+        currentIndex = index
+        activated(index)
+    }
 
     implicitHeight: 29
     implicitWidth: 200
@@ -15,6 +20,12 @@ Rectangle {
     color: Theme.primary(0.07)
     Accessible.role: Accessible.PageTabList
     Accessible.name: title
+    // Tab reaches the switcher; Left and Right choose the neighboring option.
+    activeFocusOnTab: true
+    Keys.onLeftPressed: choose(currentIndex - 1)
+    Keys.onRightPressed: choose(currentIndex + 1)
+    border.width: activeFocus ? 1.5 : 0
+    border.color: Theme.focusRing
 
     readonly property real tabWidth: (width - 4 - 2 * (tabs.length - 1)) / Math.max(1, tabs.length)
 
@@ -50,10 +61,7 @@ Rectangle {
                 Accessible.name: modelData
                 Accessible.selected: index === control.currentIndex
                 // Narrator and UI Automation choose a tab through these, as a click does.
-                function choose() {
-                    control.currentIndex = index
-                    control.activated(index)
-                }
+                function choose() { control.choose(index) }
                 Accessible.onPressAction: choose()
                 Accessible.onToggleAction: choose()
                 Text {

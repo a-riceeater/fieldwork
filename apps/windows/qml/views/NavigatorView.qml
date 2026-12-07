@@ -40,6 +40,25 @@ FwPanel {
             highlightMoveDuration: 0
             Accessible.role: Accessible.List
             Accessible.name: "Sets"
+            // Tab reaches the list; Up and Down change the current set, Home and End jump.
+            activeFocusOnTab: true
+            keyNavigationEnabled: false
+            Keys.onUpPressed: navigator.bridge.currentSet = Math.max(0, navigator.bridge.currentSet - 1)
+            Keys.onDownPressed: navigator.bridge.currentSet = Math.min(count - 1, navigator.bridge.currentSet + 1)
+            Keys.onPressed: event => {
+                if (event.key === Qt.Key_Home) { navigator.bridge.currentSet = 0; event.accepted = true }
+                else if (event.key === Qt.Key_End) { navigator.bridge.currentSet = count - 1; event.accepted = true }
+            }
+            Rectangle {
+                parent: sets // on the view itself, not its scrolling content
+                anchors.fill: parent
+                z: 10
+                visible: sets.activeFocus
+                color: "transparent"
+                radius: Theme.radiusSmall
+                border.width: 1.5
+                border.color: Theme.focusRing
+            }
             onCurrentIndexChanged: positionViewAtIndex(currentIndex, ListView.Contain)
             header: Item {
                 width: ListView.view.width

@@ -120,6 +120,8 @@ FwPanel {
                             TextInput {
                                 width: 30
                                 text: "1"
+                                activeFocusOnTab: true
+                                onActiveFocusChanged: if (activeFocus) selectAll()
                                 // The input itself carries the name, so a screen reader reads and sets "Measure".
                                 Accessible.name: parent.parent.modelData
                                 Component.onCompleted: alignPosition.inputs.push(this)
