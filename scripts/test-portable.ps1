@@ -4,7 +4,17 @@
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 
-foreach ($package in 'DrillTiming', 'DrillCore', 'DrillDocument', 'DrillBridge') {
+# Shared packages never import UI or platform media frameworks (docs/WINDOWS_PLAN.md section 20).
+$forbidden = 'SwiftUI|AppKit|UIKit|Cocoa|Combine|AVFoundation|AVFAudio|AVKit|CoreAudio|QuartzCore|CoreText|PDFKit|Metal|MetalKit|RealityKit|WinUI'
+$imports = Get-ChildItem "$root/packages" -Recurse -Filter *.swift |
+    Where-Object { $_.FullName -notmatch '[\\/]\.build[\\/]' } |
+    Select-String -Pattern "^\s*(@testable\s+)?import\s+([a-z]+\s+)?($forbidden)(\W|$)" -CaseSensitive
+if ($imports) {
+    $imports | ForEach-Object { Write-Host "$($_.Path):$($_.LineNumber): $($_.Line)" }
+    throw 'A shared package imports a UI framework.'
+}
+
+foreach ($package in 'DrillTiming', 'DrillCore', 'DrillDocument', 'FieldworkEditor', 'DrillBridge') {
     Write-Host "== swift test: $package"
     swift test --package-path "$root/packages/$package"
     if ($LASTEXITCODE -ne 0) { throw "swift test failed for $package" }
