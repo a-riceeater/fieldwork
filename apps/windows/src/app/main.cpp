@@ -36,6 +36,7 @@
 #include <QQuickWindow>
 #include <QThreadPool>
 #include <QTimer>
+#include <QFileInfo>
 #include <QUrl>
 
 #include <QDirIterator>
@@ -127,11 +128,12 @@ int main(int argc, char *argv[]) {
     QCommandLineOption importFile("import", "Show the Import Drill window for a .3du drill.", "FILE");
     QCommandLineOption importTo("import-to", "With --import: convert to this show, open it and show the report.", "FILE");
     QCommandLineOption importChoices("import-choice", "With --import: set a dialog choice, such as exportMusicXML=true.", "KEY=VALUE");
+    QCommandLineOption exportPdf("export-pdf", "Write the show's coordinate PDF (the Export sheet's defaults) to FILE and quit.", "FILE");
     QCommandLineOption accessibilityTree("accessibility-tree", "With --screenshot: write the window's accessibility tree to FILE.", "FILE");
     QCommandLineOption reduceMotion("reduce-motion", "Behave as if Windows animation effects were off.");
     QCommandLineOption highContrast("high-contrast", "Behave as if a Windows contrast theme were on.");
     parser.addOptions({performers, sets, screenshot, benchmark, light, dark, reportFile, style, labels, crop, openFile, size, welcome, newShow, intents,
-                       canvasCommands, actions, audioFile, wait, importFile, importTo, importChoices, accessibilityTree, reduceMotion,
+                       canvasCommands, actions, audioFile, wait, importFile, importTo, importChoices, exportPdf, accessibilityTree, reduceMotion,
                        highContrast});
     parser.addPositionalArgument("file", "A .fieldwork show to open.", "[file]");
     parser.process(app);
@@ -157,7 +159,8 @@ int main(int argc, char *argv[]) {
     if (parser.isSet(reduceMotion) || parser.isSet(highContrast))
         controller.forceAccessibility(parser.isSet(reduceMotion), parser.isSet(highContrast));
 
-    const bool scripted = parser.isSet(screenshot) || parser.isSet(benchmark) || parser.isSet(openFile) || parser.isSet(importFile);
+    const bool scripted = parser.isSet(screenshot) || parser.isSet(benchmark) || parser.isSet(openFile) || parser.isSet(importFile) ||
+                          parser.isSet(exportPdf);
     if (!scripted || parser.isSet(welcome) || parser.isSet(newShow)) {
         controller.scanRecovery();
         if (!parser.positionalArguments().isEmpty()) controller.openPath(parser.positionalArguments().first());
@@ -275,6 +278,22 @@ int main(int argc, char *argv[]) {
             if (area.isValid()) image = image.copy(area);
             image.save(file);
             QCoreApplication::exit(0); // not quit(): that asks each window, and an edited show would prompt
+        });
+    }
+    if (parser.isSet(exportPdf) && bridge) {
+        // The Export sheet's path: the core lays out the pages, Windows.Data.Pdf counts them, the file is saved.
+        const QString file = QFileInfo(parser.value(exportPdf)).absoluteFilePath();
+        QObject::connect(bridge, &fw::models::EditorBridge::coordinatePdfReady, window, [bridge, file](const QString &key, int pages, const QString &error) {
+            if (pages <= 0 || !bridge->writePdf(QUrl::fromLocalFile(file), key)) {
+                report(QStringLiteral("export failed: ") + (error.isEmpty() ? QStringLiteral("no pages written to ") + file : error));
+                QCoreApplication::exit(1);
+                return;
+            }
+            report(QStringLiteral("exported %1 pages to %2").arg(pages).arg(file));
+            QCoreApplication::exit(0);
+        });
+        QTimer::singleShot(0, window, [bridge] {
+            bridge->makeCoordinatePdf({{"rounding", 0.25}, {"includeNames", false}, {"includeSetCharts", true}});
         });
     }
     if (parser.isSet(benchmark) && bridge) {
