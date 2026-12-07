@@ -38,6 +38,7 @@ FwDialog {
     FwRow {
         label: "Draw everyone as circles"
         Toggle {
+            Accessible.name: "Draw everyone as circles"
             checked: !!dialog.state.circlesOnly
             onToggled: dialog.bridge.intent({ type: "preference", key: "circlesOnly", value: !checked })
         }
@@ -45,6 +46,7 @@ FwDialog {
     FwRow {
         label: "Always show performer labels"
         Toggle {
+            Accessible.name: "Always show performer labels"
             checked: !!dialog.state.alwaysShowLabels
             onToggled: dialog.bridge.intent({ type: "preference", key: "alwaysShowLabels", value: !checked })
         }
@@ -72,6 +74,8 @@ FwDialog {
         border.color: activeFocus ? Theme.focusRing : Theme.hairline
         Accessible.role: Accessible.CheckBox
         Accessible.checked: checked
+        Accessible.onPressAction: toggled()
+        Accessible.onToggleAction: toggled()
         Behavior on color { ColorAnimation { duration: Theme.motion } }
         Rectangle {
             x: toggle.checked ? parent.width - width - 2 : 2

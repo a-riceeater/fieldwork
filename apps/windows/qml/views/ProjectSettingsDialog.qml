@@ -49,6 +49,8 @@ FwDialog {
         Accessible.name: title
         Accessible.description: detail
         Accessible.checked: chosen
+        Accessible.onPressAction: picked()
+        Accessible.onToggleAction: picked()
         activeFocusOnTab: true
         Keys.onSpacePressed: picked()
         RowLayout {
@@ -119,6 +121,8 @@ FwDialog {
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: modelData.name
                 Accessible.checked: chosen
+                Accessible.onPressAction: settings.preset = modelData.id
+                Accessible.onToggleAction: settings.preset = modelData.id
                 activeFocusOnTab: true
                 Keys.onSpacePressed: settings.preset = modelData.id
                 FieldThumbnail {

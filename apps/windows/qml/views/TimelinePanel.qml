@@ -38,6 +38,8 @@ FwPanel {
                     height: 24
                     Accessible.role: Accessible.Button
                     Accessible.name: panel.bridge.playing ? "Pause" : "Play"
+                    Accessible.description: "Space"
+                    Accessible.onPressAction: panel.bridge.playing = !panel.bridge.playing
                     Rectangle {
                         anchors.fill: parent
                         radius: 12
