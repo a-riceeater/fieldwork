@@ -45,7 +45,8 @@ file(GLOB_RECURSE FW_SWIFT_SOURCES CONFIGURE_DEPENDS
     "${FW_REPO_ROOT}/packages/DrillBridge/Sources/*.swift"
     "${FW_REPO_ROOT}/packages/DrillCore/Sources/*.swift"
     "${FW_REPO_ROOT}/packages/DrillTiming/Sources/*.swift"
-    "${FW_REPO_ROOT}/packages/DrillDocument/Sources/*.swift")
+    "${FW_REPO_ROOT}/packages/DrillDocument/Sources/*.swift"
+    "${FW_REPO_ROOT}/packages/FieldworkEditor/Sources/*.swift")
 
 add_custom_command(
     OUTPUT "${FW_CORE_DLL}" "${FW_CORE_LIB}"
