@@ -20,13 +20,13 @@ criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
-| New show, open, close | Core + UI | Create, open a `.fieldwork` from disk or the file association, close with a save prompt when dirty | ✅ | ⬜ |
-| Save, Save As | Core + UI | Atomic replace keeps `<name>.fieldwork.previous`; a failed save leaves the original untouched and explains why | ✅ | ⬜ |
-| Revert to Saved | Core + UI | Discards unsaved edits after confirmation; undo history resets | ✅ | ⬜ |
+| New show, open, close | Core + UI | Create, open a `.fieldwork` from disk or the file association, close with a save prompt when dirty (Windows: created, saved, closed and reopened in the running app by `tests/desktop`; the file association and the close prompt are not yet checked there) | ✅ | 🟡 |
+| Save, Save As | Core + UI | Atomic replace keeps `<name>.fieldwork.previous`; a failed save leaves the original untouched and explains why (Windows: Save As through the dialog in the running app; the `.previous` copy and a failed save are not yet checked there) | ✅ | 🟡 |
+| Revert to Saved | Core + UI | Discards unsaved edits after confirmation; undo history resets | ✅ | ✅ |
 | Open Recent and Clear Menu | UI | Recent list survives restart; clearing empties it | ✅ | ⬜ |
-| Dirty state | Core + UI | Title shows the unsaved marker; undoing back to the saved revision clears it | ✅ | ⬜ |
+| Dirty state | Core + UI | Title shows the unsaved marker; undoing back to the saved revision clears it | ✅ | ✅ |
 | Single writer | UI | Opening a file that is already open brings its window forward; there is never a second writer for one file | ✅ | ⬜ |
-| Crash recovery | Core + UI | After a forced kill, relaunch offers Recover, Discard or Decide Later; Recover replays only complete journal entries | ✅ | ⬜ |
+| Crash recovery | Core + UI | After a forced kill, relaunch offers Recover, Discard or Decide Later; Recover replays only complete journal entries | ✅ | ✅ |
 | Read-only documents | Core + Editor | Newer formats or unknown required capabilities open read-only with the reason; edits are refused with a status message | ✅ | ⬜ |
 | Open progress for large shows | UI | A progress window appears before building the editor of a large show | ✅ | ⬜ |
 | Same file on both systems | Core | A show saved on one platform opens on the other with identical positions, paths, timing and anchors | ✅ | ⬜ |
@@ -35,8 +35,8 @@ criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
-| Welcome window | UI | Create Show, Open Show, Try the Sample Show; reopens from Window › Welcome | ✅ | ⬜ |
-| New Show flow | Editor + UI | Four steps (field, ensemble, music optional, first sets); Back, Skip for Now and Create; skipping still yields a valid editable show | ✅ | ⬜ |
+| Welcome window | UI | Create Show, Open Show, Try the Sample Show; reopens from Window › Welcome (Windows: Create Show is driven in the running app; Open Show, the sample and Window › Welcome are not yet) | ✅ | 🟡 |
+| New Show flow | Editor + UI | Four steps (field, ensemble, music optional, first sets); Back, Skip for Now and Create; skipping still yields a valid editable show (Windows: all four steps through Create in the running app; Back and Skip for Now are not yet checked there) | ✅ | 🟡 |
 | Sample show | Core + UI | Opens as its own untitled document; tutorial edits never touch other documents | ✅ | ⬜ |
 | Coach marks | Editor + UI | One anchored bubble at a time; advances only on the observed action; Back, Skip, Close and Escape; falls back to a card when the target is hidden; Help › Getting Started restarts | ✅ | 🟡 |
 | Tour progress per user | UI | Stored in settings per tour version, never in shows | ✅ | ⬜ |
@@ -65,14 +65,14 @@ criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
-| Click and extend selection | Editor | Click selects; Shift-click adds or removes; empty-space drag box-selects | ✅ | 🟡 |
-| Select All, Deselect All | Editor | Menu and shortcut | ✅ | 🟡 |
-| Drag performers | Editor | Preview while dragging; one undoable command on release; Escape cancels the drag first | ✅ | 🟡 |
+| Click and extend selection | Editor | Click selects; Shift-click adds or removes; empty-space drag box-selects | ✅ | ✅ |
+| Select All, Deselect All | Editor | Menu and shortcut | ✅ | ✅ |
+| Drag performers | Editor | Preview while dragging; one undoable command on release; Escape cancels the drag first | ✅ | ✅ |
 | Snap and bypass | Editor | Snap to grid toggle; holding the bypass modifier (Option / Alt) disables snap for that drag | ✅ | 🟡 |
 | Axis lock | Editor | None, horizontal or vertical for drags | ✅ | 🟡 |
-| Nudge | Editor | Arrow keys move by one step; fine (Option / Alt) ¼ step; coarse (Shift) 4 steps | ✅ | 🟡 |
+| Nudge | Editor | Arrow keys move by one step; fine (Option / Alt) ¼ step; coarse (Shift) 4 steps | ✅ | ✅ |
 | Pan and zoom | Editor + UI | Space-drag pans; Mac Control-drag, Windows middle-drag pans; wheel/pinch zooms toward the pointer | ✅ | 🟡 |
-| Exact coordinates | Editor | Inspector entry moves the performer exactly; field-relative description updates | ✅ | 🟡 |
+| Exact coordinates | Editor | Inspector entry moves the performer exactly; field-relative description updates | ✅ | ✅ |
 | Clear position, place at center | Editor | Performer becomes unresolved, or moves to (0, 0) explicitly | ✅ | 🟡 |
 | Field notes | Editor | Add Note on the current set, drag on the field, edit in the inspector, delete; hidden while playing or between sets | ✅ | 🟡 |
 | Cursor feedback | Editor + UI | Same cursor intent (arrow, open/closed hand, crosshair, move) for the same hover target | ✅ | 🟡 |
@@ -117,8 +117,8 @@ criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
 | Sets list | Editor + UI | Rows show label, rehearsal mark, arrival time, count, move counts and measures; current set highlighted; readable on the highlight | ✅ | 🟡 |
-| Add set | Core + Editor | 16 or 8 counts after the current set, copying its formation; later sets shift | ✅ | 🟡 |
-| Delete set | Core + Editor | Deleting keeps routes valid (positions become waypoints); the preset cannot be deleted | ✅ | 🟡 |
+| Add set | Core + Editor | 16 or 8 counts after the current set, copying its formation; later sets shift | ✅ | ✅ |
+| Delete set | Core + Editor | Deleting keeps routes valid (positions become waypoints); the preset cannot be deleted | ✅ | ✅ |
 | Previous / next set | Editor | Menu and buttons; during playback steps from the set at the playhead | ✅ | 🟡 |
 | Split move | Core + Editor | Split at a count from the inspector, or at the playhead between sets | ✅ | 🟡 |
 | Rename, rehearsal mark, measure marker | Core + Editor | Inspector fields commit on Return | ✅ | 🟡 |
@@ -158,7 +158,7 @@ criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 | Rulers and lanes | Editor + UI | Seconds ruler, measure/count ruler, set lane, anchor lane; decluttered set markers | ✅ | 🟡 |
 | Scrub and seek | Editor | Click or drag in the timeline seeks; resting on an arrival makes that set editable | ✅ | 🟡 |
 | Timeline zoom and scroll | Editor | Wheel scrolls; Command / Ctrl wheel or pinch zooms about the pointer; playhead stays visible | ✅ | 🟡 |
-| Align Here | Core + Editor | Measure and beat fields; pins that position to the playhead's exact sample | ✅ | 🟡 |
+| Align Here | Core + Editor | Measure and beat fields; pins that position to the playhead's exact sample | ✅ | ✅ |
 | Align Set Here | Core + Editor | Pins the last chosen set's arrival to the playhead | ✅ | 🟡 |
 | Anchor editing | Core + Editor | Drag an anchor; context menu removes it; time field accepts typed times like 0:12.400 | ✅ | 🟡 |
 | Tempo conflicts | Core + Editor + UI | Contradictions offer replace, release, fit or cancel; nothing changes until chosen | ✅ | 🟡 |
@@ -185,7 +185,7 @@ criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
 | Screen reader | UI | VoiceOver / Narrator read toolbar, panels, dialogs and canvas performers (name, position, selection) (Windows: canvas performers are children of the canvas element; a spoken Narrator pass is manual) | ✅ | 🟡 |
-| Keyboard only | UI | Every command reachable from menus or shortcuts; visible focus; dialogs have default and cancel keys | ✅ | 🟡 |
+| Keyboard only | UI | Every command reachable from menus or shortcuts; visible focus; dialogs have default and cancel keys (Windows: Tab reaches the toolbar, sidebar switcher, set list, field, inspector and timeline with named stops; the set list follows the arrow keys; Ctrl+A, nudges and Space work from the keyboard. The tool picker and the roster rows are reached only through shortcuts and menus, and dialog keys are not yet checked) | ✅ | 🟡 |
 | Announcements | Editor + UI | Errors and important status changes are announced | ✅ | 🟡 |
 | Reduced motion and transparency | UI | Animations and translucency drop out when the system asks (Windows draws no translucent materials, so only animations change) | ✅ | 🟡 |
 | High contrast | UI | Windows contrast themes switch to a high-contrast token set (Windows: panels, controls and dialogs; the field canvas keeps its own palette) | — | 🟡 |

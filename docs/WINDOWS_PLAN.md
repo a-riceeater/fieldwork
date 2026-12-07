@@ -662,6 +662,59 @@ Open:
   Narrator passes; a `drill1`-class benchmark; the W4/W5 hands-on passes and the cross-platform
   gate on a Mac.
 
+### W7 — Acceptance in the running app
+
+Not a milestone of the original plan: the hands-on passes that W3–W6 left open, done as UI
+Automation scripts that drive `Fieldwork.exe` on a desktop (no one else may use it during a run).
+Gate: DESIGN's acceptance demonstration (§15) passes end to end in the app.
+
+#### W7 status (2026-12-07)
+
+Built (`apps/windows/tests/desktop`):
+
+- `FieldworkUia.psm1`: finds controls by accessible name and uses them through UI Automation
+  patterns (Invoke, Value, SelectionItem, Toggle); pointer and key input goes through `SendInput`
+  only after checking that a Fieldwork window is in the foreground. Each run uses a fresh
+  `FIELDWORK_PROFILE` and a scratch folder.
+- `--qt-dialogs` makes the app choose files in Qt's dialog inside its own window; the scripts
+  steer it to the scratch folder by typing the path (Ctrl+L), so no Windows file dialog opens.
+- `acceptance.ps1` (27 checks): New Show (college football, 12 trumpets, 8 mellophones,
+  12 baritones, 16 measures at 120), the tour closed, Place All, a line of 16 and an arc of 16
+  drawn on the field, Add Set › 16 counts, Ctrl+A and nudges of 1 and 4 steps, Undo and Redo,
+  a click track imported through the dialog, two Align Here pins (m1 b1 at 2.000 s, m5 b1 at
+  10.050 s), playback across the arrival, Ctrl+S through the dialog, reopening with the same
+  positions and pins, and the 34-page coordinate PDF written through the export sheet.
+- `editing.ps1` (47 checks) on a copy of `first-light`: click, Shift-click and box selection,
+  Deselect All, nudges of 1 and ¼ step, exact coordinates, drag with undo and Escape, Clear
+  Position, Zoom In and Fit Field, Hide Panels, field style and circles, previous and next set,
+  renaming and deleting a set, Add Note, Revert to Saved, Tab order and keyboard-only editing,
+  Space to play and pause, and crash recovery after killing the process.
+
+Fixed on the way (each found by these runs):
+
+- A canvas click hid the panels: the bridge set the focus-mode flag on every pointer press.
+- Number fields: one re-committed the value it showed (a preset's count 0 under a minimum of 1),
+  looping through `setMoveCounts` until the window stopped refreshing, which also froze the
+  tour; and every field cut its binding to the model on its first commit, so undo, drags and
+  nudges no longer showed in the inspector.
+- Align Here and Align Set Here were disabled whenever the playhead sat between sets, which is
+  where pins go; the Mac only requires audio.
+- Revert rebuilt the editor with the preferences from when the file was opened, bringing back a
+  tour the user had closed.
+- The export sheet offered the PDF at the drive root; it now suggests it beside the show.
+- Screen readers could not press the custom tabs, tool picker, list rows, section headers,
+  welcome tiles, pop-up menu rows (Add Set's counts menu), the play button, or the Settings
+  switches and cards; the Measure and Beat inputs were unnamed; the timeline said "1 sets".
+- Keyboard only: Tab now reaches the sidebar switcher (Left and Right choose), the set list
+  (Up, Down, Home and End change the set) and the Measure and Beat inputs.
+- CI: Qt's archives are extracted with 7-Zip where the runner's `tar` lacks LZMA; the shared
+  canvas code imports CoreGraphics explicitly, which the macOS 26 SDK requires.
+
+Open: the Mac half of the cross-platform gate (the same show on both platforms); a spoken
+Narrator pass; the roster, paths, Draw Next Set, project settings, tempo conflicts, `.3du`
+import and the remaining 🟡 rows in PARITY.md; dialog default and cancel keys; the MSI on a
+clean machine.
+
 ## 19. Future features
 
 | Feature | Lands in | Windows-specific work |

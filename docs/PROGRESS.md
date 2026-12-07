@@ -1,5 +1,49 @@
 # Progress log
 
+## 2026-12-07: Windows acceptance in the running app (W7)
+
+The hands-on passes left open by W3–W6, as UI Automation scripts that drive `Fieldwork.exe` on
+the desktop ([WINDOWS_PLAN.md](WINDOWS_PLAN.md) §W7, which the original plan did not have). Still
+on the `w1-shared-editor` branch.
+
+### Completed behavior
+
+- `apps/windows/tests/desktop`: `FieldworkUia.psm1` (controls by accessible name, UIA patterns,
+  `SendInput` only with Fieldwork in the foreground), `acceptance.ps1` (DESIGN's demonstration,
+  27 checks) and `editing.ps1` (editing rows, revert, recovery and keyboard-only use, 47 checks).
+- `--qt-dialogs` chooses files in Qt's dialog inside the window, so the scripts never open a
+  Windows file dialog; they steer it to their scratch folder.
+- Fixes found by the runs: a canvas click no longer hides the panels; number fields no longer
+  loop on a clamped value or lose their model binding after a commit; Align Here works between
+  sets; Revert keeps a closed tour closed; the PDF is offered beside the show; screen readers can
+  press the custom tabs, list rows, section headers, welcome tiles, menu rows, play button and
+  Settings switches and cards; the Measure and Beat inputs are named and reachable by Tab, as are
+  the sidebar switcher and the set list (arrow keys change the set).
+- CI fixes from the W6 run: Qt archives extract with 7-Zip on the runner; the shared canvas code
+  imports CoreGraphics, which the macOS 26 SDK needs for `CGRect` and `CGPoint` members.
+- PARITY.md: Revert to Saved, Dirty state, Crash recovery, Click and extend selection, Select
+  All / Deselect All, Drag performers, Nudge, Exact coordinates, Add set, Delete set and Align
+  Here pass on Windows; the document and welcome rows are 🟡 with notes.
+
+### Commands actually run
+
+- `apps/windows/tests/desktop/acceptance.ps1`: 27 of 27 checks pass (New Show with 32 performers,
+  line and arc, a 16-count set, nudges, undo and redo, audio, two pins, playback, save, reopen,
+  a 34-page PDF matching the preview).
+- `apps/windows/tests/desktop/editing.ps1`: 47 of 47 checks pass.
+- `scripts/build-windows.ps1` and `ctest --preset x64-release`: contract, mp3_gapless and
+  render_goldens pass.
+- `scripts/test-portable.ps1`: every portable package passes, with the new bridge test that a
+  canvas press leaves the panels shown and that a new show's state encodes through its first
+  edits.
+
+### Not done
+
+- The macOS CoreGraphics fix is unverified until the Mac CI runs it (no Mac here).
+- The Mac half of the cross-platform gate, a spoken Narrator pass, dialog default and cancel
+  keys, the roster, paths, Draw Next Set, project settings, tempo conflicts and `.3du` import in
+  the running app, and the MSI on a clean machine.
+
 ## 2026-12-07: Windows performance, parity and distribution (W6, first pass)
 
 The checks that keep the two platforms in agreement, the Windows CI job, the installer and the
