@@ -539,8 +539,8 @@ Mac and Windows; no platform imports in shared packages (checked in CI).
 #### W1 status (2026-12-02)
 
 Steps 1, 2 and 6 done on Windows: `FieldworkEditor` with `EditorController`, the canvas value
-types and the platform protocols; the Mac `EditorModel` forwards to it. The Mac build and the
-platform-import CI check are still open; steps 3–5 (`CanvasInteraction`, `CanvasScene`,
+types and the platform protocols; the Mac `EditorModel` forwards to it. The Mac build is still
+open (the platform-import CI check arrived in W6); steps 3–5 (`CanvasInteraction`, `CanvasScene`,
 `TimelineLayout`) remain.
 
 ### W2 — ABI v2 and C++ integration
@@ -613,6 +613,54 @@ latency calibration UI; the field canvas in contrast themes; the Mac build of th
 Cross-platform document and geometry comparisons, renderer goldens, benchmarks, latency, DPI,
 keyboard-only use, Narrator, installer, clean-machine test, CI, documentation. Gate: DESIGN's M3
 exit gate.
+
+#### W6 status (2026-12-07, first pass)
+
+Built:
+
+- **Cross-platform golden** (`CrossPlatformGoldenTests` in `FieldworkEditor`,
+  `spec/fixtures/editor-canvas.json`): the SHA-256 of each fixture saved again (saving is
+  reproducible: fixed ZIP times, the vendored SQLite) and, at a 1200 × 700 viewport, every canvas
+  dot and overlay item for each set, a selection and the frame halfway through each move. Mac and
+  Windows CI both run it through `scripts/test-portable.*`, which now include `FieldworkEditor`
+  and fail when a shared package imports a UI framework (the W1 gate's CI check).
+- **Renderer goldens** (`render_goldens` in ctest, label `gui`): `Fieldwork.exe` draws the paths
+  fixture in all four field styles, in light, zoomed and at 1, 1.25, 1.5 and 2 device pixels per
+  point, and `first-light` with labels and a selection; `--crop=canvas` keeps the field only. A
+  fresh `FIELDWORK_PROFILE`, `--reduce-motion` and WARP (`QSG_RHI_PREFER_SOFTWARE_RENDERER`) make
+  repeated runs pixel-identical here; the comparison allows 0.4 % of pixels off by more than 40
+  levels and a mean difference of 1.5.
+- **Installer**: CPack builds the ZIP and a per-machine MSI with WiX 5 (a .NET tool installed into
+  `build/tools` by `scripts/package-windows.ps1`): Start menu shortcut, `.fieldwork` opens in
+  Fieldwork, `.3du` lists Fieldwork under Open with, a fixed upgrade code. `Fieldwork.exe` carries
+  the app icon (`resources/fieldwork.ico`, packed from the Mac icon by
+  `scripts/generate-windows-icon.py`) and a version resource.
+- **Clean-PATH run** (`scripts/smoke-windows-package.ps1`): the extracted ZIP, with only System32
+  on PATH, opens `first-light`, draws it and writes its coordinate PDF (`--export-pdf`).
+- **CI** (`windows-app` job): converter, Swift, cached Qt, build, ctest with the renderer goldens,
+  ZIP and MSI, the clean-PATH run; the packages are kept as a build artifact.
+- **Benchmarks**: the 350 × 150 fixture at 60 Hz in three styles (PERFORMANCE.md).
+
+Fixed on the way: the install-time license check had failed since `QtQuick.Dialogs` arrived in
+W3, because it deploys the Qt Quick Controls styles, the dialogs' fallback and
+`Qt.labs.folderlistmodel` (all LGPL-3.0-only in Qt's SBOM, now on the allowlist); editing
+`FieldworkEditor` did not rebuild `FieldworkCore.dll`; `build-windows.ps1` failed when its output
+was redirected.
+
+Open:
+
+- The renderer goldens and the MSI have not yet run on the CI image; the first run shows whether
+  WARP and font rasterization on Windows Server match this machine within the tolerance.
+- The MSI has not been installed: this machine runs Windows 11 Home (no Windows Sandbox) and a
+  per-machine install changes the system. The clean-machine test (install, open, play, export,
+  uninstall) still needs a virtual machine or Sandbox.
+- Signing (SignPath Foundation application), WinGet, GitHub Releases.
+- The package grew to 55 MB (ZIP) / 46 MB (MSI) from W0's 43 MB: every Qt Quick Controls style
+  ships for the dialogs' fallback. Dropping unused styles and a smaller ICU data build are the
+  size work.
+- Acceptance: DESIGN's demonstration scripted end to end in the app (§15); keyboard-only and
+  Narrator passes; a `drill1`-class benchmark; the W4/W5 hands-on passes and the cross-platform
+  gate on a Mac.
 
 ## 19. Future features
 

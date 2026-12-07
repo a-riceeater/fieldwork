@@ -1,5 +1,50 @@
 # Progress log
 
+## 2026-12-07: Windows performance, parity and distribution (W6, first pass)
+
+The checks that keep the two platforms in agreement, the Windows CI job, the installer and the
+first Windows benchmarks ([WINDOWS_PLAN.md](WINDOWS_PLAN.md) §W6). Still on the
+`w1-shared-editor` branch.
+
+### Completed behavior
+
+- Cross-platform golden: `CrossPlatformGoldenTests` pins the saved bytes of `first-light` and the
+  paths fixture and the canvas dots and overlay (view points) for every set, a selection and
+  mid-move frames in `spec/fixtures/editor-canvas.json`. The portable test scripts run
+  `FieldworkEditor` and reject UI framework imports in shared packages.
+- Renderer goldens: `render_goldens` (ctest, label `gui`) renders ten canvas cases through
+  `Fieldwork.exe` on WARP and compares them with `apps/windows/tests/rendering/goldens`.
+- Scripted runs: `--crop=canvas`, `--dark` and `--export-pdf FILE`.
+- Packaging: the MSI (WiX 5 through CPack, `scripts/package-windows.ps1`) with a Start menu
+  shortcut and `.fieldwork` / `.3du` associations; the app icon and version resource;
+  `scripts/smoke-windows-package.ps1` runs the extracted ZIP with only System32 on PATH.
+- CI: a `windows-app` job builds, tests, packages and smoke-tests the app.
+- Fixes: Qt Quick Dialogs' modules on the license allowlist (installs had failed since W3);
+  `FieldworkCore.dll` rebuilds when `FieldworkEditor` changes; `build-windows.ps1` works with
+  redirected output.
+
+### Commands actually run
+
+- `swift test` in `packages/FieldworkEditor` (20 tests, 0 failures); the golden was regenerated
+  with `FIELDWORK_UPDATE_GOLDENS=1` and fails when a coordinate is changed by 0.01.
+- `scripts/build-windows.ps1`: build and `ctest` (contract, mp3_gapless, render_goldens) pass.
+  `render_goldens` matched exactly on a second run and failed with a swapped golden.
+- `scripts/package-windows.ps1`: `Fieldwork-0.1.0-windows-x64.zip` 55.1 MB and `.msi` 45.8 MB;
+  the license check passes with 35 Qt modules.
+- `scripts/smoke-windows-package.ps1`: the extracted ZIP opened `first-light`, drew it and
+  exported 22 PDF pages with only System32 on PATH.
+- `Fieldwork.exe --benchmark 5` on the 350 × 150 fixture in three styles (PERFORMANCE.md).
+- Both portable test scripts' import checks were tried on sample files that import SwiftUI,
+  Combine and `struct AppKit.NSColor`.
+
+### Not done
+
+- The `windows-app` CI job has not run yet (nothing pushed during the work); the Mac CI run of
+  the new golden is the first Mac check of it.
+- Installing the MSI and the clean-machine test; signing, WinGet and Releases.
+- Package size (unused Qt Quick Controls styles, ICU data), the scripted acceptance demonstration,
+  keyboard-only and Narrator passes, a `drill1`-class benchmark, the W4/W5 hands-on passes.
+
 ## 2026-12-06: Windows media, timeline, import and export (W5, first pass)
 
 Windows now plays, aligns, imports and exports a show the way the Mac app does

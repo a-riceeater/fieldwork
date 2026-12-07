@@ -168,7 +168,7 @@ criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 | Whole Counts Only | Editor | Pausing lands on a whole count; readouts show whole counts | ✅ | 🟡 |
 | Count readouts | Editor | “7 counts · Set 22 → 23” style readouts, one-based, capped at the move length | ✅ | 🟡 |
 | Output latency calibration | Platform audio | Per-user offset applied to the clock, not to the show (Windows: the offset is read from settings; there is no calibration UI on either platform yet) | ✅ | 🟡 |
-| Smooth playback | UI | 350 × 150 fixture and a `drill1`-class show at 60 Hz with labels; see PERFORMANCE.md | ✅ | ⬜ |
+| Smooth playback | UI | 350 × 150 fixture and a `drill1`-class show at 60 Hz with labels; see PERFORMANCE.md (Windows: the 350 × 150 fixture holds 60 Hz in three styles, with labels; no `drill1`-class show is checked in to measure) | ✅ | 🟡 |
 
 ## Project settings, analysis, import and export
 

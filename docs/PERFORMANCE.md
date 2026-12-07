@@ -95,3 +95,31 @@ Use Release builds for normal performance evaluation. Debug retains `-Onone` for
 useful debugging; the fixes must also keep that build responsive. No comparative
 OpenMarch benchmark, GPU frame capture, Intel performance result or long-duration
 acoustic synchronization claim is implied by these measurements.
+
+## Windows, December 7, 2026 (W6)
+
+Machine: Intel Core i5-10400, AMD Radeon RX 6600, Windows 11, a 60 Hz display at 100 %.
+`Fieldwork.exe` RelWithDebInfo (`scripts/build-windows.ps1`), Direct3D 11, a 1440 × 960 window,
+the generated 350 performers × 150 sets fixture, dark appearance, embedded audio absent (the
+editor clock drives playback). Each line of the report covers one second of playback.
+
+| Field style | Frames per second | Polish per frame (mean of 1 s) | Worst polish | Sync |
+|---|---|---|---|---|
+| Default | 56 in the first second, then 60 | 2.6–3.6 ms | 8.7 ms | 13–19 µs |
+| Grass, labels always shown | 57, then 60 | 2.2–3.9 ms | 6.0 ms | 25–43 µs |
+| Textured grass | 57, then 59–60 | 2.1–4.7 ms | 11.4 ms | 11–21 µs |
+
+Playback follows the display's refresh rate. Polish (evaluating the frame in the Swift core
+and building the dot and label geometry) stays well inside the 16.7 ms frame; the field and
+timeline are built once or twice per run and the playhead is the only timeline change per
+frame. The first frame appears 835–860 ms after launch. No `drill1`-class show is checked in,
+so that workload has not been measured on Windows.
+
+Reproduce (a window opens for the run; the report is written to FILE):
+
+```powershell
+$env:FIELDWORK_PROFILE = "$env:TEMP\fieldwork-bench"   # fresh settings
+apps/windows/build/x64-release/Fieldwork.exe --benchmark 5 --size=1440x960 --dark --field=1 --labels --report FILE
+```
+
+`--performers N --sets M` change the generated fixture; `--open SHOW` measures a real show.
