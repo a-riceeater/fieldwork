@@ -39,7 +39,14 @@ on the `w1-shared-editor` branch.
 
 ### Not done
 
-- The macOS CoreGraphics fix is unverified until the Mac CI runs it (no Mac here).
+- CI (run 47935596169): `windows-app` (renderer goldens on the runner's WARP, ZIP, MSI, the
+  clean-PATH run) and `windows-portable` pass; on the Mac the portable tests, the shared editor
+  and its golden now pass, and the Mac app tests run for the first time on this branch. Two of
+  them fail and need a Mac to fix: `EditorLayoutTests.testTightPerformerIntervalsRemainVisibly
+  SeparateAtMidrangeZooms` (dots now cover the half-meter gaps at zoom) and
+  `PlaybackPerformanceTests.testFrameUpdatesReachNativeSurfacesWithoutInvalidatingDocumentUI`
+  (the field canvas has no state during playback), both from moving the canvas into
+  `FieldworkEditor` in W1–W4.
 - The Mac half of the cross-platform gate, a spoken Narrator pass, dialog default and cancel
   keys, the roster, paths, Draw Next Set, project settings, tempo conflicts and `.3du` import in
   the running app, and the MSI on a clean machine.
