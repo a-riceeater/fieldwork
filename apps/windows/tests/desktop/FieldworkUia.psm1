@@ -155,7 +155,8 @@ function Click-FwElement($Element, [switch]$Right) {
     Click-FwPoint $c.X $c.Y -Right:$Right
 }
 
-function Drag-FwPoint([int]$X1, [int]$Y1, [int]$X2, [int]$Y2, [int]$Steps = 12, [string[]]$Hold = @()) {
+# -Escape presses Escape before releasing, which cancels a drag in progress.
+function Drag-FwPoint([int]$X1, [int]$Y1, [int]$X2, [int]$Y2, [int]$Steps = 12, [string[]]$Hold = @(), [switch]$Escape) {
     Assert-FwForeground
     foreach ($k in $Hold) { [FwInput]::Key((Get-FwKey $k), $false) }
     [FwInput]::SetCursorPos($X1, $Y1) | Out-Null
@@ -165,6 +166,7 @@ function Drag-FwPoint([int]$X1, [int]$Y1, [int]$X2, [int]$Y2, [int]$Steps = 12, 
         [FwInput]::SetCursorPos([int]($X1 + ($X2 - $X1) * $i / $Steps), [int]($Y1 + ($Y2 - $Y1) * $i / $Steps)) | Out-Null
         Start-Sleep -Milliseconds 25
     }
+    if ($Escape) { [FwInput]::Key((Get-FwKey 'Escape'), $false); [FwInput]::Key((Get-FwKey 'Escape'), $true); Start-Sleep -Milliseconds 100 }
     [FwInput]::Mouse(0x0004)
     foreach ($k in $Hold) { [FwInput]::Key((Get-FwKey $k), $true) }
     Start-Sleep -Milliseconds 150
@@ -264,6 +266,9 @@ function Complete-FwQtFileDialog($Window, [string]$Title, [string]$Folder, [stri
     while ((Find-FwElement $Window $Title -Type 'Window' -Timeout 100 -Optional) -and [DateTime]::Now -lt $deadline) { Start-Sleep -Milliseconds 200 }
     if (Find-FwElement $Window $Title -Type 'Window' -Timeout 100 -Optional) { throw "The $Title dialog stayed open." }
 }
+
+# The element with keyboard focus, as Narrator would announce it.
+function Get-FwFocused { $Auto::FocusedElement }
 
 # Saves what is on screen inside a Fieldwork window (for the run's record and for failures).
 function Save-FwScreenshot($Window, [string]$Path) {
