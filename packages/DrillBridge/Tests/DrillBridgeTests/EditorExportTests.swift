@@ -321,6 +321,21 @@ final class EditorExportTests: XCTestCase, EditorCalls {
         XCTAssertEqual(try DocumentCodec.decode(bytes).show.title, "Saved Show")
         XCTAssertEqual(fw_editor_intent(9_999, nil, 0, nil, nil, nil), FWStatus.invalidArgument)
     }
+
+    /// The New Show flow's request, as the Windows acceptance run sends it: every state part must
+    /// keep encoding through the first edits, or the window stops refreshing.
+    func testNewShowStateEncodesThroughTheFirstEdits() throws {
+        let options = #"{"newShow":{"title":"Acceptance","field":"collegeFootball","sections":[{"name":"Trumpet","prefix":"T","count":12},{"name":"Mellophone","prefix":"M","count":8},{"name":"Baritone","prefix":"E","count":12}],"numerator":4,"denominator":4,"bpm":120,"measures":16,"countingMode":"measures","setCount":1,"countsPerSet":16}}"#
+        let editor = makeEditor(options: options)
+        defer { fw_editor_destroy(editor) }
+        let all: UInt32 = 0xFFFF
+        _ = state(editor, all)
+        for text in [#"{"type":"tourDismiss"}"#, #"{"type":"placeUnplaced"}"#] {
+            XCTAssertEqual(intent(editor, text).status, 0, text)
+            _ = state(editor, all)
+        }
+        XCTAssertEqual((state(editor, 32)["tour"] as? [String: Any])?["active"] as? Bool, false)
+    }
 }
 
 /// Raw-pointer calls shared by the ABI v2 tests.
