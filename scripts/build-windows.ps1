@@ -16,7 +16,7 @@ if (-not $env:VSCMD_VER) {
     $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
     if (-not $vs) { throw 'Visual Studio with the C++ x64 tools was not found.' }
     $vcvars = Join-Path $vs 'VC/Auxiliary/Build/vcvars64.bat'
-    cmd /c "`"$vcvars`" >nul && set" | ForEach-Object {
+    cmd /c "`"$vcvars`" >nul 2>&1 && set" | ForEach-Object {
         if ($_ -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($matches[1], $matches[2]) }
     }
 }
