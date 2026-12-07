@@ -1,7 +1,8 @@
 # Installs the Qt version pinned in apps/windows/qt-version.txt for MSVC x64 from the official
 # Qt archive (download.qt.io), without an account or the online installer. Only the modules the
 # Windows frontend uses are installed; each archive is checked against its published SHA-1.
-# Extraction uses Windows' tar (libarchive), which reads .7z.
+# Extraction uses 7-Zip when it is installed (GitHub's Windows images have it; their tar.exe
+# lacks the LZMA codec), otherwise Windows' tar (libarchive), which reads .7z on Windows 11.
 param(
     [string]$Destination = (Join-Path $env:USERPROFILE 'Qt'),
     [string]$Mirror = 'https://download.qt.io/online/qtsdkrepository'
@@ -10,6 +11,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $version = (Get-Content (Join-Path $root 'apps/windows/qt-version.txt') -Raw).Trim()
 $compact = $version -replace '\.', ''
+$sevenZip = @((Get-Command 7z -ErrorAction SilentlyContinue).Source, (Join-Path $env:ProgramFiles '7-Zip\7z.exe')) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
 $repo = "$Mirror/windows_x86/desktop/qt6_$compact/qt6_${compact}_msvc2022_64"
 $prefix = Join-Path $Destination "$version/msvc2022_64"
 
@@ -40,7 +42,7 @@ foreach ($package in $updates.Updates.PackageUpdate) {
         $actual = (Get-FileHash -Algorithm SHA1 $file).Hash.ToLowerInvariant()
         if ($actual -ne $expected) { throw "SHA-1 mismatch for $archive ($actual, expected $expected)" }
         Write-Host "Verified $archive"
-        tar -xf $file -C $prefix
+        if ($sevenZip) { & $sevenZip x -y -bso0 -bsp0 "-o$prefix" $file } else { tar -xf $file -C $prefix }
         if ($LASTEXITCODE -ne 0) { throw "Could not extract $archive" }
     }
 }
