@@ -146,13 +146,32 @@ install(CODE "execute_process(COMMAND \"${CMAKE_COMMAND}\"
     -D \"ALLOWED=${FW_QT_ALLOWED}\"
     -P \"${CMAKE_CURRENT_LIST_DIR}/CheckDeployedLicenses.cmake\" COMMAND_ERROR_IS_FATAL ANY)")
 
-# Portable ZIP for W0 clean-machine tests; the signed installer comes in W6 (docs/WINDOWS_PLAN.md §15).
+# Packages (docs/WINDOWS_PLAN.md §17): a portable ZIP and a per-machine MSI built by the WiX .NET
+# tool (scripts/package-windows.ps1 installs WiX 5 into build/tools). The MSI adds a Start menu
+# shortcut, opens .fieldwork shows and offers Fieldwork under Open with for .3du drills.
 set(CPACK_PACKAGE_NAME Fieldwork)
 set(CPACK_PACKAGE_VENDOR Fieldwork)
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Marching band drill design")
+set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/a-riceeater/fieldwork")
 set(CPACK_PACKAGE_FILE_NAME "Fieldwork-${PROJECT_VERSION}-windows-x64")
-set(CPACK_GENERATOR ZIP)
+set(CPACK_PACKAGE_INSTALL_DIRECTORY Fieldwork)
+set(CPACK_PACKAGE_EXECUTABLES Fieldwork Fieldwork)
+set(CPACK_GENERATOR ZIP WIX)
 set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY ON)
 set(CPACK_PACKAGE_DIRECTORY "${CMAKE_BINARY_DIR}/package")
+# WiX shows the license from a .txt or .rtf file.
+configure_file("${FW_REPO_ROOT}/LICENSE" "${CMAKE_CURRENT_BINARY_DIR}/License.txt" COPYONLY)
+set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_CURRENT_BINARY_DIR}/License.txt")
+set(CPACK_WIX_VERSION 4)
+# Never change: Windows Installer finds older Fieldwork installs to upgrade by this code.
+set(CPACK_WIX_UPGRADE_GUID "91018CD8-0025-4AB5-B29C-E3233936D56B")
+set(CPACK_WIX_PRODUCT_ICON "${FW_ICON_PATH}")
+set(CPACK_WIX_PROGRAM_MENU_FOLDER .)
+set(CPACK_WIX_INSTALL_SCOPE perMachine)
+set(CPACK_WIX_ARCHITECTURE x64)
+set(CPACK_WIX_PATCH_FILE "${CMAKE_CURRENT_SOURCE_DIR}/packaging/associations.xml")
+set(CPACK_PROJECT_CONFIG_FILE "${CMAKE_CURRENT_SOURCE_DIR}/packaging/CPackOptions.cmake")
+set(CPACK_WIX_PROPERTY_ARPURLINFOABOUT "${CPACK_PACKAGE_HOMEPAGE_URL}")
 include(CPack)
 
 # Renderer goldens: Fieldwork.exe draws the fixtures and the canvas is compared with the committed

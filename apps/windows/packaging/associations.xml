@@ -1,0 +1,16 @@
+<!-- Injected by CPack into the WiX component that installs Fieldwork.exe (CPACK_WIX_PATCH_FILE).
+     .fieldwork shows open in Fieldwork; .3du drills list Fieldwork under Open with, as the Mac app
+     is an alternate handler for them, and open the Import Drill window. -->
+<CPackWiXPatch>
+  <CPackWiXFragment Id="CM_CP_bin.Fieldwork.exe">
+    <ProgId Id="Fieldwork.Show" Description="Fieldwork Show" Icon="CM_FP_bin.Fieldwork.exe" IconIndex="0">
+      <Extension Id="fieldwork" ContentType="application/vnd.fieldwork.show">
+        <Verb Id="open" Command="Open" TargetFile="CM_FP_bin.Fieldwork.exe" Argument="&quot;%1&quot;" />
+      </Extension>
+    </ProgId>
+    <ProgId Id="Fieldwork.Drill3du" Description="3du Drill" Icon="CM_FP_bin.Fieldwork.exe" IconIndex="0" />
+    <RegistryValue Root="HKCR" Key="Fieldwork.Drill3du\shell\open\command" Type="string"
+                   Value="&quot;[#CM_FP_bin.Fieldwork.exe]&quot; &quot;%1&quot;" />
+    <RegistryValue Root="HKCR" Key=".3du\OpenWithProgids" Name="Fieldwork.Drill3du" Type="string" Value="" />
+  </CPackWiXFragment>
+</CPackWiXPatch>
