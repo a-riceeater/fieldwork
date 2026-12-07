@@ -110,8 +110,6 @@ FwPanel {
                         implicitHeight: 24
                         radius: Theme.radiusField
                         color: Theme.fieldFill
-                        Accessible.role: Accessible.EditableText
-                        Accessible.name: modelData
                         Row {
                             id: posRow
                             anchors.centerIn: parent
@@ -120,6 +118,8 @@ FwPanel {
                             TextInput {
                                 width: 30
                                 text: "1"
+                                // The input itself carries the name, so a screen reader reads and sets "Measure".
+                                Accessible.name: parent.parent.modelData
                                 Component.onCompleted: alignPosition.inputs.push(this)
                                 font.family: Theme.family
                                 font.pixelSize: Theme.controlText
@@ -158,7 +158,7 @@ FwPanel {
             bridge: panel.bridge
             dark: Theme.dark
             Accessible.role: Accessible.Slider
-            Accessible.name: "Timeline, " + panel.bridge.sets.length + " sets, " + panel.bridge.audioPins
+            Accessible.name: "Timeline, " + panel.bridge.sets.length + (panel.bridge.sets.length === 1 ? " set, " : " sets, ") + panel.bridge.audioPins
                              + (panel.bridge.audioPins === 1 ? " audio pin" : " audio pins") + ". Click to move the playhead; drag a pin to move it."
             onAnchorMenuRequested: (index, label, x, y) => {
                 anchorMenu.anchor = index
