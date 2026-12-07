@@ -78,6 +78,17 @@ T.Popup {
                 width: Math.max(implicitWidth, column.width)
                 implicitWidth: separator ? 0 : label.implicitWidth + 44 + (shortcutLabel.text.length > 0 ? shortcutLabel.implicitWidth + 28 : 0)
                 height: separator ? 9 : caption ? label.implicitHeight + 6 : 24
+                function pick() {
+                    menu.close()
+                    menu.picked(row.modelData.value)
+                }
+                // Each row is a menu item to screen readers, which can press it (UI Automation's Invoke).
+                Accessible.role: separator ? Accessible.Separator : caption ? Accessible.StaticText : Accessible.MenuItem
+                Accessible.name: separator ? "" : (modelData.text || "")
+                Accessible.description: modelData.shortcut || ""
+                Accessible.checkable: modelData.checked !== undefined
+                Accessible.checked: !!modelData.checked
+                Accessible.onPressAction: if (enabledEntry) pick()
                 Rectangle {
                     visible: row.separator
                     anchors.verticalCenter: parent.verticalCenter
@@ -133,10 +144,7 @@ T.Popup {
                     hoverEnabled: true
                     enabled: row.enabledEntry
                     onEntered: menu.currentIndex = row.index
-                    onClicked: {
-                        menu.close()
-                        menu.picked(row.modelData.value)
-                    }
+                    onClicked: row.pick()
                 }
             }
         }
