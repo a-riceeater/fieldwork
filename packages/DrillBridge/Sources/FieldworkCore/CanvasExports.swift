@@ -106,7 +106,6 @@ extension BridgeEditor {
         var overlay = true
         switch kind {
         case .pointerDown:
-            editor.focusesCanvas = true
             canvas.pointerDown(at: point, clickCount: Int(max(1, event.clicks)), modifiers: modifiers)
         case .pointerDrag: canvas.pointerDragged(to: point, modifiers: modifiers)
         case .pointerUp: canvas.pointerUp(at: point, clickCount: Int(max(1, event.clicks)), modifiers: modifiers)

@@ -49,6 +49,7 @@ final class EditorExportTests: XCTestCase, EditorCalls {
         }
         let origin = Point2(start.x, start.y)
         XCTAssertTrue(EditorChanges(rawValue: send(0, origin).0).contains(.selection))
+        XCTAssertFalse(bridge.editor.focusesCanvas, "A click selects; it does not hide the panels (Hide Panels is focusesCanvas)")
         let step = bridge.editor.show.field.stepSize
         let target = origin + Point2(2 * step, 0)
         XCTAssertEqual(send(1, target, modifiers: 4).0 & fwChangedDrag, fwChangedDrag, "Dragging previews")
