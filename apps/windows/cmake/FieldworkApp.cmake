@@ -143,3 +143,14 @@ set(CPACK_GENERATOR ZIP)
 set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY ON)
 set(CPACK_PACKAGE_DIRECTORY "${CMAKE_BINARY_DIR}/package")
 include(CPack)
+
+# Renderer goldens: Fieldwork.exe draws the fixtures and the canvas is compared with the committed
+# PNGs (FIELDWORK_UPDATE_GOLDENS=1 rewrites them). It opens windows, so it carries the gui label:
+# `ctest -LE gui` skips it.
+add_executable(fw_render_golden_test tests/rendering/render_golden_test.cpp)
+target_link_libraries(fw_render_golden_test PRIVATE Qt6::Core Qt6::Gui)
+add_dependencies(fw_render_golden_test Fieldwork)
+add_test(NAME render_goldens
+         COMMAND fw_render_golden_test "$<TARGET_FILE:Fieldwork>" "${FW_REPO_ROOT}"
+                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/rendering/goldens" "${CMAKE_CURRENT_BINARY_DIR}/render-goldens")
+set_tests_properties(render_goldens PROPERTIES LABELS gui TIMEOUT 600)
