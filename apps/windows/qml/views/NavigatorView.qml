@@ -66,6 +66,8 @@ FwPanel {
                 Accessible.role: Accessible.ListItem
                 Accessible.name: "Set " + modelData.label + (modelData.rehearsalMark ? ", rehearsal mark " + modelData.rehearsalMark : "") + ", " + modelData.detail
                 Accessible.selected: selected
+                Accessible.onPressAction: navigator.bridge.currentSet = row.index
+                Accessible.onToggleAction: navigator.bridge.currentSet = row.index
                 Rectangle {
                     x: 10
                     y: 1
@@ -210,6 +212,10 @@ FwPanel {
                 height: modelData.header ? 30 : 24
                 Accessible.role: modelData.header ? Accessible.Heading : Accessible.ListItem
                 Accessible.name: modelData.header ? modelData.section.name + ", " + modelData.section.count + " performers" : modelData.performer.label
+                Accessible.selected: !modelData.header && navigator.bridge.selection.indexOf(modelData.performer.index) >= 0
+                // A performer row selects that performer; toggling adds or removes it, as Ctrl-click does.
+                Accessible.onPressAction: if (!modelData.header) navigator.bridge.intent({ type: "select", performers: [modelData.performer.index] })
+                Accessible.onToggleAction: if (!modelData.header) navigator.bridge.intent({ type: "select", performers: [modelData.performer.index], additive: true })
                 // Section header
                 RowLayout {
                     visible: rosterRow.modelData.header

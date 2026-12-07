@@ -32,6 +32,8 @@ Row {
             Accessible.role: Accessible.RadioButton
             Accessible.name: modelData === "" ? "Section symbol" : picker.titles[index - 1]
             Accessible.checked: chosen
+            Accessible.onPressAction: picker.picked(cell.modelData)
+            Accessible.onToggleAction: picker.picked(cell.modelData)
             SymbolGlyph {
                 anchors.centerIn: parent
                 size: 10

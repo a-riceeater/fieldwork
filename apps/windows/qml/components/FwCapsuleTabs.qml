@@ -49,6 +49,13 @@ Rectangle {
                 Accessible.role: Accessible.PageTab
                 Accessible.name: modelData
                 Accessible.selected: index === control.currentIndex
+                // Narrator and UI Automation choose a tab through these, as a click does.
+                function choose() {
+                    control.currentIndex = index
+                    control.activated(index)
+                }
+                Accessible.onPressAction: choose()
+                Accessible.onToggleAction: choose()
                 Text {
                     anchors.centerIn: parent
                     text: parent.modelData
@@ -59,10 +66,7 @@ Rectangle {
                 }
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: {
-                        control.currentIndex = parent.index
-                        control.activated(parent.index)
-                    }
+                    onClicked: parent.choose()
                 }
             }
         }

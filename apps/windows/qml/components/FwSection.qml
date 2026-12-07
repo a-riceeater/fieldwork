@@ -21,6 +21,7 @@ ColumnLayout {
         implicitHeight: 18
         Accessible.role: Accessible.Button
         Accessible.name: (section.expanded ? "Collapse " : "Expand ") + section.title
+        Accessible.onPressAction: section.expanded = !section.expanded
         Row {
             x: Theme.xs
             anchors.verticalCenter: parent.verticalCenter

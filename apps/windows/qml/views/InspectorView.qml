@@ -572,6 +572,7 @@ FwPanel {
                             implicitHeight: issueColumn.implicitHeight + 4
                             Accessible.role: Accessible.Button
                             Accessible.name: modelData.title + ". " + modelData.message
+                            Accessible.onPressAction: inspector.bridge.intent({ type: "jumpToIssue", index: issueRow.modelData.index })
                             Rectangle { anchors.fill: parent; anchors.margins: -2; radius: 6; color: issueMouse.containsMouse ? Theme.hover : "transparent" }
                             ColumnLayout {
                                 id: issueColumn

@@ -124,6 +124,8 @@ Window {
                         color: recentArea.containsMouse || ListView.isCurrentItem && recentList.activeFocus ? Theme.hover : "transparent"
                         Accessible.role: Accessible.ListItem
                         Accessible.name: App.baseNameOf(modelData)
+                        Accessible.description: App.folderOf(modelData)
+                        Accessible.onPressAction: App.openPath(modelData)
                         RowLayout {
                             anchors.fill: parent
                             anchors.leftMargin: 8
@@ -248,6 +250,7 @@ Window {
         Accessible.role: Accessible.Button
         Accessible.name: heading
         Accessible.description: detail
+        Accessible.onPressAction: clicked()
         Keys.onReturnPressed: clicked()
         Keys.onSpacePressed: clicked()
         RowLayout {

@@ -25,6 +25,12 @@ FwGlass {
             Accessible.role: Accessible.PageTab
             Accessible.name: modelData.tip
             Accessible.selected: selected
+            function choose() {
+                picker.currentIndex = segment.index
+                picker.activated(segment.index)
+            }
+            Accessible.onPressAction: choose()
+            Accessible.onToggleAction: choose()
             Icon {
                 anchors.centerIn: parent
                 visible: !segment.modelData.text
@@ -45,10 +51,7 @@ FwGlass {
                 id: area
                 anchors.fill: parent
                 hoverEnabled: true
-                onClicked: {
-                    picker.currentIndex = segment.index
-                    picker.activated(segment.index)
-                }
+                onClicked: segment.choose()
             }
             FwToolTip {
                 text: segment.modelData.tip
