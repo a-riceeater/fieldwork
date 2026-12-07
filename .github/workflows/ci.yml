@@ -31,6 +31,54 @@ jobs:
           FIELDWORK_REQUIRE_CONVERTER: "1"
         run: ./scripts/test-portable.ps1
 
+  windows-app:
+    # The Qt frontend: build, contract/audio/renderer-golden tests, the ZIP and MSI, and a run of
+    # the packaged app with only System32 on PATH (docs/WINDOWS_PLAN.md §15, §17).
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Build the converter Import Drill bundles
+        shell: bash
+        run: sh scripts/build-converter.sh --native
+      - uses: compnerd/gha-setup-swift@v0.3.0
+        with:
+          branch: swift-6.4.0-release
+          tag: 6.4.0-RELEASE
+      - name: Restore Qt
+        id: qt
+        uses: actions/cache@v4
+        with:
+          path: ~/Qt
+          key: qt-msvc2022_64-${{ hashFiles('apps/windows/qt-version.txt', 'scripts/install-qt-windows.ps1') }}
+      - name: Install Qt
+        if: steps.qt.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: ./scripts/install-qt-windows.ps1
+      - name: Build and test the app
+        shell: pwsh
+        run: ./scripts/build-windows.ps1
+      - name: Keep the renderer differences
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-goldens
+          path: apps/windows/build/x64-release/render-goldens
+          if-no-files-found: ignore
+      - name: Package the ZIP and MSI
+        shell: pwsh
+        run: ./scripts/package-windows.ps1
+      - name: Run the packaged app with only System32 on PATH
+        shell: pwsh
+        run: ./scripts/smoke-windows-package.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fieldwork-windows-x64
+          path: |
+            apps/windows/build/x64-release/package/*.zip
+            apps/windows/build/x64-release/package/*.msi
+
   macos:
     # The app uses Liquid Glass APIs (glassEffect, .glass button styles), which
     # need the macOS 26 SDK. macos-15 defaults to Xcode 16, which lacks them.
