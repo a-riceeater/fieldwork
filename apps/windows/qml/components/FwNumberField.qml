@@ -43,9 +43,10 @@ FwRow {
             else text = control.value.toFixed(control.places)
         }
         // Assistive technology (UI Automation's Value pattern) sets the text without focusing the
-        // field or pressing Enter; such a value commits at once. Typing still waits for Enter.
+        // field or pressing Enter; such a value commits at once. Typing still waits for Enter, and
+        // the field showing its own value (a preset's count 0 under a minimum of 1) commits nothing.
         onTextChanged: {
-            if (activeFocus) return
+            if (activeFocus || text === control.value.toFixed(control.places)) return
             const parsed = Number(text.trim())
             if (text.trim().length > 0 && isFinite(parsed)) control.commit(parsed)
         }
