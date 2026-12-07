@@ -2,9 +2,16 @@
 find_package(Qt6 ${FW_QT_VERSION} EXACT REQUIRED COMPONENTS Core Gui Qml Quick QuickTemplates2 QuickShapes QuickEffects ShaderTools)
 qt_standard_project_setup(REQUIRES ${FW_QT_VERSION})
 
-# Only LGPLv3 Qt modules may be linked (docs/WINDOWS_PLAN.md §3).
+# Only LGPLv3 Qt modules may be linked or deployed (docs/WINDOWS_PLAN.md §3).
 set(FW_QT_ALLOWED Core Gui Qml QmlModels QmlMeta QmlWorkerScript Network OpenGL Quick QuickControls2
     QuickControls2Basic QuickTemplates2 QuickLayouts QuickShapes QuickEffects QuickDialogs2 Svg ShaderTools)
+# QtQuick.Dialogs brings its non-native fallback, Qt.labs.folderlistmodel and every Qt Quick Controls
+# style. Qt's SBOM (qtdeclarative-<version>.spdx.json) declares each LGPL-3.0-only or GPL or commercial.
+list(APPEND FW_QT_ALLOWED LabsFolderListModel QuickDialogs2QuickImpl QuickDialogs2Utils QuickNativeStyle QuickControls2Impl
+    QuickControls2BasicStyleImpl QuickControls2FluentWinUI3 QuickControls2FluentWinUI3StyleImpl QuickControls2Fusion
+    QuickControls2FusionStyleImpl QuickControls2Imagine QuickControls2ImagineStyleImpl QuickControls2Material
+    QuickControls2MaterialStyleImpl QuickControls2Universal QuickControls2UniversalStyleImpl QuickControls2Windows
+    QuickControls2WindowsStyleImpl)
 
 qt_add_executable(Fieldwork WIN32
     src/app/main.cpp
