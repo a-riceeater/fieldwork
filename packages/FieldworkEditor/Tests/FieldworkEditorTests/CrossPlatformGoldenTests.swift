@@ -134,12 +134,13 @@ final class CrossPlatformGoldenTests: XCTestCase {
             let at = "\(fixture), \(af["name"] as? String ?? "?")"
             XCTAssertEqual(ef["caption"] as? String, af["caption"] as? String, "\(at): caption")
             for layer in ["dots", "under", "over"] {
-                compare(ef[layer] as? [[String: Any]] ?? [], af[layer] as? [[String: Any]] ?? [], at: "\(at), \(layer)")
+                compareItems(ef[layer] as? [[String: Any]] ?? [], af[layer] as? [[String: Any]] ?? [], at: "\(at), \(layer)")
             }
         }
     }
 
-    static func compare(_ expected: [[String: Any]], _ actual: [[String: Any]], at: String) {
+    // Its own name: XCTestCase methods are Objective-C on the Mac, where overloads share a selector.
+    static func compareItems(_ expected: [[String: Any]], _ actual: [[String: Any]], at: String) {
         guard expected.count == actual.count else {
             XCTFail("\(at): \(actual.count) items, expected \(expected.count)")
             return
