@@ -5,6 +5,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLocale>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QThreadPool>
 #include <QUuid>
@@ -281,7 +282,9 @@ void DocumentController::revert() {
     }
     try {
         const size_t oldLocks = journalLocks_.size();
-        auto editor = fw::Editor::open(std::as_bytes(std::span(bytes.constData(), size_t(bytes.size()))), editorOptions(preferences_));
+        // Today's preferences, not those from when the file was opened: a tour closed since then stays closed.
+        const QString preferences = QSettings().value(QStringLiteral("editor/preferences"), preferences_).toString();
+        auto editor = fw::Editor::open(std::as_bytes(std::span(bytes.constData(), size_t(bytes.size()))), editorOptions(preferences));
         bridge_->reset(std::move(editor));
         // The replaced editor deleted its journal; release that journal's lock.
         journalLocks_.erase(journalLocks_.begin(), journalLocks_.begin() + qsizetype(oldLocks));
