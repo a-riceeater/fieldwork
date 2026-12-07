@@ -478,6 +478,8 @@ Window {
     ExportDialog {
         id: exportDialog
         bridge: root.bridge
+        // Beside the show ("Halftime coordinates.pdf"), or in Documents while it is untitled.
+        suggestedFile: String(root.document.suggestedSaveUrl()).replace(/\.fieldwork$/i, "") + " coordinates.pdf"
     }
     ImportReportDialog { id: importReportDialog }
 

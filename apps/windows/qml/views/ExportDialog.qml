@@ -11,6 +11,8 @@ FwDialog {
     property bool includeCharts: true
     property bool includeNames: false
     property string key: ""
+    /// Where Export PDF… first offers to write, as a file URL.
+    property string suggestedFile: ""
     property int pages: 0
     property string error: ""
     property bool rendering: false
@@ -116,7 +118,7 @@ FwDialog {
         fileMode: FileDialog.SaveFile
         defaultSuffix: "pdf"
         nameFilters: ["PDF (*.pdf)"]
-        currentFile: "file:///" + encodeURIComponent(sheet.bridge.title + " coordinates.pdf")
+        selectedFile: sheet.suggestedFile
         onAccepted: sheet.bridge.writePdf(selectedFile, sheet.key)
     }
 }
