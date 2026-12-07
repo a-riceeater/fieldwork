@@ -101,6 +101,7 @@ try {
     Invoke-FwElement (E 'Undo *' 'Button'); Invoke-FwElement (E 'Undo *' 'Button'); Invoke-FwElement (E 'Undo *' 'Button')
     Start-Sleep -Milliseconds 300
     Check ([Math]::Abs((XSteps) - $x0) -lt 0.01) 'three undos restore T1'
+    Check (-not (Get-FwWindows)[0].Current.Name.StartsWith('*')) 'undoing back to the saved state clears the unsaved mark'
 
     # Drag a performer four steps; Escape during a drag cancels it.
     $c = DotCenter 'T1'
@@ -176,6 +177,7 @@ try {
     Invoke-FwElement (E 'Revert' 'Button')
     Check (Wait-Until { -not (Get-FwWindows)[0].Current.Name.StartsWith('*') -and (SetNames) -notcontains 'Set Ballad' -and (Summary) -notmatch 'note' }) 'File > Revert to Saved restores the file'
     Check (-not (Has 'Getting started*' 'Window')) 'the closed tour stays closed after reverting'
+    Check ((UndoName) -eq 'Nothing to undo') "reverting resets the undo history ($(UndoName))"
 
     # Keyboard only: Tab reaches the toolbar, sets, field, inspector and timeline and comes round.
     ClickEmpty
@@ -220,6 +222,7 @@ try {
     Start-Editing
     $welcome = Wait-FwWindow 'Welcome to Fieldwork'
     Check (Wait-Until { Find-FwElement $welcome 'Recover' 'Button' -Timeout 200 -Optional }) 'relaunching offers to recover the unsaved change'
+    Check ((Find-FwElement $welcome 'Discard' 'Button' -Timeout 500 -Optional) -and (Find-FwElement $welcome 'Decide Later' 'Button' -Timeout 500 -Optional)) 'with Discard and Decide Later beside Recover'
     Invoke-FwElement (Find-FwElement $welcome 'Recover' 'Button')
     # As on the Mac, the recovered show opens untitled under its show title; Save offers the original file.
     $script:editor = Wait-FwWindow '*First Light*'
