@@ -53,7 +53,7 @@ static class Program
 
     static int Main()
     {
-        Check(Native.fw_abi_version() == 1, "ABI version is 1");
+        Check(Native.fw_abi_version() == 2, "ABI version is 2 (v1 calls kept)");
 
         var title = Encoding.UTF8.GetBytes("Interop Show");
         Check(Native.fw_session_create(title, title.Length, out var handle) == 0, "create session");
