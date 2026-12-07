@@ -132,12 +132,14 @@ FwPanel {
                     }
                 }
             }
+            // Pins go wherever the playhead is, between sets included, as on the Mac; only a
+            // read-only show refuses them.
             FwButton {
                 objectName: "tour.timeline.alignHere"
                 text: "Align Here"
                 iconName: "pin"
                 prominent: true
-                enabled: panel.bridge.hasAudio && panel.bridge.editable
+                enabled: panel.bridge.hasAudio && !panel.bridge.readOnlyReason
                 tip: "Pin the measure and beat to the playhead's exact sample"
                 onClicked: panel.bridge.intent({ type: "alignHere", measure: Number(alignPosition.inputs[0].text) || 1,
                                                  beat: Number(alignPosition.inputs[1].text) || 1 })
@@ -145,7 +147,7 @@ FwPanel {
             FwButton {
                 text: "Align Set " + panel.alignSet.label + " Here"
                 iconName: "flagFill"
-                enabled: panel.bridge.hasAudio && panel.bridge.editable
+                enabled: panel.bridge.hasAudio && !panel.bridge.readOnlyReason
                 tip: "Pin the arrival of the set you last chose to the playhead, wherever it is in the music"
                 onClicked: panel.bridge.intent({ type: "alignSelectedSetHere" })
             }
