@@ -29,6 +29,10 @@ qt_add_executable(Fieldwork WIN32
     src/rendering/GlyphAtlas.cpp src/rendering/GlyphAtlas.hpp
     src/rendering/Materials.cpp src/rendering/Materials.hpp
     src/rendering/TimelineItem.cpp src/rendering/TimelineItem.hpp)
+# The icon and version resource (Explorer, the taskbar, every window and the installer).
+set(FW_ICON_PATH "${CMAKE_CURRENT_SOURCE_DIR}/resources/fieldwork.ico")
+configure_file(resources/Fieldwork.rc.in "${CMAKE_CURRENT_BINARY_DIR}/Fieldwork.rc" @ONLY)
+target_sources(Fieldwork PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/Fieldwork.rc")
 # The generated QML type registrations include headers by file name.
 target_include_directories(Fieldwork PRIVATE src src/app src/models src/rendering)
 target_link_libraries(Fieldwork PRIVATE fw_interop fw_audio windowsapp d3d11 d2d1 dxgi Windows.Data.Pdf Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick)
