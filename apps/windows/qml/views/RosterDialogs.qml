@@ -141,7 +141,7 @@ Item {
                 width: 160
                 text: addDialog.prefix
                 Accessible.name: "Label letter"
-                onTextEdited: addDialog.prefix = text
+                onTextChanged: addDialog.prefix = text
             }
         }
         FwRow {

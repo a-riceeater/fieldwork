@@ -10,10 +10,12 @@ FwRow {
     property real step: 1
     property real minimum: -1e9
     property real maximum: 1e9
+    /// What a screen reader calls the field when the visible label alone is ambiguous ("Trumpet count").
+    property string accessibleName: label
     signal committed(real value)
 
     Accessible.role: Accessible.SpinBox
-    Accessible.name: label
+    Accessible.name: accessibleName
 
     function commit(v) {
         const clamped = Math.max(minimum, Math.min(maximum, v))
@@ -34,11 +36,18 @@ FwRow {
         width: 96
         horizontalAlignment: TextInput.AlignRight
         text: control.value.toFixed(control.places)
-        Accessible.name: control.label
+        Accessible.name: control.accessibleName
         onEditingFinished: {
             const parsed = Number(text.trim())
             if (text.trim().length > 0 && isFinite(parsed)) control.commit(parsed)
             else text = control.value.toFixed(control.places)
+        }
+        // Assistive technology (UI Automation's Value pattern) sets the text without focusing the
+        // field or pressing Enter; such a value commits at once. Typing still waits for Enter.
+        onTextChanged: {
+            if (activeFocus) return
+            const parsed = Number(text.trim())
+            if (text.trim().length > 0 && isFinite(parsed)) control.commit(parsed)
         }
         Keys.onUpPressed: event => control.commit(control.value + control.stepSize(event.modifiers))
         Keys.onDownPressed: event => control.commit(control.value - control.stepSize(event.modifiers))

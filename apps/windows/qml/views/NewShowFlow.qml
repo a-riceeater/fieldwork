@@ -128,7 +128,7 @@ Rectangle {
                     font.pixelSize: Theme.body
                     placeholderText: "Show title"
                     text: flow.title
-                    onTextEdited: flow.title = text
+                    onTextChanged: flow.title = text
                     Component.onCompleted: forceActiveFocus()
                 }
                 GridLayout {
@@ -151,6 +151,8 @@ Rectangle {
                             Accessible.role: Accessible.RadioButton
                             Accessible.name: modelData.name
                             Accessible.checked: chosen
+                            Accessible.onPressAction: flow.field = card.modelData.id
+                            Accessible.onToggleAction: flow.field = card.modelData.id
                             FieldThumbnail {
                                 anchors.left: parent.left
                                 anchors.right: parent.right
@@ -229,7 +231,7 @@ Rectangle {
                                 Layout.preferredWidth: 190
                                 placeholderText: "Section name"
                                 text: sectionRow.name
-                                onTextEdited: sections.setProperty(sectionRow.index, "name", text)
+                                onTextChanged: if (text !== sectionRow.name) sections.setProperty(sectionRow.index, "name", text)
                             }
                             Item { Layout.fillWidth: true }
                             Hint { text: "Letter" }
@@ -240,11 +242,12 @@ Rectangle {
                                 text: sectionRow.prefix
                                 placeholderText: sectionRow.name.slice(0, 1)
                                 Accessible.name: sectionRow.name + " letter"
-                                onTextEdited: sections.setProperty(sectionRow.index, "prefix", text.toUpperCase())
+                                onTextChanged: if (text.toUpperCase() !== sectionRow.prefix) sections.setProperty(sectionRow.index, "prefix", text.toUpperCase())
                             }
                             FwNumberField {
                                 Layout.fillWidth: false
                                 label: "Count"
+                                accessibleName: sectionRow.name + " count"
                                 places: 0
                                 minimum: 0
                                 maximum: 400
