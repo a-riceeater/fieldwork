@@ -1,4 +1,7 @@
-cmake_policy(SET CMP0207 NEW)
+# CMP0207 (newer CMake) normalizes paths in file(GET_RUNTIME_DEPENDENCIES); older CMake does not know it.
+if(POLICY CMP0207)
+    cmake_policy(SET CMP0207 NEW)
+endif()
 # cmake -D CORE_DLL=... -D RUNTIME_DIR=... -D DESTINATION=... -P CopySwiftRuntime.cmake
 # Copies FieldworkCore.dll and every DLL it reaches that lives in the Swift runtime directory.
 # System DLLs and the API sets resolve from Windows and are not copied.
