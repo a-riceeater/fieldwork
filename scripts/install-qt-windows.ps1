@@ -33,7 +33,10 @@ foreach ($package in $updates.Updates.PackageUpdate) {
             Write-Host "Downloading $archive"
             Invoke-WebRequest -UseBasicParsing $url -OutFile $file
         }
-        $expected = ((Invoke-WebRequest -UseBasicParsing "$url.sha1").Content.ToString() -split '\s')[0]
+        # Mirrors serve the .sha1 as text or as bytes, depending on its content type.
+        $content = (Invoke-WebRequest -UseBasicParsing "$url.sha1").Content
+        if ($content -is [byte[]]) { $content = [Text.Encoding]::ASCII.GetString($content) }
+        $expected = ($content.Trim() -split '\s')[0]
         $actual = (Get-FileHash -Algorithm SHA1 $file).Hash.ToLowerInvariant()
         if ($actual -ne $expected) { throw "SHA-1 mismatch for $archive ($actual, expected $expected)" }
         Write-Host "Verified $archive"
