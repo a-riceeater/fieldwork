@@ -132,12 +132,14 @@ int main(int argc, char *argv[]) {
     QCommandLineOption accessibilityTree("accessibility-tree", "With --screenshot: write the window's accessibility tree to FILE.", "FILE");
     QCommandLineOption reduceMotion("reduce-motion", "Behave as if Windows animation effects were off.");
     QCommandLineOption highContrast("high-contrast", "Behave as if a Windows contrast theme were on.");
+    QCommandLineOption qtDialogs("qt-dialogs", "Choose files in Qt's dialog inside the window rather than the Windows one (UI Automation runs).");
     parser.addOptions({performers, sets, screenshot, benchmark, light, dark, reportFile, style, labels, crop, openFile, size, welcome, newShow, intents,
                        canvasCommands, actions, audioFile, wait, importFile, importTo, importChoices, exportPdf, accessibilityTree, reduceMotion,
-                       highContrast});
+                       highContrast, qtDialogs});
     parser.addPositionalArgument("file", "A .fieldwork show to open.", "[file]");
     parser.process(app);
     reportPath = parser.value(reportFile);
+    if (parser.isSet(qtDialogs)) QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
 
     QDirIterator fonts(QStringLiteral(":/fonts"), {QStringLiteral("*.ttf")});
     while (fonts.hasNext()) QFontDatabase::addApplicationFont(fonts.next());
