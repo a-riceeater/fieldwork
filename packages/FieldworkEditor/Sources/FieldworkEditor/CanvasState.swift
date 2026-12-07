@@ -1,4 +1,9 @@
 import Foundation
+#if canImport(CoreGraphics)
+// Apple's CGPoint, CGRect and CGFloat members (zero, width, contains, ...) come from the CoreGraphics
+// overlay, which the macOS 26 SDK no longer brings in through Foundation alone.
+import CoreGraphics
+#endif
 import DrillTiming
 import DrillCore
 

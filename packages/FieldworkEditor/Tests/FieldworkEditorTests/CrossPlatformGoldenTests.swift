@@ -1,5 +1,8 @@
 import XCTest
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics // CGPoint and CGRect members on macOS 26 (see CanvasInteraction.swift)
+#endif
 import DrillTiming
 import DrillCore
 import DrillDocument
