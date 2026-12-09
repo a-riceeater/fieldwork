@@ -19,11 +19,21 @@ original plan did not have). Still on the `w1-shared-editor` branch.
 - The editor at 1024 × 720 (screenshot): the whole field, every panel and the timeline fit.
 - ctest 4/4.
 
+### Desktop pass
+
+- `tests/desktop` now has five suites, all passing on an idle desktop: acceptance 27, editing
+  47, workspace 29, drill 46, import 11. PARITY.md has 38 Windows rows done and 73 partial.
+- Fixed from them: dialog Enter and Escape, focused controls losing Left, Right and Home to
+  window shortcuts, keyboard and binding bugs in steppers, Ctrl+Q on Welcome, screen-reader
+  gaps (disabled menu entries, roster section controls, the warnings disclosure), Import Drill's
+  keys over its file dialog, and (shared editor) undo of an added set jumping to the last set.
+- Acceptance failed twice on the first run right after a build; it now waits for the field to
+  settle before clicking dots, and passed the five runs since.
+
 ### Not yet checked
 
-- No desktop UI pass this time: the rows built earlier (recent shows, read-only documents, open
-  progress, the sample show, tour progress, resizable panes, full screen, appearance) are 🟡
-  until `tests/desktop` drives them.
+- Open progress for a large show; the `.3du` import's progress and Cancel; path waypoints,
+  curved legs and form handles in the running app; a spoken Narrator pass.
 
 ## 2026-12-07: Windows acceptance in the running app (W7)
 

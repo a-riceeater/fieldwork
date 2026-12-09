@@ -743,7 +743,30 @@ both CI jobs; the panel layout was checked at the minimum window size. The other
 shows, read-only documents, open progress, the sample show, tour progress, resizable panes, full
 screen, appearance) are built and move to 🟡 until a desktop pass drives them.
 
-Open: that desktop pass (`tests/desktop`, when no one is using the machine); the two Mac app test
+#### W8 desktop pass (2026-12-08)
+
+Three more scripts in `tests/desktop`, run with the two from W7 on an idle desktop:
+`workspace.ps1` (29 checks: recent shows and Clear Menu across a restart, the sample, tour
+progress, full screen, appearance, dividers, dialog keys, a read-only show), `drill.ps1` (46:
+roster, quick shapes and forms, Draw Next Set, set fields, split, holds, Project Settings, a tempo
+conflict, warnings) and `import.ps1` (11: a `.3du` from opening to its report). All five pass:
+acceptance 27, editing 47, workspace 29, drill 46, import 11.
+
+Fixed on the way:
+
+- Dialogs ignored Enter and Escape: nothing gave their content focus when they opened.
+- Left, Right and Home are window shortcuts (previous and next set, go to start), so they never
+  reached a focused divider, the sidebar switcher or the set list; those now keep them.
+- Steppers (split count, holds, tempo range, Add Section's count) took no keyboard focus, and a
+  click cut their binding to the show; they now step with Up and Down and only report the step.
+- Ctrl+Q did nothing on the Welcome window; unavailable menu entries read as available; the roster
+  section controls and the closed warnings list were invisible to screen readers.
+- Import Drill's Return and Escape shortcuts took those keys from its own file dialog.
+- In the shared editor (both platforms): undoing an added or split set jumped to the last set; it
+  now stays at the same place in the list.
+
+Open: open progress for a large show, the `.3du` import's progress and Cancel, path waypoints and
+curved legs, form handles and the remaining 🟡 rows; a spoken Narrator pass; the two Mac app test
 failures from CI (PROGRESS.md).
 
 ## 19. Future features
