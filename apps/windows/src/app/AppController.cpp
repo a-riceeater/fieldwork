@@ -137,6 +137,21 @@ void AppController::showWelcome(bool newShow) {
     if (newShow) emit newShowRequested(0);
 }
 
+void AppController::activate(const QStringList &files) {
+    for (const QString &file : files) openPath(file);
+    if (!files.isEmpty()) return;
+    for (auto it = documents_.rbegin(); it != documents_.rend(); ++it) {
+        if (*it && (*it)->window()) {
+            auto *window = (*it)->window();
+            if (window->visibility() == QWindow::Minimized) window->showNormal();
+            window->raise();
+            window->requestActivate();
+            return;
+        }
+    }
+    showWelcome();
+}
+
 void AppController::showNewShow(int step) {
     showWelcome();
     emit newShowRequested(step);
@@ -171,6 +186,7 @@ DocumentController *AppController::openPath(const QString &path) {
     for (const auto &document : documents_) {
         if (document && !document->path().isEmpty() && QFileInfo(document->path()) == info) {
             if (auto *window = document->window()) {
+                if (window->visibility() == QWindow::Minimized) window->showNormal();
                 window->raise();
                 window->requestActivate();
             }

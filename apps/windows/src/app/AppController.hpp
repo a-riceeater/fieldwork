@@ -67,6 +67,9 @@ public:
     void scanRecovery();
 
     Q_INVOKABLE void showWelcome(bool newShow = false);
+    /// Another launch asked for `files`: opens each (an open show comes forward), or with none
+    /// brings the most recent window forward.
+    void activate(const QStringList &files);
     /// Shows the New Show flow at `step` (screenshots).
     void showNewShow(int step);
     /// Builds a show from the New Show flow's choices; `audio` is imported once it opens.

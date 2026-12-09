@@ -22,6 +22,7 @@
 #include "models/EditorBridge.hpp"
 #include "platform/CanvasAccessibility.hpp"
 #include "platform/PdfRasterizer.hpp"
+#include "platform/SingleInstance.hpp"
 
 #include <QAccessible>
 #include <QMetaEnum>
@@ -39,10 +40,12 @@
 #include <QFileInfo>
 #include <QUrl>
 
+#include <QDir>
 #include <QDirIterator>
 #include <QFile>
 #include <QFontDatabase>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QTextStream>
 
 #include <algorithm>
@@ -141,6 +144,23 @@ int main(int argc, char *argv[]) {
     reportPath = parser.value(reportFile);
     if (parser.isSet(qtDialogs)) QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs);
 
+    // A launch while Fieldwork runs (same user session and settings) hands its files to that
+    // Fieldwork and exits; scripted runs always stand alone.
+    const bool interactive = !(parser.isSet(screenshot) || parser.isSet(benchmark) || parser.isSet(openFile) || parser.isSet(importFile) ||
+                               parser.isSet(exportPdf) || parser.isSet(welcome) || parser.isSet(newShow));
+    std::unique_ptr<fw::platform::SingleInstance> instance;
+    if (interactive) {
+        const QString profile = qEnvironmentVariable("FIELDWORK_PROFILE");
+        instance = std::make_unique<fw::platform::SingleInstance>(
+            profile.isEmpty() ? QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) : QDir(profile).absolutePath());
+        if (!instance->isPrimary()) {
+            QStringList files;
+            for (const QString &file : parser.positionalArguments()) files << QFileInfo(file).absoluteFilePath();
+            if (instance->forward(files)) return 0;
+            // Unreachable (hung or still starting): open here; the file lock still keeps one writer.
+        }
+    }
+
     QDirIterator fonts(QStringLiteral(":/fonts"), {QStringLiteral("*.ttf")});
     while (fonts.hasNext()) QFontDatabase::addApplicationFont(fonts.next());
     QFont font(QStringLiteral("Inter"));
@@ -168,6 +188,8 @@ int main(int argc, char *argv[]) {
         if (!parser.positionalArguments().isEmpty()) controller.openPath(parser.positionalArguments().first());
         else controller.showWelcome();
     }
+    if (instance && instance->isPrimary())
+        QObject::connect(instance.get(), &fw::platform::SingleInstance::received, &controller, &fw::app::AppController::activate);
 
     QQuickWindow *window = nullptr;
     fw::models::EditorBridge *bridge = nullptr;
