@@ -427,7 +427,12 @@ QSGNode *TimelineItem::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
         for (auto &node : root->text) node = makeNode(root, atlasAttributes(), new AtlasMaterial);
         root->playhead = new QSGTransformNode;
         root->appendChildNode(root->playhead);
-        root->playheadLine = makeNode(root->playhead, strokeAttributes(), new StrokeMaterial);
+        // Stroke vertices carry their segment's endpoints, which batching would leave untranslated
+        // while it moves the positions; with the full matrix the playhead keeps its own batch and
+        // the shader sees both in the line's own coordinates.
+        auto *playheadMaterial = new StrokeMaterial;
+        playheadMaterial->setFlag(QSGMaterial::RequiresFullMatrix);
+        root->playheadLine = makeNode(root->playhead, strokeAttributes(), playheadMaterial);
     }
     for (auto *node : {root->strokes, root->symbols, root->text[0], root->text[1], root->playheadLine}) {
         auto *material = static_cast<CanvasMaterial *>(node->material());
