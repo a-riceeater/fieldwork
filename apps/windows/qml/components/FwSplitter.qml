@@ -20,6 +20,10 @@ Item {
         splitter.moved(Math.max(splitter.minimum, Math.min(splitter.maximum, splitter.value + points)))
     }
     activeFocusOnTab: true
+    // The window's Left, Right and Home shortcuts (previous and next set, go to start) wait while
+    // the divider has focus.
+    Keys.onShortcutOverride: event => event.accepted = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) &&
+        [Qt.Key_Left, Qt.Key_Right, Qt.Key_Up, Qt.Key_Down, Qt.Key_Home, Qt.Key_End].indexOf(event.key) >= 0
     Keys.onPressed: event => {
         const forward = splitter.vertical ? Qt.Key_Right : Qt.Key_Down
         const back = splitter.vertical ? Qt.Key_Left : Qt.Key_Up

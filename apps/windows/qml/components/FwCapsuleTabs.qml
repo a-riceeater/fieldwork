@@ -22,6 +22,8 @@ Rectangle {
     Accessible.name: title
     // Tab reaches the switcher; Left and Right choose the neighboring option.
     activeFocusOnTab: true
+    // Left and Right are also the window's previous and next set; here they choose a tab.
+    Keys.onShortcutOverride: event => event.accepted = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.ShiftModifier)) && (event.key === Qt.Key_Left || event.key === Qt.Key_Right)
     Keys.onLeftPressed: choose(currentIndex - 1)
     Keys.onRightPressed: choose(currentIndex + 1)
     border.width: activeFocus ? 1.5 : 0

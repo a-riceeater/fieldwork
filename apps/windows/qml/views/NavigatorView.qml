@@ -43,6 +43,8 @@ FwPanel {
             // Tab reaches the list; Up and Down change the current set, Home and End jump.
             activeFocusOnTab: true
             keyNavigationEnabled: false
+            // Home is also the window's go to start; in the list it chooses the first set.
+            Keys.onShortcutOverride: event => event.accepted = !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.ShiftModifier)) && (event.key === Qt.Key_Home || event.key === Qt.Key_End)
             Keys.onUpPressed: navigator.bridge.currentSet = Math.max(0, navigator.bridge.currentSet - 1)
             Keys.onDownPressed: navigator.bridge.currentSet = Math.min(count - 1, navigator.bridge.currentSet + 1)
             Keys.onPressed: event => {
