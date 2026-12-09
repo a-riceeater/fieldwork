@@ -28,7 +28,8 @@ original plan did not have). Still on the `w1-shared-editor` branch.
   gaps (disabled menu entries, roster section controls, the warnings disclosure), Import Drill's
   keys over its file dialog, and (shared editor) undo of an added set jumping to the last set.
 - Acceptance failed twice on the first run right after a build; it now waits for the field to
-  settle before clicking dots, and passed the five runs since.
+  settle before clicking dots. It passed the four runs after the failure and the final run with
+  that wait.
 
 ### Not yet checked
 
