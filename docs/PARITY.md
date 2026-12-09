@@ -23,13 +23,13 @@ criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 | New show, open, close | Core + UI | Create, open a `.fieldwork` from disk or the file association, close with a save prompt when dirty (Windows: created, saved, closed and reopened in the running app by `tests/desktop`; the file association and the close prompt are not yet checked there) | ✅ | 🟡 |
 | Save, Save As | Core + UI | Atomic replace keeps `<name>.fieldwork.previous`; a failed save leaves the original untouched and explains why (Windows: Save As through the dialog in the running app; the `.previous` copy and a failed save are not yet checked there) | ✅ | 🟡 |
 | Revert to Saved | Core + UI | Discards unsaved edits after confirmation; undo history resets | ✅ | ✅ |
-| Open Recent and Clear Menu | UI | Recent list survives restart; clearing empties it | ✅ | ⬜ |
+| Open Recent and Clear Menu | UI | Recent list survives restart; clearing empties it (Windows: File › Open Recent with Clear Menu and the Welcome list, kept in settings; not yet checked in the running app) | ✅ | 🟡 |
 | Dirty state | Core + UI | Title shows the unsaved marker; undoing back to the saved revision clears it | ✅ | ✅ |
-| Single writer | UI | Opening a file that is already open brings its window forward; there is never a second writer for one file | ✅ | ⬜ |
+| Single writer | UI | Opening a file that is already open brings its window forward; there is never a second writer for one file (Windows: one Fieldwork per user session and settings profile; a later launch, such as Explorer's Open, hands its shows to it and exits, checked by `single_instance` in ctest) | ✅ | ✅ |
 | Crash recovery | Core + UI | After a forced kill, relaunch offers Recover, Discard or Decide Later; Recover replays only complete journal entries | ✅ | ✅ |
-| Read-only documents | Core + Editor | Newer formats or unknown required capabilities open read-only with the reason; edits are refused with a status message | ✅ | ⬜ |
-| Open progress for large shows | UI | A progress window appears before building the editor of a large show | ✅ | ⬜ |
-| Same file on both systems | Core | A show saved on one platform opens on the other with identical positions, paths, timing and anchors | ✅ | ⬜ |
+| Read-only documents | Core + Editor | Newer formats or unknown required capabilities open read-only with the reason; edits are refused with a status message (Windows: the bridge refuses edits and saves and the editor shows the reason with Save As offered; not yet opened in the running app) | ✅ | 🟡 |
+| Open progress for large shows | UI | A progress window appears before building the editor of a large show (Windows: the progress window appears when opening takes over 250 ms; not yet checked with a large show) | ✅ | 🟡 |
+| Same file on both systems | Core | A show saved on one platform opens on the other with identical positions, paths, timing and anchors (`CrossPlatformGoldenTests` and the evaluation fixtures give the same saved bytes, canvas and timing on the Mac and Windows CI jobs) | ✅ | ✅ |
 
 ## Welcome and onboarding
 
@@ -37,22 +37,22 @@ criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 |---|---|---|---|---|
 | Welcome window | UI | Create Show, Open Show, Try the Sample Show; reopens from Window › Welcome (Windows: Create Show is driven in the running app; Open Show, the sample and Window › Welcome are not yet) | ✅ | 🟡 |
 | New Show flow | Editor + UI | Four steps (field, ensemble, music optional, first sets); Back, Skip for Now and Create; skipping still yields a valid editable show (Windows: all four steps through Create in the running app; Back and Skip for Now are not yet checked there) | ✅ | 🟡 |
-| Sample show | Core + UI | Opens as its own untitled document; tutorial edits never touch other documents | ✅ | ⬜ |
+| Sample show | Core + UI | Opens as its own untitled document; tutorial edits never touch other documents (Windows: File › Try the Sample Show and the Welcome tile; not yet checked in the running app) | ✅ | 🟡 |
 | Coach marks | Editor + UI | One anchored bubble at a time; advances only on the observed action; Back, Skip, Close and Escape; falls back to a card when the target is hidden; Help › Getting Started restarts | ✅ | 🟡 |
-| Tour progress per user | UI | Stored in settings per tour version, never in shows | ✅ | ⬜ |
+| Tour progress per user | UI | Stored in settings per tour version, never in shows (Windows: kept in the preferences in settings; closing the tour survived Revert in the running app) | ✅ | 🟡 |
 
 ## Workspace and view
 
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
-| Panel layout | UI | Navigator, canvas, inspector, timeline and status bar at the starting sizes (220, flexible, 260, 180, 22); minimum window 1024 × 720 keeps the field usable | ✅ | ⬜ |
-| Resizable panes | UI | Dividers drag and remember sizes per user; keyboard-accessible | ✅ | ⬜ |
+| Panel layout | UI | Navigator, canvas, inspector, timeline and status bar at the starting sizes (220, flexible, 260, 180, 22); minimum window 1024 × 720 keeps the field usable (Windows: the same starting sizes, fitted to the window; not yet checked at 1024 × 720) | ✅ | 🟡 |
+| Resizable panes | UI | Dividers drag and remember sizes per user; keyboard-accessible (Windows: dividers drag, are remembered in settings, and take Tab and the arrow keys in 16-point steps; not yet checked in the running app) | ✅ | 🟡 |
 | Hide Panels (focus mode) | UI | Hides panels, toolbar and status bar; floating playback bar with scrubbable progress fades while the pointer rests during playback | ✅ | 🟡 |
-| Full screen | UI | Mac: Enter Full Screen; Windows: F11 | ✅ | ⬜ |
+| Full screen | UI | Mac: Enter Full Screen; Windows: F11 (Windows: View › Full Screen and F11; not yet checked in the running app) | ✅ | 🟡 |
 | Fit Field, Fit Selection, Zoom In/Out | Editor | Same resulting viewport for the same window size and selection | ✅ | 🟡 |
 | Field follows layout until the user zooms | Editor | Resizing panes refits the field until the user pans or zooms; Fit Field restores following | ✅ | 🟡 |
 | Field styles | Editor + UI | Default (light and dark variants), Grass, Paper; identical geometry and colors on both platforms | ✅ | 🟡 |
-| Appearance | UI | System, Light, Dark; applies to every window and persists | ✅ | ⬜ |
+| Appearance | UI | System, Light, Dark; applies to every window and persists (Windows: View › Appearance, kept in settings; not yet checked in the running app) | ✅ | 🟡 |
 | Draw Everyone as Circles | Editor | Every performer drawn as a circle in the section color | ✅ | 🟡 |
 | Always Show Performer Labels | Editor | Labels at every zoom, shrinking with dots when zoomed out | ✅ | 🟡 |
 | Label position | Editor | Front (centered toward the audience) or Offset (original) | ✅ | 🟡 |
@@ -86,7 +86,7 @@ criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 | Quick shapes | Core + Editor | Arrange Selection › Line, Arc, Block, Circle at the chosen spacing | ✅ | 🟡 |
 | Spell text | Core + Editor | Spell button and Text tool place the selection on single-stroke letters, one dot per performer | ✅ | 🟡 |
 | Shape spacing | Editor | Spacing menu for quick shapes and Place All | ✅ | 🟡 |
-| Proximity and collision-aware assignment | Core | Same assignment for the same input on both platforms (golden fixtures) | ✅ | ⬜ |
+| Proximity and collision-aware assignment | Core | Same assignment for the same input on both platforms (golden fixtures) (Core tests with exact assignments pass on both CI jobs) | ✅ | ✅ |
 | Background arrangement | Editor + UI | “Arranging performers…” with Cancel; stale results discarded when the set, selection or document changes | ✅ | 🟡 |
 | Place All Unplaced | Core + Editor | Banner and menu place unresolved performers in section blocks; undo removes them | ✅ | 🟡 |
 | Form handles | Editor | Drag line/arc/curve handles to reshape; reshape grips separate from performer move targets | ✅ | 🟡 |
@@ -175,7 +175,7 @@ criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
 | Project Settings | Core + Editor + UI | Counting mode, field preset cards, custom length and width with the resulting step size; Apply is one undoable change | ✅ | 🟡 |
-| Warnings analysis | Core | Stride, zero-count jumps, close passes, field bounds and missing positions; identical lists on both platforms for the same file | ✅ | ⬜ |
+| Warnings analysis | Core | Stride, zero-count jumps, close passes, field bounds and missing positions; identical lists on both platforms for the same file (Core tests with exact warning lists pass on both CI jobs) | ✅ | ✅ |
 | Coordinate PDF export | Core + UI | Export sheet with preview, rounding, set charts, private names toggle; writes the PDF | ✅ | 🟡 |
 | `.3du` import | Core + UI | Import dialog (location, approximations, page map, mirroring, steps per unit, optional MusicXML count track and recording) runs the bundled converter with progress and Cancel | ✅ | 🟡 |
 | Import report | Editor + UI | Plain-language notes; realignment of the guessed audio offset with Try Again | ✅ | 🟡 |
