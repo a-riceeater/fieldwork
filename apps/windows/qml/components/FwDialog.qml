@@ -32,6 +32,9 @@ T.Popup {
     closePolicy: T.Popup.NoAutoClose
     T.Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, Theme.dark ? 0.45 : 0.25) }
 
+    // The keys below live on the content, so it takes focus whenever the dialog opens.
+    onOpened: contentItem.forceActiveFocus()
+
     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.motion } }
     exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: Theme.motion } }
 
@@ -52,6 +55,10 @@ T.Popup {
 
     contentItem: ColumnLayout {
         spacing: 10
+        focus: true
+        Accessible.role: Accessible.Dialog
+        Accessible.name: dialog.heading
+        Accessible.description: dialog.message
         Keys.onReturnPressed: dialog.choose(dialog.buttons.length - 1)
         Keys.onEnterPressed: dialog.choose(dialog.buttons.length - 1)
         Keys.onEscapePressed: {
