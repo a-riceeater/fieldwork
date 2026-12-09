@@ -174,9 +174,10 @@ function Drag-FwPoint([int]$X1, [int]$Y1, [int]$X2, [int]$Y2, [int]$Steps = 12, 
 
 function Get-FwKey([string]$Name) {
     $named = @{ Ctrl = 0x11; Shift = 0x10; Alt = 0x12; Enter = 0x0D; Escape = 0x1B; Space = 0x20; Tab = 0x09; Delete = 0x2E
-                Left = 0x25; Up = 0x26; Right = 0x27; Down = 0x28; Home = 0x24; End = 0x23; F11 = 0x7A; OemPlus = 0xBB; OemMinus = 0xBD }
+                Left = 0x25; Up = 0x26; Right = 0x27; Down = 0x28; Home = 0x24; End = 0x23; F11 = 0x7A; OemPlus = 0xBB; OemMinus = 0xBD; ',' = 0xBC; '.' = 0xBE; '[' = 0xDB; ']' = 0xDD; Backspace = 0x08 }
     if ($named.ContainsKey($Name)) { return [uint16]$named[$Name] }
-    if ($Name.Length -eq 1) { return [uint16][char]$Name.ToUpperInvariant() }
+    # Letters and digits are their own virtual keys; other characters are not (',' as 0x2C is Print Screen).
+    if ($Name -match '^[A-Za-z0-9]$') { return [uint16][char]$Name.ToUpperInvariant() }
     throw "Unknown key $Name"
 }
 

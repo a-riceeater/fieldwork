@@ -258,6 +258,9 @@ FwPanel {
                         implicitWidth: 18
                         implicitHeight: 18
                         visible: rosterRow.modelData.header
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Change the symbol for " + (rosterRow.modelData.header ? rosterRow.modelData.section.name : "")
+                        Accessible.onPressAction: if (navigator.bridge.editable) rosterDialogs.editSymbol(rosterRow.modelData.sectionIndex)
                         SymbolGlyph {
                             anchors.centerIn: parent
                             symbol: rosterRow.modelData.header ? Math.max(0, navigator.symbolNames.indexOf(((navigator.bridge.context.sections || [])[rosterRow.modelData.sectionIndex] || {}).symbol)) : 0
@@ -279,6 +282,9 @@ FwPanel {
                         font.family: "Consolas"
                         font.pixelSize: Theme.caption
                         color: Theme.accent
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Change the label letter for " + (rosterRow.modelData.header ? rosterRow.modelData.section.name : "")
+                        Accessible.onPressAction: if (navigator.bridge.editable) rosterDialogs.editLetter(rosterRow.modelData.sectionIndex)
                         FwToolTip { visible: letterMouse.containsMouse; text: "Change the label letter for " + (rosterRow.modelData.header ? rosterRow.modelData.section.name : "") }
                         MouseArea {
                             id: letterMouse
@@ -295,6 +301,9 @@ FwPanel {
                         font.family: Theme.family
                         font.pixelSize: Theme.caption
                         color: Theme.accent
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Select " + (rosterRow.modelData.header ? rosterRow.modelData.section.name : "")
+                        Accessible.onPressAction: navigator.bridge.intent({ type: "selectSection", section: rosterRow.modelData.sectionIndex })
                         FwToolTip { visible: selectMouse.containsMouse; text: "Select this section. Ctrl-click to add it to the selection." }
                         MouseArea {
                             id: selectMouse

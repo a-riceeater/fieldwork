@@ -529,6 +529,13 @@ FwPanel {
                     Item {
                         Layout.fillWidth: true
                         implicitHeight: 20
+                        function toggle() {
+                            warnings.expanded = !warnings.expanded
+                            App.setSetting("FieldworkWarningsExpanded", warnings.expanded)
+                        }
+                        Accessible.role: Accessible.Button
+                        Accessible.name: (warnings.expanded ? "Collapse " : "Expand ") + "Warnings"
+                        Accessible.onPressAction: toggle()
                         RowLayout {
                             anchors.fill: parent
                             spacing: 6
@@ -556,10 +563,7 @@ FwPanel {
                         MouseArea {
                             anchors.fill: parent
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                warnings.expanded = !warnings.expanded
-                                App.setSetting("FieldworkWarningsExpanded", warnings.expanded)
-                            }
+                            onClicked: parent.toggle()
                         }
                     }
                     FwCaption { visible: warnings.expanded && warnings.total === 0; text: "No stride, bounds or missing-position warnings." }
