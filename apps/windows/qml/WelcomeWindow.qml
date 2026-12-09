@@ -231,6 +231,7 @@ Window {
 
     Shortcut { sequences: [StandardKey.New]; enabled: !root.creating; onActivated: root.startNewShow() }
     Shortcut { sequences: [StandardKey.Open]; onActivated: openDialog.open() }
+    Shortcut { sequence: "Ctrl+Q"; onActivated: App.quit() }
     Shortcut { sequence: "Escape"; enabled: root.creating; onActivated: root.creating = false }
 
     component Tile: Rectangle {

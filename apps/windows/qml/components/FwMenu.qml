@@ -89,6 +89,8 @@ T.Popup {
                 Accessible.checkable: modelData.checked !== undefined
                 Accessible.checked: !!modelData.checked
                 Accessible.onPressAction: if (enabledEntry) pick()
+                // Unavailable entries read as unavailable (UI Automation's IsEnabled).
+                enabled: modelData.enabled !== false
                 Rectangle {
                     visible: row.separator
                     anchors.verticalCenter: parent.verticalCenter
