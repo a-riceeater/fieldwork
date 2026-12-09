@@ -28,7 +28,7 @@ function Check([bool]$ok, [string]$what) {
     if ($ok) { Write-Host "PASS  $what" } else { Write-Host "FAIL  $what"; $script:failures++ }
 }
 # The canvas summary ("Set 2 · m5 b1. 32 performers placed, 16 selected. ...") is its UIA value.
-function Describe-Canvas($window) { Get-FwValue (Find-FwElement $window 'Field' -Type 'Custom' -Timeout 3000 -Optional) }
+function Describe-Canvas($window) { $f = Find-FwElement $window 'Field' -Type 'Custom' -Timeout 3000 -Optional; if ($f) { Get-FwValue $f } else { '(no field)' } }
 function Dump($element) {
     foreach ($e in $element.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
         $c = $e.Current
@@ -234,6 +234,7 @@ try {
     $count = ([regex]::Matches($text, '/Type\s*/Page[^s]')).Count
     Check ($text.StartsWith('%PDF-') -and $pages -gt 32 -and $count -eq $pages) "the PDF has the $pages pages the preview showed ($count)"
 } catch {
+    Write-Host "ERROR $($_.Exception.Message)`n$($_.ScriptStackTrace)"
     $w = @(Get-FwWindows)[0]
     if ($w) { Save-FwScreenshot $w (Join-Path $Work 'failure.png'); Write-Host "canvas: $(Describe-Canvas $w)" }
     throw
