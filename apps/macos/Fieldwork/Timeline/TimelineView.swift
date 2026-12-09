@@ -450,8 +450,16 @@ struct TimelineLanes: NSViewRepresentable {
         init(model: EditorModel) { self.model = model }
         func connect(_ view: TimelineCanvasView) {
             frames = model.playbackPosition.frames.sink { [weak self, weak view] seconds in
-                guard self?.model.isPlaying == true else { return }
-                view?.state?.playhead = seconds
+                guard self?.model.isPlaying == true, let view, var state = view.state else { return }
+                state.playhead = seconds
+                // The set lane follows playback: it highlights the set whose move the playhead is
+                // in, without changing the current set (the set list and inspector follow on
+                // pause). Only crossing into another set redraws the lanes.
+                let playing = state.sets.lastIndex { $0.time <= seconds + 1e-6 } ?? 0
+                if state.sets.indices.contains(playing), !state.sets[playing].selected {
+                    for i in state.sets.indices { state.sets[i].selected = i == playing }
+                }
+                view.state = state
             }
         }
         func timelineSeek(_ seconds: Double) { model.seek(to: seconds) }
