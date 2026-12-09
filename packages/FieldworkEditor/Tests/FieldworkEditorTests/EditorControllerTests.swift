@@ -41,6 +41,22 @@ final class EditorControllerTests: XCTestCase {
         XCTAssertEqual(editor.undoName, "Add Set")
     }
 
+    func testUndoingAnAddedSetStaysWhereItWas() throws {
+        let editor = try makeEditor()
+        editor.addSet(counts: 8)
+        editor.addSet(counts: 8)
+        let sets = editor.setsInMovement.map(\.id)
+        editor.selectSet(sets[0])
+        editor.addSet(counts: 8)
+        XCTAssertEqual(editor.setsInMovement.count, 4)
+        let added = editor.currentSetID
+        XCTAssertFalse(sets.contains(added))
+        editor.undo()
+        XCTAssertEqual(editor.setsInMovement.map(\.id), sets)
+        // The set now where the added one was, not the last set.
+        XCTAssertEqual(editor.currentSetID, sets[1])
+    }
+
     func testArrangementJobCommitsOnlyWhenItsStartStillHolds() throws {
         let editor = try makeEditor()
         editor.selectAll()

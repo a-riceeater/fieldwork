@@ -235,8 +235,9 @@ public final class EditorController {
             return false
         }
         do {
+            let position = currentSetPosition
             let event = try session.perform(command)
-            afterCommit(event)
+            afterCommit(event, currentSetPosition: position)
             return true
         } catch {
             report(error)
@@ -261,8 +262,9 @@ public final class EditorController {
             self.draft = draft
             return
         }
+        let position = currentSetPosition
         guard let event = session.undo() else { return }
-        afterCommit(event)
+        afterCommit(event, currentSetPosition: position)
         statusMessage = "Undid \(event.name)"
     }
 
@@ -274,12 +276,16 @@ public final class EditorController {
             self.draft = draft
             return
         }
+        let position = currentSetPosition
         guard let event = session.redo() else { return }
-        afterCommit(event)
+        afterCommit(event, currentSetPosition: position)
         statusMessage = "Redid \(event.name)"
     }
 
-    private func afterCommit(_ event: CommitEvent) {
+    /// Where the current set sits in its movement, so a change that removes it can stay nearby.
+    private var currentSetPosition: Int { setsInMovement.firstIndex { $0.id == currentSetID } ?? 0 }
+
+    private func afterCommit(_ event: CommitEvent, currentSetPosition position: Int) {
         cancelArrangement()
         revision = session.revision
         changed(.document)
@@ -288,7 +294,12 @@ public final class EditorController {
             tour.handle(event.command.allKinds)
             saveTour()
         }
-        if show.set(currentSetID) == nil { currentSetID = setsInMovement.last?.id ?? show.sets[0].id }
+        // A removed current set (deleted, or an added or split set undone) gives way to the set
+        // now in its place, or the last one when it was last.
+        if show.set(currentSetID) == nil {
+            let sets = setsInMovement
+            currentSetID = sets.isEmpty ? show.sets[0].id : sets[min(position, sets.count - 1)].id
+        }
         if show.set(alignSetID) == nil { alignSetID = currentSetID }
         selection = selection.filter { show.performer($0) != nil }
         if let id = focusedNoteID, show.fieldNote(id) == nil { focusedNoteID = nil }
