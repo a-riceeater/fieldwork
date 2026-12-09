@@ -185,3 +185,10 @@ add_test(NAME render_goldens
          COMMAND fw_render_golden_test "$<TARGET_FILE:Fieldwork>" "${FW_REPO_ROOT}"
                  "${CMAKE_CURRENT_SOURCE_DIR}/tests/rendering/goldens" "${CMAKE_CURRENT_BINARY_DIR}/render-goldens")
 set_tests_properties(render_goldens PROPERTIES LABELS gui TIMEOUT 600)
+
+# One Fieldwork per session and profile: later launches hand their shows to the running one.
+add_executable(fw_single_instance_test tests/app/single_instance_test.cpp)
+target_link_libraries(fw_single_instance_test PRIVATE Qt6::Core user32)
+add_dependencies(fw_single_instance_test Fieldwork)
+add_test(NAME single_instance COMMAND fw_single_instance_test "$<TARGET_FILE:Fieldwork>" "${FW_REPO_ROOT}")
+set_tests_properties(single_instance PROPERTIES LABELS gui TIMEOUT 180)
