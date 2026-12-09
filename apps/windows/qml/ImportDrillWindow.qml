@@ -336,6 +336,7 @@ Window {
         }
     }
 
-    Shortcut { sequence: "Esc"; onActivated: root.converting ? importer.cancel() : root.close() }
-    Shortcut { sequences: ["Return", "Enter"]; onActivated: if (importer.missing.length === 0 && !root.converting) importer.convert() }
+    // The window's keys wait while its file dialog is open, which uses Return and Escape itself.
+    Shortcut { sequence: "Esc"; enabled: !chooser.visible; onActivated: root.converting ? importer.cancel() : root.close() }
+    Shortcut { sequences: ["Return", "Enter"]; enabled: !chooser.visible; onActivated: if (importer.missing.length === 0 && !root.converting) importer.convert() }
 }
