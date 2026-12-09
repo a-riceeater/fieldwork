@@ -108,6 +108,15 @@ try {
     # and Shift-click the rest, as a person selecting dots would.
     function Get-Dots { @((Find-FwElement $editor 'Field' -Type 'Custom').FindAll([System.Windows.Automation.TreeScope]::Children, [System.Windows.Automation.Condition]::TrueCondition)) }
     function Select-Dots([string[]]$labels) {
+        # The first launch after a build is slow and the field may still be fitting: wait until
+        # the dots stop moving before clicking them.
+        $last = ''
+        for ($i = 0; $i -lt 20; ++$i) {
+            $now = (Get-Dots | Select-Object -First 3 | ForEach-Object { $_.Current.BoundingRectangle.ToString() }) -join ';'
+            if ($now -eq $last) { break }
+            $last = $now
+            Start-Sleep -Milliseconds 250
+        }
         $dots = Get-Dots
         $first = $true
         foreach ($label in $labels) {
