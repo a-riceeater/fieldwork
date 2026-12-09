@@ -82,7 +82,8 @@ Window {
             { text: "Open…", value: "open", shortcut: "Ctrl+O" },
             { separator: true },
             { caption: true, text: App.recentFiles.length > 0 ? "Open Recent" : "No Recent Shows" }
-        ].concat(App.recentFiles.slice(0, 6).map(f => ({ text: App.baseNameOf(f), value: "recent:" + f }))).concat([
+        ].concat(App.recentFiles.slice(0, 6).map(f => ({ text: App.baseNameOf(f), value: "recent:" + f }))).concat(
+            App.recentFiles.length > 0 ? [{ text: "Clear Menu", value: "clearRecent" }] : []).concat([
             { separator: true },
             { text: "Close", value: "close", shortcut: "Ctrl+W" },
             { text: "Save", value: "save", shortcut: "Ctrl+S", enabled: !bridge.readOnlyReason },
@@ -171,6 +172,7 @@ Window {
         case "sample": App.openSample(); break
         case "open": openDialog.open(); break
         case "recent": App.openPath(arg); break
+        case "clearRecent": App.clearRecentFiles(); break
         case "close": root.close(); break
         case "save": document.save(); break
         case "saveAs": saveDialog.open(); break

@@ -14,8 +14,28 @@ Item {
 
     implicitWidth: vertical ? Theme.divider : 0
     implicitHeight: vertical ? 0 : Theme.divider
-    Accessible.role: Accessible.Separator
+    // Keyboard and screen readers move it in 16-point steps, as the Mac's PaneDivider adjusts.
+    readonly property real step: 16
+    function nudge(points) {
+        splitter.moved(Math.max(splitter.minimum, Math.min(splitter.maximum, splitter.value + points)))
+    }
+    activeFocusOnTab: true
+    Keys.onPressed: event => {
+        const forward = splitter.vertical ? Qt.Key_Right : Qt.Key_Down
+        const back = splitter.vertical ? Qt.Key_Left : Qt.Key_Up
+        if (event.key === forward) splitter.nudge(splitter.direction * splitter.step)
+        else if (event.key === back) splitter.nudge(-splitter.direction * splitter.step)
+        else if (event.key === Qt.Key_Home) splitter.moved(splitter.minimum)
+        else if (event.key === Qt.Key_End) splitter.moved(Math.max(splitter.minimum, splitter.maximum))
+        else return
+        event.accepted = true
+    }
+    Accessible.role: Accessible.Slider
     Accessible.name: title
+    Accessible.description: Math.round(value) + " points"
+    Accessible.focusable: true
+    Accessible.onIncreaseAction: nudge(step)
+    Accessible.onDecreaseAction: nudge(-step)
 
     Rectangle {
         anchors.centerIn: parent
@@ -23,8 +43,17 @@ Item {
         height: splitter.vertical ? 36 : 3
         radius: 1.5
         color: Theme.accent
-        opacity: area.containsMouse || area.pressed ? 0.7 : 0
+        opacity: area.containsMouse || area.pressed || splitter.activeFocus ? 0.7 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.motion } }
+    }
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -1
+        visible: splitter.activeFocus
+        color: "transparent"
+        radius: 3
+        border.width: 2
+        border.color: Theme.focusRing
     }
     MouseArea {
         id: area
