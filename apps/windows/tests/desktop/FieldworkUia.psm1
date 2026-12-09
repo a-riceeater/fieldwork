@@ -75,16 +75,16 @@ function Find-FwElement {
     param([Parameter(Mandatory)] $Root, [Parameter(Mandatory)][string]$Name, [string]$Type = '', [int]$Timeout = 10000, [switch]$Optional)
     $deadline = [DateTime]::Now.AddMilliseconds($Timeout)
     do {
-        # QML rebuilds delegates as models change; elements that vanish mid-walk are skipped and
-        # the walk is retried.
+        # QML rebuilds delegates as models change; elements that vanish mid-walk (or a walk that
+        # fails outright while they do) are skipped and the walk is retried.
         try {
             foreach ($e in $Root.FindAll($Tree::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
                 try {
                     $c = $e.Current
                     if ($c.Name -like $Name -and (-not $Type -or $c.ControlType.ProgrammaticName -eq "ControlType.$Type") -and -not $c.IsOffscreen) { return $e }
-                } catch [System.Windows.Automation.ElementNotAvailableException] { }
+                } catch [System.Windows.Automation.ElementNotAvailableException] { } catch [System.Runtime.InteropServices.COMException] { }
             }
-        } catch [System.Windows.Automation.ElementNotAvailableException] { }
+        } catch [System.Windows.Automation.ElementNotAvailableException] { } catch [System.Runtime.InteropServices.COMException] { }
         Start-Sleep -Milliseconds 200
     } while ([DateTime]::Now -lt $deadline)
     if ($Optional) { return $null }
