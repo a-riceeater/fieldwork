@@ -63,6 +63,10 @@ private:
     void constrainViewport();
     void invalidateContent();
     void movePlayhead();
+    /// The set marker to highlight: while playing, the set whose move the playhead is in (so the
+    /// lane follows playback without changing the current set); otherwise the current set.
+    int highlightedSet() const;
+    int playingSet() const;
     void buildContent();
     QRectF waveformRect() const;
 
@@ -88,6 +92,8 @@ private:
     std::array<GlyphAtlas, 2> atlases_;
     bool contentDirty_ = true, contentUploaded_ = false, playheadDirty_ = true;
     int contentBuilds_ = 0, playheadMoves_ = 0;
+    int highlighted_ = -1; // the set marker drawn highlighted in the built content
+    std::vector<double> arrivals_; // each set's arrival time, from the last content build
 };
 
 } // namespace fw::rendering

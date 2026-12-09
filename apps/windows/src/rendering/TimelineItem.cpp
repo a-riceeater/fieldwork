@@ -100,6 +100,7 @@ void TimelineItem::setBridge(models::EditorBridge *bridge) {
         });
         connect(bridge_, &models::EditorBridge::currentSetChanged, this, &TimelineItem::invalidateContent);
         connect(bridge_, &models::EditorBridge::pulseChanged, this, &TimelineItem::movePlayhead);
+        connect(bridge_, &models::EditorBridge::playingChanged, this, &TimelineItem::movePlayhead);
     }
     fitAll();
     emit bridgeChanged();
@@ -168,8 +169,21 @@ void TimelineItem::constrainViewport() {
     visibleStart_ = std::clamp(visibleStart_, lo, latestStart);
 }
 
+int TimelineItem::playingSet() const {
+    // Arrival times rise with the sets, so the set being played is the last one already reached.
+    const auto reached = std::upper_bound(arrivals_.begin(), arrivals_.end(), bridge_->seconds() + 1e-6);
+    return std::max(0, int(reached - arrivals_.begin()) - 1);
+}
+
+int TimelineItem::highlightedSet() const {
+    if (!bridge_) return -1;
+    return bridge_->playing() ? playingSet() : bridge_->currentSet();
+}
+
 void TimelineItem::movePlayhead() {
     playheadDirty_ = true;
+    // Only crossing into another set redraws the lanes; every other frame moves the playhead alone.
+    if (bridge_ && highlightedSet() != highlighted_) invalidateContent();
     if (bridge_ && width() > 0) {
         const double px = x(bridge_->seconds());
         if (px > width() * 0.9 || px < 0) {
@@ -354,12 +368,15 @@ void TimelineItem::buildContent() {
     struct Marker { double x; QString label; bool selected; };
     std::vector<Marker> markers;
     const auto setList = bridge_->sets();
+    arrivals_.clear();
+    for (const auto &set : setList) arrivals_.push_back(set.toMap().value(QStringLiteral("seconds")).toDouble());
+    highlighted_ = highlightedSet();
     for (int i = 0; i < setList.size(); ++i) {
         const auto set = setList[i].toMap();
         const QString mark = set.value(QStringLiteral("rehearsalMark")).toString();
         const QString label = set.value(QStringLiteral("label")).toString();
         markers.push_back({x(set.value(QStringLiteral("seconds")).toDouble()),
-                           mark.isEmpty() ? label : label + QStringLiteral(" · ") + mark, i == bridge_->currentSet()});
+                           mark.isEmpty() ? label : label + QStringLiteral(" · ") + mark, i == highlighted_});
     }
     const double midY = sets.top() + 10;
     for (size_t i = 1; i < markers.size(); ++i) {
