@@ -45,7 +45,7 @@ criterion passes on Windows and is recorded in [PROGRESS.md](PROGRESS.md).
 
 | Feature | Layer | Acceptance criterion | Mac | Win |
 |---|---|---|---|---|
-| Panel layout | UI | Navigator, canvas, inspector, timeline and status bar at the starting sizes (220, flexible, 260, 180, 22); minimum window 1024 × 720 keeps the field usable (Windows: the same starting sizes, fitted to the window; not yet checked at 1024 × 720) | ✅ | 🟡 |
+| Panel layout | UI | Navigator, canvas, inspector, timeline and status bar at the starting sizes (220, flexible, 260, 180, 22); minimum window 1024 × 720 keeps the field usable (Windows: the same starting sizes, fitted to the window and limited to 1024 × 720; at that size the editor screenshot keeps the whole field, every panel and the timeline) | ✅ | ✅ |
 | Resizable panes | UI | Dividers drag and remember sizes per user; keyboard-accessible (Windows: dividers drag, are remembered in settings, and take Tab and the arrow keys in 16-point steps; not yet checked in the running app) | ✅ | 🟡 |
 | Hide Panels (focus mode) | UI | Hides panels, toolbar and status bar; floating playback bar with scrubbable progress fades while the pointer rests during playback | ✅ | 🟡 |
 | Full screen | UI | Mac: Enter Full Screen; Windows: F11 (Windows: View › Full Screen and F11; not yet checked in the running app) | ✅ | 🟡 |

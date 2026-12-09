@@ -1,5 +1,30 @@
 # Progress log
 
+## 2026-12-08: Windows application parity (W8)
+
+The ⬜ rows of PARITY.md's current sections ([WINDOWS_PLAN.md](WINDOWS_PLAN.md) §W8, which the
+original plan did not have). Still on the `w1-shared-editor` branch.
+
+### Completed behavior
+
+- One Fieldwork per user session and settings profile: a later launch hands its shows to the
+  running Fieldwork and exits; an open show comes forward instead of opening twice.
+- File › Open Recent › Clear Menu.
+- Pane dividers are adjustable from the keyboard and by screen readers.
+
+### Tests
+
+- `single_instance` (ctest, label `gui`, 8 checks): another show opens in the running process,
+  the same show keeps one window, a bare launch exits, another profile runs on its own.
+- The editor at 1024 × 720 (screenshot): the whole field, every panel and the timeline fit.
+- ctest 4/4.
+
+### Not yet checked
+
+- No desktop UI pass this time: the rows built earlier (recent shows, read-only documents, open
+  progress, the sample show, tour progress, resizable panes, full screen, appearance) are 🟡
+  until `tests/desktop` drives them.
+
 ## 2026-12-07: Windows acceptance in the running app (W7)
 
 The hands-on passes left open by W3–W6, as UI Automation scripts that drive `Fieldwork.exe` on

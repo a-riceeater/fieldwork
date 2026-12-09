@@ -715,6 +715,37 @@ Narrator pass; the roster, paths, Draw Next Set, project settings, tempo conflic
 import and the remaining 🟡 rows in PARITY.md; dialog default and cancel keys; the MSI on a
 clean machine.
 
+### W8 — Application parity
+
+Not a milestone of the original plan: the ⬜ rows of PARITY.md's current-milestone sections,
+which were mostly built during W3–W5 and never recorded, and the gaps among them. Gate: no ⬜
+row left in the Windows column outside the future (M2 and later) features.
+
+#### W8 status (2026-12-08)
+
+Built:
+
+- **Single instance** (`platform/SingleInstance`): one Fieldwork per user session and settings
+  profile, as on the Mac. The first process holds a named mutex (`Local\Fieldwork-<hash of the
+  settings folder>`) and a message-only window; a later launch, such as Explorer's Open on a
+  `.fieldwork` or a taskbar icon, sends its files there with `WM_COPYDATA`, allows that process
+  the foreground and exits. The running Fieldwork opens each file, or brings forward the window
+  of a show that is already open, so a show never has two writers; with no file it brings its
+  latest window forward. Scripted runs (`--screenshot`, `--open`, `--export-pdf` and the rest)
+  always stand alone, and a separate `FIELDWORK_PROFILE` is a separate Fieldwork. No Qt Network:
+  only Win32. Checked by `single_instance` in ctest (label `gui`), which only reads window titles.
+- File › Open Recent gains Clear Menu (the Welcome window already had Clear).
+- Pane dividers take Tab and move 16 points with the arrow keys (Home and End go to the limits),
+  show a focus ring, and screen readers adjust them as sliders, as the Mac's dividers adjust.
+
+Recorded: Same file on both systems, assignment and warnings analysis pass in the shared tests on
+both CI jobs; the panel layout was checked at the minimum window size. The other rows (recent
+shows, read-only documents, open progress, the sample show, tour progress, resizable panes, full
+screen, appearance) are built and move to 🟡 until a desktop pass drives them.
+
+Open: that desktop pass (`tests/desktop`, when no one is using the machine); the two Mac app test
+failures from CI (PROGRESS.md).
+
 ## 19. Future features
 
 | Feature | Lands in | Windows-specific work |
