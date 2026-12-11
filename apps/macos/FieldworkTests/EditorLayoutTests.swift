@@ -129,11 +129,14 @@ final class EditorLayoutTests: XCTestCase {
         }
         for minimumScale: CGFloat in [15, 25, 40] {
             while canvas.transform.scale < minimumScale { canvas.fit(.zoomIn) }
-            // Half-meter intervals in lines, diagonals and a curved formation.
+            // One-step (8-to-5) intervals in lines, diagonals and a curved formation: dots are
+            // drawn at field scale just under half a step wide, so a step leaves daylight.
+            let step = Field.eightToFive
+            let arcRadius = step / (2 * sin(.pi / 12))
             for points in [
-                [Point2(-0.25, 0), Point2(0.25, 0)],
-                [Point2(-0.15, -0.2), Point2(0.15, 0.2)],
-                (0..<12).map { Point2(cos(Double($0) * .pi / 6), sin(Double($0) * .pi / 6)) }
+                [Point2(-step / 2, 0), Point2(step / 2, 0)],
+                [Point2(-0.3 * step, -0.4 * step), Point2(0.3 * step, 0.4 * step)],
+                (0..<12).map { Point2(arcRadius * cos(Double($0) * .pi / 6), arcRadius * sin(Double($0) * .pi / 6)) }
             ] {
                 state.dots = []
                 canvas.state = state
@@ -151,8 +154,11 @@ final class EditorLayoutTests: XCTestCase {
                 let midpoint = canvas.transform.toView(Point2((a.x + b.x) / 2, (a.y + b.y) / 2), in: canvas.bounds)
                 let x = Int(midpoint.x * CGFloat(placed.pixelsWide) / canvas.bounds.width)
                 let y = placed.pixelsHigh - 1 - Int(midpoint.y * CGFloat(placed.pixelsHigh) / canvas.bounds.height)
-                let gap = try XCTUnwrap(placed.colorAt(x: x, y: y))
-                XCTAssertEqual(gap, empty.colorAt(x: x, y: y), "An interval must show field between dot centers at scale \(canvas.transform.scale)")
+                let gap = try XCTUnwrap(placed.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+                let field = try XCTUnwrap(empty.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+                // A sliver of daylight may pick up a faint antialiased edge; a dot over the gap differs far more.
+                let difference = max(abs(gap.redComponent - field.redComponent), abs(gap.greenComponent - field.greenComponent), abs(gap.blueComponent - field.blueComponent))
+                XCTAssertLessThan(difference, 0.05, "An interval must show field between dot centers at scale \(canvas.transform.scale): \(gap) vs \(field)")
             }
         }
     }
