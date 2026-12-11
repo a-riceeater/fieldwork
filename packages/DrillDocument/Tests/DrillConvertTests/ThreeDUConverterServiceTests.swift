@@ -193,7 +193,9 @@ final class ThreeDUConverterServiceTests: XCTestCase {
         let other = URL(fileURLWithPath: "/bin/echo")
         #endif
         let service = ThreeDUConverterService(executableURL: try requireFile(other, "a system tool"), workRoot: workRoot)
-        let error = await failure { try await service.convert(try self.syntheticDrill()) }
+        // Resolve the fixture out here: inside the closure its XCTSkip would be swallowed as "no error".
+        let drill = try syntheticDrill()
+        let error = await failure { try await service.convert(drill) }
         guard case .malformedResult = error else { return XCTFail("expected malformedResult, got \(String(describing: error))") }
         assertWorkRootIsEmpty()
     }
